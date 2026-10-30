@@ -187,6 +187,7 @@ fi
 body="$(
   jq -n --arg image "$image" --argjson cmd "$command_json" --argjson env "$env_json" '{
     Image: $image,
+    User: "root",
     Cmd: $cmd,
     Env: $env,
     Tty: true,

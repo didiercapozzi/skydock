@@ -6,6 +6,8 @@ services:
     privileged: true
     ipc: host
     runtime: ${SKYDOCK_DOCKER_RUNTIME:-runc}
+    group_add:
+      - ${DOCKER_GID:?the host's docker group id, written to .devcontainer/.env by the devcontainer's initializeCommand}
     devices:
       - /dev/dri:/dev/dri
     ports:

@@ -3,6 +3,7 @@
   "dockerComposeFile": "docker-compose.dev.yml",
   "service": "dev_container",
   "workspaceFolder": "/workspace",
+  "initializeCommand": "echo DOCKER_GID=$(stat -c %g /var/run/docker.sock) > .devcontainer/.env",
   "shutdownAction": "stopCompose",
   "customizations": {
     "vscode": {
