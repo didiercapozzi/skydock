@@ -19,7 +19,10 @@ import { z } from 'zod'
 
 app.setPath('userData', path.join(app.getPath('appData'), 'ch.skydock.app'))
 
-if (fs.existsSync('/.dockerenv')) app.disableHardwareAcceleration()
+if (fs.existsSync('/.dockerenv')) {
+  app.disableHardwareAcceleration()
+  app.commandLine.appendSwitch('enable-unsafe-swiftshader')
+}
 
 const resourcesDir = () =>
   app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), 'build', 'resources')

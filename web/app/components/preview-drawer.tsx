@@ -4,6 +4,7 @@ import { msg, t } from '@lingui/core/macro'
 import { fitRatio, FrameCropper } from './frame-cropper'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Danger, Go, Mini, Seg } from './buttons'
+import { canLookAround, ReframeView } from './reframe-view'
 import { typingInField } from '../helpers/keys'
 import { afterNote, estimatedSize } from '../helpers/sizes'
 import { createScrub } from '../helpers/scrub'
@@ -304,6 +305,8 @@ const PreviewDrawer = ({
   const [viewOffset, setViewOffset] = useState(0)
   const [freeAt, setFreeAt] = useState<number | null>(null)
   const [shape, setShape] = useState({ width: 16, height: 9 })
+  const [looking, setLooking] = useState({ yaw: 0, pitch: 0, roll: 0, fov: 90 })
+  const [flat360, setFlat360] = useState(true)
   const [picked, setPicked] = useState<{
     key: string
     label: string
@@ -457,6 +460,8 @@ const PreviewDrawer = ({
     )
   }
   const video = isVideoFile(file.filename)
+  const is360 = video && Math.abs(shape.width / shape.height - 2) < 0.15 && canLookAround()
+  const around = is360 && flat360 && !framing
   const [tab, setTab] = useState<'cut' | 'frame' | 'turn' | 'info'>('cut')
   const tabs = (
     video
@@ -644,6 +649,12 @@ const PreviewDrawer = ({
                       videoRef.current = el
                       if (
                         el &&
+                        el.videoWidth &&
+                        (el.videoWidth !== shape.width || el.videoHeight !== shape.height)
+                      )
+                        setShape({ width: el.videoWidth, height: el.videoHeight })
+                      if (
+                        el &&
                         duration === 0 &&
                         el.readyState >= 1 &&
                         Number.isFinite(el.duration) &&
@@ -682,7 +693,7 @@ const PreviewDrawer = ({
                     }}
                     onError={() => wontPlay(playUrl)}
                     style={pictureStyle(shape, rotation)}
-                    className='absolute top-1/2 left-1/2 rounded-corner transition-transform duration-150'
+                    className={`absolute top-1/2 left-1/2 rounded-corner transition-transform duration-150 ${around ? 'invisible' : ''}`}
                   />
                 ) : (
                   <img
@@ -699,6 +710,26 @@ const PreviewDrawer = ({
                     style={pictureStyle(shape, rotation)}
                     className='absolute top-1/2 left-1/2 rounded-corner transition-transform duration-150'
                   />
+                )}
+                {video && around && (
+                  <ReframeView
+                    video={videoRef}
+                    look={looking}
+                    aspect={turned.width / turned.height}
+                    onLook={(yaw, pitch) => setLooking((now) => ({ ...now, yaw, pitch }))}
+                    onZoom={(fov) => setLooking((now) => ({ ...now, fov }))}
+                    className={`absolute inset-x-0 top-0 h-full w-full rounded-corner ${big ? 'h-[calc(100%-3rem)]' : ''}`}
+                  />
+                )}
+                {video && is360 && !framing && (
+                  <button
+                    type='button'
+                    aria-pressed={flat360}
+                    title={t`Look around inside the 360 picture: drag to turn, wheel to zoom`}
+                    onClick={() => setFlat360(!flat360)}
+                    className='absolute top-2 right-2 z-10 rounded-corner bg-scrim px-2.5 py-1 text-small font-semibold text-paper hover:opacity-90'>
+                    {flat360 ? t`360° view` : t`Flat picture`}
+                  </button>
                 )}
                 {video && cannotShow && (
                   <span

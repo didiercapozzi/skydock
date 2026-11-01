@@ -13,6 +13,7 @@ import type {
   EditMusic,
   EditSource,
   EditText,
+  ReframeKey,
   FilmEdit
 } from '@skydock/scripts/client'
 import type { FrameCrop, Rotation } from '@skydock/scripts'
@@ -136,13 +137,19 @@ const setClipFrame = (
   edit: FilmEdit,
   id: string,
   frame: FrameCrop | null,
-  rotation: Rotation
+  rotation: Rotation,
+  reframe: ReframeKey[] | null = null
 ): FilmEdit => ({
   ...edit,
   clips: edit.clips.map((clip) => {
     if (clip.id !== id) return clip
-    const { frame: _frame, rotation: _rotation, ...bare } = clip
-    return { ...bare, ...(frame ? { frame } : {}), ...(rotation ? { rotation } : {}) }
+    const { frame: _frame, rotation: _rotation, reframe: _reframe, ...bare } = clip
+    return {
+      ...bare,
+      ...(frame ? { frame } : {}),
+      ...(rotation ? { rotation } : {}),
+      ...(reframe ? { reframe: { keys: reframe } } : {})
+    }
   })
 })
 

@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises'
 import * as path from 'node:path'
-import { isMediaName } from './constants'
+import { isDroppable } from './constants'
 import { findMediaFilesAsync } from './lib/fs'
 
 const statOrNull = (where: string) => stat(where).catch(() => null)
@@ -9,7 +9,7 @@ const insideOf = async (where: string) => {
   const said = await statOrNull(where)
   if (!said) return []
   if (said.isDirectory()) return findMediaFilesAsync(where)
-  return said.isFile() && isMediaName(path.basename(where)) ? [where] : []
+  return said.isFile() && isDroppable(path.basename(where)) ? [where] : []
 }
 
 const mediaUnder = async (dropped: string[]) => {

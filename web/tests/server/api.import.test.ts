@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -73,6 +74,59 @@ describe('a file added from the computer', () => {
     const landed = path.join(work.path, 'original_files', '2026-08-01', 'from-phone.mp4')
     expect(fs.existsSync(landed)).toBe(true)
     expect(fs.readFileSync(landed, 'utf-8')).toBe('a clip')
+  })
+
+  it('is turned into one flat film when it is a GoPro Max .360, and kept under its own name as an mp4', async () => {
+    const from = path.join(work.path, 'GS000001.360')
+    execFileSync('ffmpeg', [
+      '-v',
+      'error',
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=s=4096x1344:d=1:r=10',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=s=4096x1344:d=1:r=10',
+      '-map',
+      '0',
+      '-map',
+      '1',
+      '-c:v',
+      'libx264',
+      '-f',
+      'mp4',
+      from
+    ])
+    fs.utimesSync(from, SHOT, SHOT)
+
+    const said = await dropped({ target: 'sort', path: from })
+
+    expect(said).toMatchObject({ ok: true, filename: 'GS000001.mp4' })
+    const landed = path.join(work.path, 'original_files', '2026-08-01', 'GS000001.mp4')
+    const size = execFileSync('ffprobe', [
+      '-v',
+      'error',
+      '-show_entries',
+      'stream=width,height',
+      '-of',
+      'csv=p=0',
+      landed
+    ])
+      .toString()
+      .trim()
+    expect(size).toBe('4096,2048')
+  })
+
+  it('is refused with the reason when a .360 is not a GoPro Max film', async () => {
+    const said = await dropped({ target: 'sort', filename: 'GS000002.360' })
+
+    expect(said).toMatchObject({
+      ok: false,
+      error: 'GS000002.360 is not a GoPro Max film SkyDock can read.'
+    })
   })
 
   it('is read off this machine when the drop gave only where it is', async () => {

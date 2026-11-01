@@ -2730,6 +2730,14 @@ const FilmEditor = ({
                 onMoveLayer={(id, x, y) => change(moveLook(edit, { kind: 'layer', id }, x, y))}
                 onPickText={(id) => pickAlone({ kind: 'text', id })}
                 onMoveText={(id, x, y) => change(moveLook(edit, { kind: 'text', id }, x, y))}
+                sourceAt={
+                  here
+                    ? {
+                        clip: here.clip,
+                        seconds: here.clip.start + (at - here.from) * speedOf(here.clip)
+                      }
+                    : null
+                }
                 onShape={(tall) => here?.index === 0 && setUpright(tall)}
               />
               <div className='flex flex-none items-center justify-center gap-3 px-4 py-2'>
@@ -3100,12 +3108,12 @@ const FilmEditor = ({
             setPartOf(null)
             setPicked(null)
           }}
-          onPlace={({ start, end, speed, frame, rotation }) => {
+          onPlace={({ start, end, speed, frame, rotation, reframe }) => {
             if (edit) {
               const trimmed = setPart(edit, opened.id, start, end, ripple)
               const sped =
                 speed === speedOf(opened) ? trimmed : setSpeed(trimmed, opened.id, speed, ripple)
-              const framed = setClipFrame(sped, opened.id, frame, rotation)
+              const framed = setClipFrame(sped, opened.id, frame, rotation, reframe)
               change(framed)
               const here = placed(framed).find((one) => one.clip.id === opened.id)
               if (here) seek(here.from)

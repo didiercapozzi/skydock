@@ -1,6 +1,6 @@
 import type { FrameCrop, Rotation } from '@skydock/scripts'
 import { createElement, useState } from 'react'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { PreviewDrawer } from '../../app/components/preview-drawer'
@@ -70,5 +70,80 @@ describe('the preview’s tabs', () => {
 
     await expect.element(page.getByText('Size after')).toBeVisible()
     await expect.element(page.getByText(/1\.0 GB → ~512 MB/).first()).toBeVisible()
+  })
+})
+
+describe('a flat 360 video in the preview', () => {
+  test('is looked around in with a canvas, and shown flat again with the button', async () => {
+    await render(createElement(Drawer, { file: CLIP }))
+    const video = document.querySelector('video')!
+    Object.defineProperty(video, 'videoWidth', { value: 4096 })
+    Object.defineProperty(video, 'videoHeight', { value: 2048 })
+    video.dispatchEvent(new Event('loadedmetadata'))
+
+    await expect.element(page.getByRole('button', { name: '360° view' })).toBeVisible()
+    await expect.poll(() => document.querySelector('canvas')).not.toBeNull()
+
+    await userEvent.click(page.getByRole('button', { name: '360° view' }))
+    await expect.element(page.getByRole('button', { name: 'Flat picture' })).toBeVisible()
+    await expect.poll(() => document.querySelector('canvas')).toBeNull()
+  })
+
+  test('an ordinary video has no 360 view', async () => {
+    await render(createElement(Drawer, { file: CLIP }))
+    const video = document.querySelector('video')!
+    Object.defineProperty(video, 'videoWidth', { value: 1920 })
+    Object.defineProperty(video, 'videoHeight', { value: 1080 })
+    video.dispatchEvent(new Event('loadedmetadata'))
+
+    await expect.element(page.getByRole('button', { name: 'Trim', exact: false })).toBeVisible()
+    expect(document.querySelector('canvas')).toBeNull()
+  })
+
+  test('turns to the other side of the sphere when it is dragged', async () => {
+    await render(createElement(Drawer, { file: CLIP }))
+    const video = document.querySelector('video')!
+    const source = document.createElement('canvas')
+    source.width = 256
+    source.height = 128
+    const paint = source.getContext('2d')!
+    const repaint = setInterval(() => {
+      paint.fillStyle = 'rgb(255,0,0)'
+      paint.fillRect(0, 0, 128, 128)
+      paint.fillStyle = 'rgb(0,0,255)'
+      paint.fillRect(128, 0, 128, 128)
+    }, 30)
+    video.srcObject = source.captureStream(30)
+    video.muted = true
+    await video.play()
+    Object.defineProperty(video, 'videoWidth', { value: 4096 })
+    Object.defineProperty(video, 'videoHeight', { value: 2048 })
+    video.dispatchEvent(new Event('loadedmetadata'))
+    await expect.poll(() => document.querySelector('canvas')).not.toBeNull()
+    const canvas = document.querySelector('canvas')!
+    const centre = () => {
+      const copy = document.createElement('canvas')
+      copy.width = canvas.width
+      copy.height = canvas.height
+      const draw = copy.getContext('2d')!
+      draw.drawImage(canvas, 0, 0)
+      const [r, , b] = draw.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data
+      return r! > b! ? 'red' : 'blue'
+    }
+    const box = canvas.getBoundingClientRect()
+    const at = (dx: number) => ({
+      bubbles: true,
+      pointerId: 1,
+      clientX: box.left + box.width / 2 + dx,
+      clientY: box.top + box.height / 2
+    })
+    const before = await vi.waitFor(centre)
+
+    canvas.dispatchEvent(new PointerEvent('pointerdown', at(0)))
+    canvas.dispatchEvent(new PointerEvent('pointermove', at(box.width * 0.5)))
+    canvas.dispatchEvent(new PointerEvent('pointerup', at(box.width * 0.5)))
+
+    await expect.poll(centre).not.toBe(before)
+    clearInterval(repaint)
   })
 })

@@ -311,3 +311,18 @@ describe('a render going', () => {
     vi.restoreAllMocks()
   })
 })
+
+describe('a file refused while it is added', () => {
+  test('says why in the panel, not only in red', async () => {
+    const why = 'clip.360 is not a video or a photo SkyDock knows.'
+    put({
+      type: 'import',
+      label: 'clip.360',
+      done: 1,
+      rows: [{ key: 'a', name: 'clip.360', size: 1000, at: 'failed', note: why }]
+    })
+    await render(createElement(JobsPanel))
+
+    await expect.element(page.getByText(why, { exact: false })).toBeVisible()
+  })
+})

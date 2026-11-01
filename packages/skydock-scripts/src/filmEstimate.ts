@@ -1,10 +1,17 @@
-import { mkdtemp, rm, stat } from 'node:fs/promises'
+import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { editSources, imageSources } from './filmEdit'
-import { clipLength, CRF_RANGE, estimateKey, sampleWindows, sourcesByName } from './filmEditShape'
+import {
+  clipLength,
+  CRF_RANGE,
+  DEFAULT_FPS,
+  estimateKey,
+  sampleWindows,
+  sourcesByName
+} from './filmEditShape'
 import type { EditSource, FilmEdit } from './filmEditShape'
-import { filmArgs, filmShape, isRendering } from './filmRender'
+import { filmArgs, filmShape, isRendering, reframeCommands } from './filmRender'
 import { run } from './tools'
 import type { ManifestGroup } from './types'
 import { ffmpegPath } from './utils'
@@ -36,6 +43,18 @@ const measureFilm = async ({
   const seconds = clips.reduce((total, clip) => total + clipLength(clip), 0)
   const scratch = await mkdtemp(path.join(os.tmpdir(), 'skydock-estimate-'))
   try {
+    await Promise.all(
+      clips.flatMap((clip) =>
+        clip.reframe
+          ? [
+              writeFile(
+                path.join(scratch, `${clip.id}.cmd`),
+                reframeCommands(clip, { fps: edit.output?.fps ?? DEFAULT_FPS, width, height })
+              )
+            ]
+          : []
+      )
+    )
     const bytes = async (crf: number) => {
       const out = path.join(scratch, `sample-${crf}.mp4`)
       const args = filmArgs({
@@ -53,6 +72,7 @@ const measureFilm = async ({
         height,
         fonts: {},
         textFileOf: () => path.join(scratch, 'none.txt'),
+        commandsFileOf: (id) => path.join(scratch, `${id}.cmd`),
         out
       })
       const ran = await run(await ffmpegPath(), ['-hide_banner', '-loglevel', 'error', ...args])

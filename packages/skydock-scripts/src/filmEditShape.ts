@@ -32,6 +32,16 @@ const editMarkerSchema = z.object({
   at: seconds
 })
 
+const reframeKeySchema = z.object({
+  at: seconds,
+  yaw: z.number().min(-180).max(180),
+  pitch: z.number().min(-90).max(90),
+  roll: z.number().min(-180).max(180),
+  fov: z.number().min(20).max(150)
+})
+
+const reframeSchema = z.object({ keys: z.array(reframeKeySchema).min(1).max(300) })
+
 const editClipSchema = z
   .object({
     id: z.string().min(1),
@@ -44,6 +54,7 @@ const editClipSchema = z
     speed: z.number().min(SPEED.least).max(SPEED.most).optional(),
     frame: frameCropSchema.optional(),
     rotation: rotationSchema.optional(),
+    reframe: reframeSchema.optional(),
     fadeIn: fadeLength,
     fadeOut: fadeLength,
     under: fraction.optional(),
@@ -277,6 +288,32 @@ const sourcesByName = (images: ImageSource[], sources: EditSource[]) =>
     ...sources.map((one) => [one.name, one] as const)
   ])
 
+type ReframeKey = z.infer<typeof reframeKeySchema>
+
+const aroundTo = (from: number, to: number, share: number) => {
+  const turn = ((to - from + 540) % 360) - 180
+  const delta = turn === -180 ? 180 : turn
+  return ((from + delta * share + 540) % 360) - 180
+}
+
+const cameraAt = (keys: ReframeKey[], at: number) => {
+  const sorted = [...keys].sort((a, b) => a.at - b.at)
+  const after = sorted.findIndex((one) => one.at >= at)
+  if (after <= 0) {
+    const edge = after === 0 ? sorted[0]! : sorted[sorted.length - 1]!
+    return { yaw: edge.yaw, pitch: edge.pitch, roll: edge.roll, fov: edge.fov }
+  }
+  const [from, to] = [sorted[after - 1]!, sorted[after]!]
+  const share = (at - from.at) / (to.at - from.at)
+  const between = (a: number, b: number) => a + (b - a) * share
+  return {
+    yaw: aroundTo(from.yaw, to.yaw, share),
+    pitch: between(from.pitch, to.pitch),
+    roll: aroundTo(from.roll, to.roll, share),
+    fov: between(from.fov, to.fov)
+  }
+}
+
 const speedOf = (clip: { speed?: number }) => clip.speed ?? 1
 
 const clipLength = (clip: { start: number; end: number; speed?: number }) =>
@@ -436,6 +473,7 @@ const textLookAt = (text: EditText, t: number) => {
 }
 
 export {
+  cameraAt,
   clipLength,
   DEFAULT_FPS,
   SPEED,
@@ -489,6 +527,7 @@ export {
   UNDER_SOUND
 }
 export type {
+  ReframeKey,
   EditClip,
   EditLayer,
   ImageSource,

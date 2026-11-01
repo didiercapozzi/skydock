@@ -24,6 +24,7 @@ export {
   withRatio
 } from './frameCrop'
 export {
+  cameraAt,
   clipLength,
   DEFAULT_FPS,
   SPEED,
@@ -68,6 +69,7 @@ export {
 } from './filmEditShape'
 export type {
   EditClip,
+  ReframeKey,
   EditLayer,
   EditMarker,
   ImageSource,

@@ -850,6 +850,13 @@ describe('the frame of a clip', () => {
     expect(bare.clips[0]).not.toHaveProperty('rotation')
   })
 
+  it('keeps the camera of a 360 clip, and drops it when none is given', () => {
+    const keys = [{ at: 1, yaw: 30, pitch: 0, roll: 0, fov: 90 }]
+    const aimed = setClipFrame(edit, 'clip-1', null, 0, keys)
+    expect(aimed.clips[0]!.reframe).toEqual({ keys })
+    expect(setClipFrame(aimed, 'clip-1', null, 0).clips[0]).not.toHaveProperty('reframe')
+  })
+
   it('stays on both pieces when the clip is cut, and leaves the film as long as it was', () => {
     const framed = setClipFrame(edit, 'clip-1', frame, 180)
     const cut = splitClip(framed, 4)!

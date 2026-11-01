@@ -24,6 +24,7 @@ type Placed = {
   speed: number
   frame: { x: number; y: number; width: number; height: number } | null
   rotation: 0 | 90 | 180 | 270
+  reframe?: Array<{ at: number; yaw: number; pitch: number; roll: number; fov: number }>
 }
 
 const open = async (over: Record<string, unknown> = {}) => {
@@ -168,5 +169,21 @@ describe('choosing the part of a clip', () => {
     expect(getComputedStyle(video).maxWidth).toBe('none')
     expect(Math.abs(video.offsetWidth - stage.clientHeight)).toBeLessThan(2)
     expect(Math.abs(video.offsetHeight - stage.clientWidth)).toBeLessThan(2)
+  })
+
+  test('aims a 360 camera in the 360° tab, keeps its keys on the clip, and goes back to the flat picture', async () => {
+    const key = { at: 3, yaw: 40, pitch: 10, roll: 0, fov: 80 }
+    const { placed } = await open({ reframe: { keys: [key] } })
+
+    await userEvent.click(page.getByRole('button', { name: '360°' }))
+    await expect.poll(() => document.querySelector('canvas')).not.toBeNull()
+    await expect.element(page.getByText('1 camera keys')).toBeVisible()
+    await userEvent.click(page.getByRole('button', { name: 'Use this part' }))
+    expect(placed[0]!.reframe).toEqual([key])
+
+    await userEvent.click(page.getByRole('button', { name: 'Back to the flat picture' }))
+    await expect.element(page.getByText('0 camera keys')).toBeVisible()
+    await userEvent.click(page.getByRole('button', { name: 'Use this part' }))
+    expect(placed[1]).not.toHaveProperty('reframe')
   })
 })

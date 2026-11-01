@@ -1,4 +1,4 @@
-import { isMediaName } from '../../../packages/skydock-scripts/src/constants'
+import { isDroppable } from '../../../packages/skydock-scripts/src/constants'
 import type { ImportOutcome } from '@skydock/scripts'
 import { z } from 'zod'
 import { routingEngine } from './routing'
@@ -142,7 +142,7 @@ const whatIsComing = async (list: Dropped[]): Promise<Coming[]> => {
     ),
     ...inside.map((file) => ({ what: file.path, name: file.name, size: file.size })),
     ...[...list.filter((what) => what instanceof File), ...opened.flat()]
-      .filter((file) => isMediaName(file.name))
+      .filter((file) => isDroppable(file.name))
       .map((file) => ({ what: file, name: file.name, size: file.size }))
   ]
 }

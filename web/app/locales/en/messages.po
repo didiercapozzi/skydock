@@ -222,6 +222,11 @@ msgstr "{0} · copying {1} of {2}"
 msgid "{0} · double-click to choose the part"
 msgstr "{0} · double-click to choose the part"
 
+#. placeholder {0}: keys.length
+#: app/components/film-part.tsx
+msgid "{0} camera keys"
+msgstr "{0} camera keys"
+
 #. placeholder {0}: here.fresh
 #: app/components/places-tree.tsx
 msgid "{0} new"
@@ -824,6 +829,14 @@ msgstr "🔒 edit"
 msgid "2-step verification code"
 msgstr "2-step verification code"
 
+#: app/components/film-part.tsx
+msgid "360°"
+msgstr "360°"
+
+#: app/components/preview-drawer.tsx
+msgid "360° view"
+msgstr "360° view"
+
 #: app/components/film-shortcuts.tsx
 msgid "A button you clicked does not take Enter or Space: they play. Reach it with Tab and they press it."
 msgstr "A button you clicked does not take Enter or Space: they play. Reach it with Tab and they press it."
@@ -1172,6 +1185,10 @@ msgstr "Back to the film"
 #: app/components/email-dialog.tsx
 msgid "Back to the first template"
 msgstr "Back to the first template"
+
+#: app/components/film-part.tsx
+msgid "Back to the flat picture"
+msgstr "Back to the flat picture"
 
 #: app/components/preview-drawer.tsx
 msgid "Back to the measured marks"
@@ -2149,6 +2166,10 @@ msgstr "Drag the corners to any shape"
 msgid "Drag the ends of the part over what the film shows, or press Start here and End here while it plays."
 msgstr "Drag the ends of the part over what the film shows, or press Start here and End here while it plays."
 
+#: app/components/film-part.tsx
+msgid "Drag the picture to look around and use the wheel to zoom. Each move at a different moment of the clip adds a camera key, and the camera glides between the keys."
+msgstr "Drag the picture to look around and use the wheel to zoom. Each move at a different moment of the clip adds a camera key, and the camera glides between the keys."
+
 #: app/components/preview-drawer.tsx
 msgid "Drag the rectangle to move it, a corner to resize. What is dimmed is cut away."
 msgstr "Drag the rectangle to move it, a corner to resize. What is dimmed is cut away."
@@ -2582,6 +2603,10 @@ msgstr "Finding the jumps"
 #: app/components/montage-steps.tsx
 msgid "Finish the edit and render the film. The board notices the film by itself."
 msgstr "Finish the edit and render the film. The board notices the film by itself."
+
+#: app/components/preview-drawer.tsx
+msgid "Flat picture"
+msgstr "Flat picture"
 
 #: app/components/film-timeline.tsx
 msgid "Fold the stacked rows of {label}"
@@ -3132,6 +3157,10 @@ msgstr "Joined {who}’s montage"
 msgid "Joining the jumps…"
 msgstr "Joining the jumps…"
 
+#: app/components/jobs-panel.tsx
+msgid "joining the two lenses…"
+msgstr "joining the two lenses…"
+
 #: app/components/montage-card.tsx
 msgid "Joins {joined}’s montage"
 msgstr "Joins {joined}’s montage"
@@ -3374,6 +3403,10 @@ msgstr "Local"
 msgid "Look again"
 msgstr "Look again"
 
+#: app/components/preview-drawer.tsx
+msgid "Look around inside the 360 picture: drag to turn, wheel to zoom"
+msgstr "Look around inside the 360 picture: drag to turn, wheel to zoom"
+
 #: app/components/camera-files.tsx
 msgid "Look at it from the card, without copying it"
 msgstr "Look at it from the card, without copying it"
@@ -3568,6 +3601,10 @@ msgstr "Mixed"
 #: app/components/film-timeline.tsx
 msgid "Mixed: {0} and {1} are heard together for {length} seconds"
 msgstr "Mixed: {0} and {1} are heard together for {length} seconds"
+
+#: app/components/film-part.tsx
+msgid "Moment"
+msgstr "Moment"
 
 #: app/components/delivered-list.tsx
 #: app/components/inspector.tsx
@@ -3858,6 +3895,10 @@ msgstr "None yet"
 #: app/components/film-part.tsx
 msgid "Normal"
 msgstr "Normal"
+
+#: app/components/jobs-panel.tsx
+msgid "not added"
+msgstr "not added"
 
 #: app/helpers/notes.ts
 msgid "not added — {reasons}"
@@ -4408,6 +4449,10 @@ msgstr "Plain text"
 msgid "Play"
 msgstr "Play"
 
+#: app/components/film-part.tsx
+msgid "Play / Pause"
+msgstr "Play / Pause"
+
 #: app/components/storage-folder.tsx
 msgid "Play it from the storage"
 msgstr "Play it from the storage"
@@ -4733,6 +4778,10 @@ msgstr "Remove link"
 #: app/components/film-part.tsx
 msgid "Remove the clip"
 msgstr "Remove the clip"
+
+#: app/components/film-part.tsx
+msgid "Remove the key here"
+msgstr "Remove the key here"
 
 #: app/components/storage-folder.tsx
 msgid "Remove the link"
@@ -6014,6 +6063,10 @@ msgstr "Thumbnails"
 #: app/components/camera-files.tsx
 msgid "Tick every file not copied yet, to copy them all — or tick the ones wanted one by one"
 msgstr "Tick every file not copied yet, to copy them all — or tick the ones wanted one by one"
+
+#: app/components/film-part.tsx
+msgid "Tilt"
+msgstr "Tilt"
 
 #: app/components/jump-time.tsx
 msgid "Time"

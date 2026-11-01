@@ -2,11 +2,12 @@ import { mkdir, rename, rm, stat, utimes } from 'node:fs/promises'
 import * as path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import type { Readable } from 'node:stream'
-import { MEDIA_EXTENSIONS_SET } from './constants'
+import { isDroppable, STITCHED_EXTENSION } from './constants'
 import { counted } from './lib/counted'
 import { incomingPartial, removeIfEmpty } from './lib/fs'
 import { restored } from './bringBack'
-import { originalEntry } from './fileId'
+import { computeFileId, originalEntry } from './fileId'
+import { goproMaxShape, stitchGoProMax } from './goproMax'
 import { gentleWriter } from './lib/gentle'
 import { landingFor } from './copy'
 import { dropRow } from './dropJobs'
@@ -141,8 +142,8 @@ const importFile = async ({
   size?: number
   signal?: AbortSignal
 }): Promise<ImportResult> => {
-  const filename = path.basename(asked.replace(/\\/g, '/')).trim()
-  if (!filename || filename.startsWith('.') || !MEDIA_EXTENSIONS_SET.has(getExtension(filename)))
+  const named = path.basename(asked.replace(/\\/g, '/')).trim()
+  if (!named || named.startsWith('.') || !isDroppable(named))
     throw new Error(`${asked} is not a video or a photo SkyDock knows.`)
   if (target.kind === 'destination' && !target.name.trim())
     throw new Error('Drop it on a dropzone, a montage or the sorting area.')
@@ -162,19 +163,38 @@ const importFile = async ({
   }
   await checkTarget()
 
-  const partial = await incomingPartial(outputDir, filename)
+  const stitching = getExtension(named) === STITCHED_EXTENSION
+  const filename = stitching ? `${path.parse(named).name}.mp4` : named
+  const partial = await incomingPartial(outputDir, named)
   const counted = counting(drop, size ?? 0)
   const copyEnds = copyBegins()
   try {
     counted.begun()
     await pipeline(body, counted.through, gentleWriter(partial), { signal })
     counted.reading()
+    if (stitching) {
+      const flat = `${partial}.mp4`
+      const shape = await goproMaxShape(partial)
+      if (!shape) throw new Error(`${asked} is not a GoPro Max film SkyDock can read.`)
+      const ran = await stitchGoProMax({
+        src: partial,
+        dest: flat,
+        ...shape,
+        onPercent: (percent) =>
+          drop && dropRow(drop.batch, { key: drop.key, at: 'now', part: percent / 100, phase: 'stitching' })
+      })
+      if (!ran.ok) {
+        await rm(flat, { force: true })
+        throw new Error(`${asked} could not be turned into a flat film.`)
+      }
+      await rename(flat, partial)
+    }
     const when = new Date(
       Number.isFinite(lastModified) && lastModified > 0 ? lastModified : Date.now()
     )
     await utimes(partial, when, when)
 
-    const id = counted.id()
+    const id = stitching ? await computeFileId(partial) : counted.id()
     const manifest = await checkTarget()
     const existing = manifest.files.find((f) => f.id === id)
     if (existing) {

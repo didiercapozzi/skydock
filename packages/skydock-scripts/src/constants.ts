@@ -21,6 +21,8 @@ const PHOTO_EXTENSIONS = [
   'raf'
 ]
 
+const STITCHED_EXTENSION = '360'
+
 const VIDEO_EXTENSIONS_SET = new Set(VIDEO_EXTENSIONS.map((e) => e.toLowerCase()))
 
 const PHOTO_EXTENSIONS_SET = new Set(PHOTO_EXTENSIONS.map((e) => e.toLowerCase()))
@@ -38,14 +40,19 @@ const getExtension = (filePath: string) => {
 const isMediaName = (name: string) =>
   !name.startsWith('._') && MEDIA_EXTENSIONS_SET.has(getExtension(name))
 
+const isDroppable = (name: string) =>
+  isMediaName(name) || (!name.startsWith('._') && getExtension(name) === STITCHED_EXTENSION)
+
 const GRAVITY = 9.81
 
 export {
   getExtension,
   GRAVITY,
   GROUP_GAP_SECONDS,
+  isDroppable,
   isMediaName,
   MEDIA_EXTENSIONS_SET,
+  STITCHED_EXTENSION,
   PHOTO_EXTENSIONS_SET,
   VIDEO_EXTENSIONS_SET
 }

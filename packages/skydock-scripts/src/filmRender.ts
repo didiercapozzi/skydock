@@ -3,6 +3,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { editSources, imageSources, musicSources } from './filmEdit'
 import {
+  cameraAt,
   clipLength,
   DEFAULT_FPS,
   DUCK_RAMP,
@@ -127,6 +128,66 @@ const videoArgs = ({ format = 'h264', crf }: NonNullable<FilmEdit['output']>) =>
   ...(format === 'h265' ? ['-tag:v', 'hvc1', '-x265-params', 'log-level=error'] : [])
 ]
 
+const degrees = (radians: number) => (radians * 180) / Math.PI
+
+const verticalFov = (horizontal: number, width: number, height: number) =>
+  degrees(2 * Math.atan(Math.tan((horizontal / 2) * (Math.PI / 180)) * (height / width)))
+
+const camera = (
+  { yaw, pitch, roll, fov }: ReturnType<typeof cameraAt>,
+  width: number,
+  height: number
+) =>
+  [
+    ['yaw', yaw],
+    ['pitch', pitch],
+    ['roll', roll],
+    ['h_fov', fov],
+    ['v_fov', verticalFov(fov, width, height)]
+  ] as const
+
+const turned = (to: number, from: number) => ((to - from + 540) % 360) - 180
+
+const reframeCommands = (
+  clip: EditClip,
+  { fps, width, height }: { fps: number; width: number; height: number }
+) => {
+  const first = cameraAt(clip.reframe!.keys, clip.start)
+  const applied = {
+    yaw: Number(n(first.yaw)),
+    pitch: Number(n(first.pitch)),
+    roll: Number(n(first.roll))
+  }
+  return Array.from({ length: Math.round(clipLength(clip) * fps) + 1 }, (_, image) => {
+    const at = image / fps
+    const now = cameraAt(clip.reframe!.keys, clip.start + at * speedOf(clip))
+    const by = {
+      yaw: Number(n(turned(now.yaw, applied.yaw))),
+      pitch: Number(n(now.pitch - applied.pitch)),
+      roll: Number(n(turned(now.roll, applied.roll)))
+    }
+    applied.yaw = turned(applied.yaw + by.yaw, 0)
+    applied.pitch += by.pitch
+    applied.roll = turned(applied.roll + by.roll, 0)
+    const lines = [
+      ['yaw', by.yaw],
+      ['pitch', by.pitch],
+      ['roll', by.roll],
+      ['h_fov', now.fov],
+      ['v_fov', verticalFov(now.fov, width, height)]
+    ] as const
+    return `${n(at)} ${lines.map(([name, value]) => `v360 ${name} ${n(value)}`).join(', ')};\n`
+  }).join('')
+}
+
+const reframed = (clip: EditClip, file: string, width: number, height: number) => {
+  const first = camera(cameraAt(clip.reframe!.keys, clip.start), width, height)
+  return [
+    `sendcmd=f=${quoted(file)}`,
+    `v360=input=e:output=flat:interp=cubic:w=${width}:h=${height}:${first.map(([name, value]) => `${name}=${n(value)}`).join(':')}`
+  ]
+}
+
 const framed = (clip: EditClip) => {
   const turn = ROTATE_FILTER[clip.rotation ?? 0]
   const crop = clip.frame && !isWholeFrame({ ...clip.frame, fill: undefined })
@@ -148,6 +209,7 @@ const filmArgs = ({
   height,
   fonts,
   textFileOf,
+  commandsFileOf,
   out
 }: {
   edit: FilmEdit
@@ -158,6 +220,7 @@ const filmArgs = ({
   height: number
   fonts: Partial<Record<TextFont, string | null>>
   textFileOf: (id: string) => string
+  commandsFileOf?: (id: string) => string
   out: string
 }) => {
   const inputs: string[] = []
@@ -180,6 +243,10 @@ const filmArgs = ({
     const tempo = speed < 0.5 ? `atempo=0.5,atempo=${n(speed / 0.5)}` : `atempo=${n(speed)}`
     const seeks = !source.still
     const offset = source.origin?.offset ?? 0
+    const cameraFile = (one: EditClip) => {
+      if (!commandsFileOf) throw new Error(`The camera of ${one.name} has no file to be moved by.`)
+      return commandsFileOf(one.id)
+    }
     const boardFilter = source.origin?.separate ? null : (source.origin?.filter ?? null)
     const held = clip.end - clip.start
     inputs.push(
@@ -204,7 +271,16 @@ const filmArgs = ({
       ...(fadeOut > 0 ? [`${filter}=t=out:st=${n(length - fadeOut)}:d=${n(fadeOut)}`] : [])
     ]
     graph.push(
-      `[${index}:v]trim=start=${n(from)}:end=${n(to)},setpts=(PTS-STARTPTS)/${n(speed)},fps=${fps},${[...(boardFilter ? [boardFilter] : []), ...framed(clip), ''].join(',')}scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p${['', ...dim('fade')].join(',')}[v${index}]`
+      `[${index}:v]trim=start=${n(from)}:end=${n(to)},setpts=(PTS-STARTPTS)/${n(speed)},${[
+        ...(clip.reframe ? reframed(clip, cameraFile(clip), width, height) : []),
+        `fps=${fps}`,
+        ...(clip.reframe ? [] : [...(boardFilter ? [boardFilter] : []), ...framed(clip)]),
+        `scale=${width}:${height}:force_original_aspect_ratio=decrease`,
+        `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:black`,
+        'setsar=1',
+        'format=yuv420p',
+        ...dim('fade')
+      ].join(',')}[v${index}]`
     )
     graph.push(
       clip.sound && source.sound
@@ -463,14 +539,28 @@ const renderFilm = async ({
         await Promise.all(
           edit.texts.map((text) => writeFile(path.join(folder, `${text.id}.txt`), text.text))
         )
+        const shape = await filmShape(sources.get(edit.clips[0]!.name))
+        await Promise.all(
+          edit.clips.flatMap((clip) =>
+            clip.reframe
+              ? [
+                  writeFile(
+                    path.join(folder, `${clip.id}.cmd`),
+                    reframeCommands(clip, { fps: edit.output?.fps ?? DEFAULT_FPS, ...shape })
+                  )
+                ]
+              : []
+          )
+        )
         const args = filmArgs({
           edit,
           sources,
           images,
           music,
-          ...(await filmShape(sources.get(edit.clips[0]!.name))),
+          ...shape,
           fonts,
           textFileOf: (id) => path.join(folder, `${id}.txt`),
+          commandsFileOf: (id) => path.join(folder, `${id}.cmd`),
           out: partPath
         })
         const ran = await stoppable().run(stop.signal, async () =>
@@ -506,6 +596,7 @@ export {
   filmShape,
   isRendering,
   musicLevel,
+  reframeCommands,
   renderFilm,
   renderingNow
 }

@@ -211,14 +211,23 @@ const looksOf = ({ type, label, stage, done, total, rows, phase }: Job): Looks =
         icon: 'copying',
         title: t`Adding ${label}`,
         doing: t`Copying`,
-        summary: t`${done} of ${total} copied into the originals`,
+        summary: [
+          t`${done} of ${total} copied into the originals`,
+          rows.find((row) => row.at === 'failed')?.note
+        ]
+          .filter(Boolean)
+          .join(' — '),
         bar: t`Copied into ${label}`,
         note: (row) =>
-          row.phase === 'reading'
-            ? t`reading it…`
-            : row.phase === 'cancelled'
-              ? t`Cancelled`
-              : undefined
+          row.at === 'failed'
+            ? t`not added`
+            : row.phase === 'stitching'
+              ? t`joining the two lenses…`
+              : row.phase === 'reading'
+                ? t`reading it…`
+                : row.phase === 'cancelled'
+                  ? t`Cancelled`
+                  : undefined
       }
   }
 }

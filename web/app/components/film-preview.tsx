@@ -1,8 +1,9 @@
 import { t } from '@lingui/core/macro'
-import { layerFadesOf, rampAt, textLookAt } from '@skydock/scripts/client'
-import type { EditLayer, EditText, FilmEdit, TextFont } from '@skydock/scripts/client'
+import { cameraAt, layerFadesOf, rampAt, textLookAt } from '@skydock/scripts/client'
+import type { EditClip, EditLayer, EditText, FilmEdit, TextFont } from '@skydock/scripts/client'
 import { getFileUrl } from './utils'
 import { useState } from 'react'
+import { ReframeView } from './reframe-view'
 
 const CENTRE_PULL = 0.02
 
@@ -177,6 +178,7 @@ const FilmPreview = ({
   onMoveText,
   onPickLayer,
   onMoveLayer,
+  sourceAt,
   onShape
 }: {
   edit: FilmEdit
@@ -198,6 +200,7 @@ const FilmPreview = ({
   onMoveText: (id: string, x: number, y: number) => void
   onPickLayer: (id: string) => void
   onMoveLayer: (id: string, x: number, y: number) => void
+  sourceAt: { clip: EditClip; seconds: number } | null
   onShape: (upright: boolean) => void
 }) => {
   const [guides, setGuides] = useState({ x: false, y: false })
@@ -240,6 +243,14 @@ const FilmPreview = ({
             className={deck(evenFront)}
           />
         </div>
+        {sourceAt?.clip.reframe && !blank && (
+          <ReframeView
+            video={evenFront ? videoRef : underRef}
+            look={cameraAt(sourceAt.clip.reframe.keys, sourceAt.seconds)}
+            aspect={upright ? 9 / 16 : 16 / 9}
+            className='pointer-events-none absolute inset-0 z-10 h-full w-full'
+          />
+        )}
         {framed && <div className='film-safe pointer-events-none absolute' />}
         {guides.x && (
           <div className='pointer-events-none absolute inset-y-0 left-1/2 w-px bg-pick' />
