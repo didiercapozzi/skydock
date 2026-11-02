@@ -111,6 +111,25 @@ describe('the clips a film can be edited from, with nothing processed', () => {
     })
   })
 
+  it('carry the camera snapshots of a 360 clip, counted from where the board trimmed it', async () => {
+    const reframe = {
+      keys: [
+        { at: 1, yaw: 0, pitch: 0, roll: 0, fov: 90 },
+        { at: 3, yaw: 60, pitch: 0, roll: 0, fov: 90 },
+        { at: 3.5, yaw: 90, pitch: 10, roll: 0, fov: 70 }
+      ]
+    }
+    const group = montage([clip('GX010001.MP4', { cropStart: 2, cropEnd: 3.8, reframe })])
+
+    const { waiting } = await montageSources(dir, group)
+
+    expect(waiting[0]?.source.reframe?.keys).toEqual([
+      { at: 0, yaw: expect.closeTo(30, 5), pitch: 0, roll: 0, fov: 90 },
+      { at: 1, yaw: 60, pitch: 0, roll: 0, fov: 90 },
+      { at: 1.5, yaw: 90, pitch: 10, roll: 0, fov: 70 }
+    ])
+  })
+
   it('play the small copy once it is cut', async () => {
     const proxy = path.join(dir, 'proxy.mp4')
     twoColours(proxy, '160x90')

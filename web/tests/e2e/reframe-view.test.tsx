@@ -108,4 +108,23 @@ describe('the 360 view', () => {
     await expect.poll(() => centre(canvas)).toBe('red')
     stop()
   })
+
+  test('follows the camera it is asked for at each frame, not the one it was given', async () => {
+    const { video, stop } = await sphereVideo()
+    const ref = createRef<HTMLVideoElement>()
+    ;(ref as { current: HTMLVideoElement }).current = video
+    await render(
+      createElement(ReframeView, {
+        video: ref,
+        look: { yaw: 90, pitch: 0, roll: 0, fov: 60 },
+        lookAt: () => ({ yaw: -90, pitch: 0, roll: 0, fov: 60 }),
+        aspect: 16 / 9,
+        className: 'h-40 w-72'
+      })
+    )
+    const canvas = document.querySelector('canvas')!
+
+    await expect.poll(() => centre(canvas)).toBe('red')
+    stop()
+  })
 })

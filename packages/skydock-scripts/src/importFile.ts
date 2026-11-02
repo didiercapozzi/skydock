@@ -181,7 +181,8 @@ const importFile = async ({
         dest: flat,
         ...shape,
         onPercent: (percent) =>
-          drop && dropRow(drop.batch, { key: drop.key, at: 'now', part: percent / 100, phase: 'stitching' })
+          drop &&
+          dropRow(drop.batch, { key: drop.key, at: 'now', part: percent / 100, phase: 'stitching' })
       })
       if (!ran.ok) {
         await rm(flat, { force: true })

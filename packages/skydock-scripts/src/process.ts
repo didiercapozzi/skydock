@@ -1,14 +1,19 @@
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, readdir, rm, stat, utimes } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import * as os from 'node:os'
 import * as path from 'node:path'
 import * as streams from 'node:stream/promises'
 import { startOfFiles } from './clustering'
 import { outputKeyOf } from './fileStatus'
+import { DEFAULT_FPS } from './filmEditShape'
+import type { EditClip } from './filmEditShape'
 import { counted } from './lib/counted'
+import { mediaSeconds } from './lib/media'
 import { pathExists } from './lib/fs'
 import { loadManifestAsync, pairStamp, saveManifest } from './manifest'
 import { isWholeFrame, orientationAfter, pictureFilter } from './frameCrop'
 import { cropProxy, DRI_DEVICE, proxyEncoder, videoShape } from './proxy'
+import { reframeCommands, reframed } from './reframeFilter'
 import type { ProxyEncoder } from './proxy'
 import { following, job, publish } from './live'
 import { keepEdit } from './projectHistory'
@@ -252,8 +257,42 @@ const writeCutProxy = async (file: ManifestFile, target: string) => {
   return (await cropProxy(file.proxy, target, file.cropStart, file.cropEnd)) ? target : null
 }
 
+const FLAT_SIZE = { width: 1920, height: 1080 }
+
+const reframeVideo = async (file: ManifestFile, dest: string, onPercent?: OnPercent) => {
+  const length = await mediaSeconds(file.path)
+  if (length === null || length <= 0) throw new Error(`Cannot read the length of ${file.filename}`)
+  const clip: EditClip = {
+    id: 'file',
+    name: file.filename,
+    start: file.cropStart ?? 0,
+    end: file.cropEnd ?? length,
+    sound: true,
+    reframe: file.reframe!
+  }
+  const scratch = await mkdtemp(path.join(os.tmpdir(), 'skydock-reframe-'))
+  try {
+    const commands = path.join(scratch, 'camera.cmd')
+    await writeFile(commands, reframeCommands(clip, { fps: DEFAULT_FPS, ...FLAT_SIZE }))
+    const filter = [
+      ...reframed(clip, commands, FLAT_SIZE.width, FLAT_SIZE.height),
+      `fps=${DEFAULT_FPS}`
+    ].join(',')
+    const made = await recodeVideo(file.path, dest, filter, file.cropStart, file.cropEnd, onPercent)
+    if (!made.ok) throw new Error(`ffmpeg could not reframe ${file.filename}: ${made.reason}`)
+  } finally {
+    await rm(scratch, { recursive: true, force: true })
+  }
+}
+
 const copyMedia = async (file: ManifestFile, dest: string, time: Date, onPercent?: OnPercent) => {
   const video = isVideoFile(file.path)
+  if (video && file.reframe) {
+    await reframeVideo(file, dest, onPercent)
+    await utimes(dest, time, time)
+    await stampCopy(dest, file.copyOf ?? file.id)
+    return
+  }
   const trimmed = isTrimmed(file)
   const reshaped = video && (!isWholeFrame(file.frame) || Boolean(file.rotation))
   const shape = reshaped ? await shownShape(file.path) : null
@@ -599,7 +638,8 @@ const runProcess = async (entry: Running, options?: ProcessOptions) => {
           cropStart: source.cropStart ?? null,
           cropEnd: source.cropEnd ?? null,
           frame: source.frame ?? null,
-          rotation: source.rotation ?? null
+          rotation: source.rotation ?? null,
+          reframe: source.reframe ?? null
         }
       }
       delete file.uploaded

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { reframeKeySchema, reframeSchema } from './reframeShape'
 import { frameCropSchema, rotationSchema } from './types'
 
 const TEXT_EFFECTS = ['fade', 'rise', 'pop', 'lower-third'] as const
@@ -31,16 +32,6 @@ const editMarkerSchema = z.object({
   label: z.string().max(40),
   at: seconds
 })
-
-const reframeKeySchema = z.object({
-  at: seconds,
-  yaw: z.number().min(-180).max(180),
-  pitch: z.number().min(-90).max(90),
-  roll: z.number().min(-180).max(180),
-  fov: z.number().min(20).max(150)
-})
-
-const reframeSchema = z.object({ keys: z.array(reframeKeySchema).min(1).max(300) })
 
 const editClipSchema = z
   .object({
@@ -149,6 +140,8 @@ const editSourceSchema = z.object({
   sound: z.boolean(),
   marks: z.array(editMarkSchema),
   still: z.boolean().optional(),
+  /* the camera snapshots of a 360 clip, in the clip's own seconds */
+  reframe: reframeSchema.optional(),
   /* the clip of the montage it is, to follow its small copy being made; and whether the clip plays small */
   key: z.string().optional(),
   small: z.boolean().optional(),
@@ -304,7 +297,8 @@ const cameraAt = (keys: ReframeKey[], at: number) => {
     return { yaw: edge.yaw, pitch: edge.pitch, roll: edge.roll, fov: edge.fov }
   }
   const [from, to] = [sorted[after - 1]!, sorted[after]!]
-  const share = (at - from.at) / (to.at - from.at)
+  const along = (at - from.at) / (to.at - from.at)
+  const share = along * along * (3 - 2 * along)
   const between = (a: number, b: number) => a + (b - a) * share
   return {
     yaw: aroundTo(from.yaw, to.yaw, share),
@@ -312,6 +306,15 @@ const cameraAt = (keys: ReframeKey[], at: number) => {
     roll: aroundTo(from.roll, to.roll, share),
     fov: between(from.fov, to.fov)
   }
+}
+
+const reframeFromFile = (reframe: { keys: ReframeKey[] } | null | undefined, from: number) => {
+  if (!reframe || reframe.keys.length === 0) return undefined
+  const later = reframe.keys
+    .filter((one) => one.at > from)
+    .sort((a, b) => a.at - b.at)
+    .map((one) => ({ ...one, at: one.at - from }))
+  return { keys: [{ at: 0, ...cameraAt(reframe.keys, from) }, ...later].slice(0, 300) }
 }
 
 const speedOf = (clip: { speed?: number }) => clip.speed ?? 1
@@ -474,6 +477,7 @@ const textLookAt = (text: EditText, t: number) => {
 
 export {
   cameraAt,
+  reframeFromFile,
   clipLength,
   DEFAULT_FPS,
   SPEED,

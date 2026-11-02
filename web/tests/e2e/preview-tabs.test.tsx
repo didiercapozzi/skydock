@@ -1,3 +1,4 @@
+import type { ReframeKey } from '@skydock/scripts/client'
 import type { FrameCrop, Rotation } from '@skydock/scripts'
 import { createElement, useState } from 'react'
 import { describe, expect, test, vi } from 'vitest'
@@ -13,7 +14,10 @@ const PHOTO = { path: '/o/G001.JPG', size: 1000, mtime: 1, filename: 'G001.JPG',
 const Drawer = ({ file, cropEnd = null }: { file: typeof CLIP; cropEnd?: number | null }) => {
   const [frame, setFrame] = useState<FrameCrop | null>(null)
   const [rotation, setRotation] = useState<Rotation>(0)
+  const [snapshots, setSnapshots] = useState<ReframeKey[]>([])
   return createElement(PreviewDrawer, {
+    snapshots,
+    onSnapshotsChange: setSnapshots,
     files: [file],
     index: 0,
     frame,
@@ -145,5 +149,80 @@ describe('a flat 360 video in the preview', () => {
 
     await expect.poll(centre).not.toBe(before)
     clearInterval(repaint)
+  })
+
+  test('has a 360° tab where snapshots of the view are added, by button or with S, and removed', async () => {
+    await render(createElement(Drawer, { file: CLIP }))
+    const video = document.querySelector('video')!
+    Object.defineProperty(video, 'videoWidth', { value: 4096 })
+    Object.defineProperty(video, 'videoHeight', { value: 2048 })
+    video.dispatchEvent(new Event('loadedmetadata'))
+
+    await userEvent.click(tab('360°'))
+    await userEvent.click(page.getByRole('button', { name: 'Add a snapshot' }))
+    await expect
+      .element(page.getByRole('button', { name: 'Go to the snapshot at 0:00.0' }))
+      .toBeVisible()
+    await expect
+      .element(page.getByRole('button', { name: 'Update the snapshot here' }))
+      .toBeDisabled()
+    expect(document.querySelector('[data-snapshot][data-selected=true]')).not.toBeNull()
+
+    await userEvent.click(page.getByRole('button', { name: 'Remove the snapshot at 0:00.0' }))
+    expect(document.querySelector('[data-snapshot]')).toBeNull()
+    await expect
+      .element(page.getByRole('button', { name: 'Go to the snapshot at 0:00.0' }))
+      .not.toBeInTheDocument()
+    await userEvent.keyboard('s')
+    await expect
+      .element(page.getByRole('button', { name: 'Go to the snapshot at 0:00.0' }))
+      .toBeVisible()
+    await userEvent.keyboard('{Delete}')
+    expect(document.querySelector('[data-snapshot]')).toBeNull()
+  })
+
+  test('has no 360° tab for an ordinary video', async () => {
+    await render(createElement(Drawer, { file: CLIP }))
+    const video = document.querySelector('video')!
+    Object.defineProperty(video, 'videoWidth', { value: 1920 })
+    Object.defineProperty(video, 'videoHeight', { value: 1080 })
+    video.dispatchEvent(new Event('loadedmetadata'))
+
+    await expect.element(tab('Info')).toBeVisible()
+    await expect.element(tab('360°')).not.toBeInTheDocument()
+  })
+
+  test('tilts the view with Q and E, and moves a snapshot when its diamond is dragged along the strip', async () => {
+    await render(createElement(Drawer, { file: CLIP }))
+    const video = document.querySelector('video')!
+    Object.defineProperty(video, 'videoWidth', { value: 4096 })
+    Object.defineProperty(video, 'videoHeight', { value: 2048 })
+    video.dispatchEvent(new Event('loadedmetadata'))
+    await userEvent.click(tab('360°'))
+    const tilt = page.getByLabelText('Tilt')
+
+    await userEvent.keyboard('e')
+    await userEvent.keyboard('e')
+    await userEvent.keyboard('q')
+    await expect.element(tilt).toHaveValue('2')
+
+    await userEvent.keyboard('s')
+    const diamond = document.querySelector('[data-snapshot]')!
+    const bar = diamond.parentElement!.getBoundingClientRect()
+    const at = (ratio: number) => ({
+      bubbles: true,
+      pointerId: 1,
+      clientX: bar.left + bar.width * ratio,
+      clientY: bar.top + bar.height / 2
+    })
+    diamond.dispatchEvent(new PointerEvent('pointerdown', at(0)))
+    diamond.dispatchEvent(new PointerEvent('pointermove', at(0.2)))
+    diamond.dispatchEvent(new PointerEvent('pointermove', at(0.4)))
+    diamond.dispatchEvent(new PointerEvent('pointerup', at(0.4)))
+
+    await expect
+      .element(page.getByRole('button', { name: /Go to the snapshot at 0:(39|40)\./ }))
+      .toBeVisible()
+    expect(document.querySelectorAll('[data-snapshot]')).toHaveLength(1)
   })
 })

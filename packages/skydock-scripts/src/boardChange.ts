@@ -2,6 +2,7 @@ import { isWholeFrame } from './frameCrop'
 import type { FrameCrop, ManifestFile } from './types'
 
 type Changeable = {
+  reframe?: { keys: unknown[] } | null | undefined
   cropStart?: number | null | undefined
   cropEnd?: number | null | undefined
   frame?: FrameCrop | null | undefined
@@ -21,8 +22,10 @@ const lastName = (target: string) =>
 
 /* What a montage hands over of a file is its origin: the file as it came off the camera, or, when the board
    trimmed, framed or turned it, the copy made of it. */
+const reframedOnBoard = (file: Changeable) => (file.reframe?.keys.length ?? 0) > 0
+
 const handedOver = (file: ManifestFile) =>
-  changedOnBoard(file) && file.processed
+  (changedOnBoard(file) || reframedOnBoard(file)) && file.processed
     ? {
         path: file.processed.path,
         filename: lastName(file.processed.path),
@@ -30,4 +33,4 @@ const handedOver = (file: ManifestFile) =>
       }
     : { path: file.path, filename: file.filename, size: file.size }
 
-export { changedOnBoard, handedOver }
+export { changedOnBoard, handedOver, reframedOnBoard }

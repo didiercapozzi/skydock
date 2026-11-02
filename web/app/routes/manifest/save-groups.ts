@@ -62,6 +62,7 @@ const saveGroups: Intent = async ({
       !same(update.cropEnd, current.cropEnd) ||
       !same(update.frame, current.frame) ||
       !same(update.rotation ?? 0, current.rotation ?? 0) ||
+      !same(update.reframe, current.reframe) ||
       !same(update.destination, current.destination)
     if (changed) return refuse(UPLOADED_LOCKED)
   }
@@ -124,7 +125,8 @@ const saveGroups: Intent = async ({
         cropStart: update.cropStart,
         cropEnd: update.cropEnd,
         frame: update.frame,
-        rotation: update.rotation
+        rotation: update.rotation,
+        reframe: update.reframe
       }
   }
   await saveManifest(manifestPath, manifest)

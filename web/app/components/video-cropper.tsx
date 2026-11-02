@@ -18,6 +18,10 @@ type VideoCropperProps = {
   compact?: boolean
   thumbSrc?: (seekSeconds: number) => string
   moments?: Moments | null
+  snapshots?: number[]
+  snapshotAt?: number | null
+  onSnapshot?: (at: number) => void
+  onSnapshotMove?: (from: number, to: number) => void
   onMomentChange?: (which: Moment, seconds: number) => void
   onSeek: (time: number) => void
   onCropChange: (range: { cropStart: number | null; cropEnd: number | null }) => void
@@ -50,6 +54,10 @@ const VideoCropper = ({
   compact = false,
   thumbSrc,
   moments,
+  snapshots,
+  snapshotAt = null,
+  onSnapshot,
+  onSnapshotMove,
   onMomentChange,
   onSeek,
   onCropChange,
@@ -63,7 +71,12 @@ const VideoCropper = ({
   onView
 }: VideoCropperProps) => {
   const barRef = useRef<HTMLDivElement | null>(null)
-  const draggingRef = useRef<'start' | 'end' | 'playhead' | 'slide' | Moment | null>(null)
+  const draggingRef = useRef<'start' | 'end' | 'playhead' | 'slide' | 'snapshot' | Moment | null>(
+    null
+  )
+  const [moving, setMoving] = useState<{ from: number; to: number } | null>(null)
+  const movedRef = useRef(false)
+  const movingRef = useRef<{ from: number; to: number } | null>(null)
   const slidFrom = useRef<{ x: number; offset: number } | null>(null)
   const [ownFree, setOwnFree] = useState<number | null>(null)
   const slidAt = heldFree === undefined ? ownFree : heldFree
@@ -196,6 +209,15 @@ const VideoCropper = ({
     }
     const time = timeFromPosition(e.clientX)
     seekTo(time)
+    if (dragging === 'snapshot') {
+      const drag = movingRef.current
+      if (drag) {
+        if (Math.abs(time - drag.from) > 0.05) movedRef.current = true
+        movingRef.current = { from: drag.from, to: time }
+        setMoving(movingRef.current)
+      }
+      return
+    }
     if (dragging === 'start') {
       onCropChange({
         cropStart: clamp(time, 0, cropEnd ?? safeDuration),
@@ -215,6 +237,11 @@ const VideoCropper = ({
     try {
       e.currentTarget.releasePointerCapture(e.pointerId)
     } catch {}
+    const drag = movingRef.current
+    if (draggingRef.current === 'snapshot' && drag && movedRef.current)
+      onSnapshotMove?.(drag.from, drag.to)
+    movingRef.current = null
+    setMoving(null)
     draggingRef.current = null
     slidFrom.current = null
   }
@@ -336,6 +363,39 @@ const VideoCropper = ({
               </div>
             )
           })}
+        {(duration > 0 ? (snapshots ?? []) : []).map((at) => (
+          <button
+            key={at}
+            type='button'
+            data-snapshot={at}
+            data-selected={snapshotAt === at}
+            aria-label={t`Snapshot at ${at.toFixed(1)}s`}
+            title={t`Snapshot at ${at.toFixed(1)}s`}
+            onPointerDown={(e) => {
+              e.stopPropagation()
+              if (!onSnapshotMove) return
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId)
+              } catch {}
+              e.preventDefault()
+              draggingRef.current = 'snapshot'
+              movedRef.current = false
+              movingRef.current = { from: at, to: at }
+              setMoving(movingRef.current)
+            }}
+            onClick={() => {
+              if (movedRef.current) {
+                movedRef.current = false
+                return
+              }
+              onSnapshot?.(at)
+            }}
+            className={`absolute bottom-0 z-40 -ml-2 size-4 rotate-45 border border-pane ${
+              snapshotAt === at ? 'bg-accent' : 'bg-pick'
+            } ${onSnapshot ? 'cursor-pointer' : 'pointer-events-none'}`}
+            style={{ left: `${positionFromTime(moving?.from === at ? moving.to : at)}%` }}
+          />
+        ))}
         <div
           data-playhead='true'
           className='absolute top-0 bottom-0 w-4 -ml-2 cursor-ew-resize z-30 pointer-events-none'

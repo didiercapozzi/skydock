@@ -25,6 +25,7 @@ export {
 } from './frameCrop'
 export {
   cameraAt,
+  reframeFromFile,
   clipLength,
   DEFAULT_FPS,
   SPEED,

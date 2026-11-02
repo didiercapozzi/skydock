@@ -4,6 +4,7 @@ import {
   filmEditSchema,
   IMAGE_EXTENSIONS,
   MUSIC_EXTENSIONS,
+  reframeFromFile,
   STILL_EXTENSIONS,
   STILL_MAX,
   UNDER_SOUND
@@ -100,6 +101,7 @@ const montageSources = async (outputDir: string, group: ManifestGroup) => {
       marks,
       key: clip.key,
       small: clip.cut ? made : proxied,
+      ...(file.reframe ? { reframe: reframeFromFile(file.reframe, from) } : {}),
       ...(clip.changed ? { origin: await originOf(file, from) } : {})
     }
     return { source, made, filename: file.filename }
@@ -177,7 +179,8 @@ const firstEdit = (group: ManifestGroup, sources: EditSource[]) => {
         name: source.name,
         start: 0,
         end: source.seconds,
-        sound: false
+        sound: false,
+        ...(source.reframe ? { reframe: source.reframe } : {})
       })),
     music: [],
     texts: title

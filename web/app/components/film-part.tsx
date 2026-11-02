@@ -1,6 +1,6 @@
 import { i18n } from '@lingui/core'
 import { t } from '@lingui/core/macro'
-import { cameraAt, isQuarterTurn, speedOf, turnBy, turnedSize } from '@skydock/scripts/client'
+import { isQuarterTurn, speedOf, turnBy, turnedSize } from '@skydock/scripts/client'
 import type { EditClip, EditSource, ReframeKey } from '@skydock/scripts/client'
 import type { FrameCrop, Rotation } from '@skydock/scripts'
 import { useRef, useState } from 'react'
@@ -10,6 +10,7 @@ import { fitRatio, FrameCropper } from './frame-cropper'
 import { Modal } from './modal'
 import { pictureStyle, RATIOS, savedShape } from './preview-drawer'
 import { ReframeView } from './reframe-view'
+import { SnapshotPanel, useSnapshots } from './snapshots'
 import type { RatioOption } from './preview-drawer'
 import { getFileUrl, getThumbUrl } from './utils'
 import { VideoCropper } from './video-cropper'
@@ -26,10 +27,6 @@ type Placed = {
   rotation: Rotation
   reframe?: ReframeKey[]
 }
-
-const CAMERA = { yaw: 0, pitch: 0, roll: 0, fov: 90 }
-
-const SAME_KEY = 0.25
 
 const choice = (on: boolean) =>
   `flex h-10 items-center justify-center rounded-corner px-3 text-small font-medium ${
@@ -72,7 +69,6 @@ const FilmPart = ({
   const [tab, setTab] = useState<'cut' | 'frame' | 'turn' | 'reframe'>('cut')
   const [rotation, setRotation] = useState<Rotation>(clip.rotation ?? 0)
   const [frame, setFrame] = useState<FrameCrop | null>(clip.frame ?? null)
-  const [keys, setKeys] = useState<ReframeKey[]>(clip.reframe?.keys ?? [])
   const [shape, setShape] = useState({ width: 16, height: 9 })
   const [picked, setPicked] = useState<{ label: string; ratio: number | null } | null>(null)
   const video = useRef<HTMLVideoElement>(null)
@@ -85,15 +81,13 @@ const FilmPart = ({
   const ratio = picked ? picked.ratio : own.ratio
   const framing = frame !== null && shown !== 'None'
 
-  const look = keys.length > 0 ? cameraAt(keys, at) : CAMERA
   const reframing = tab === 'reframe'
-
-  const aim = (change: Partial<typeof CAMERA>) => {
-    const key = { at, ...look, ...change }
-    setKeys([...keys.filter((one) => Math.abs(one.at - at) > SAME_KEY / 2), key])
-  }
+  const [keys, setKeys] = useState<ReframeKey[]>(clip.reframe?.keys ?? [])
+  const snaps = useSnapshots(keys, setKeys, at, reframing)
+  const { look } = snaps
 
   const seek = (seconds: number) => {
+    snaps.forget()
     setAt(seconds)
     if (video.current) video.current.currentTime = seconds
   }
@@ -182,9 +176,10 @@ const FilmPart = ({
             <ReframeView
               video={video}
               look={look}
+              lookAt={snaps.lookAt}
               aspect={16 / 9}
-              onLook={(yaw, pitch) => aim({ yaw, pitch })}
-              onZoom={(fov) => aim({ fov })}
+              onLook={(yaw, pitch) => snaps.aim({ yaw, pitch })}
+              onZoom={(fov) => snaps.aim({ fov })}
               className='absolute inset-0 h-full w-full'
             />
           )}
@@ -209,7 +204,7 @@ const FilmPart = ({
           ]}
           onPick={setTab}
         />
-        {tab === 'cut' && (
+        {(tab === 'cut' || reframing) && (
           <>
             <VideoCropper
               duration={source.seconds}
@@ -218,6 +213,13 @@ const FilmPart = ({
               cropEnd={part.end}
               zoom={zoom}
               moments={moments}
+              snapshots={keys.map((one) => one.at)}
+              snapshotAt={snaps.here?.at ?? null}
+              onSnapshot={seek}
+              onSnapshotMove={(from, to) => {
+                snaps.move(from, to)
+                seek(to)
+              }}
               thumbSrc={(seconds) => getThumbUrl(source.play, seconds, 160)}
               onSeek={seek}
               onCropChange={({ cropStart, cropEnd }) =>
@@ -230,18 +232,20 @@ const FilmPart = ({
               }
               onZoomChange={setZoom}
             />
-            <div className='flex flex-wrap items-center gap-3 text-body text-ink-2'>
-              <label className='flex items-center gap-2'>
-                {t`Speed`}
-                <SpeedSelect
-                  value={speed}
-                  onChange={setSpeed}
-                />
-              </label>
-              <span className='tabular-nums'>
-                {clockOf(part.start)} – {clockOf(part.end)} · {t`lasts ${lasts}`}
-              </span>
-            </div>
+            {tab === 'cut' && (
+              <div className='flex flex-wrap items-center gap-3 text-body text-ink-2'>
+                <label className='flex items-center gap-2'>
+                  {t`Speed`}
+                  <SpeedSelect
+                    value={speed}
+                    onChange={setSpeed}
+                  />
+                </label>
+                <span className='tabular-nums'>
+                  {clockOf(part.start)} – {clockOf(part.end)} · {t`lasts ${lasts}`}
+                </span>
+              </div>
+            )}
           </>
         )}
         {tab === 'frame' && (
@@ -263,53 +267,14 @@ const FilmPart = ({
           </span>
         )}
         {reframing && (
-          <div className='flex flex-col gap-3 text-body text-ink-2'>
-            <p>{t`Drag the picture to look around and use the wheel to zoom. Each move at a different moment of the clip adds a camera key, and the camera glides between the keys.`}</p>
-            <div className='flex flex-wrap items-center gap-3'>
-              <Mini
-                onClick={() =>
-                  video.current &&
-                  (video.current.paused ? video.current.play() : video.current.pause())
-                }>
-                {t`Play / Pause`}
-              </Mini>
-              <input
-                type='range'
-                aria-label={t`Moment`}
-                min={part.start}
-                max={part.end}
-                step={0.04}
-                value={Math.min(part.end, Math.max(part.start, at))}
-                onChange={(e) => seek(Number(e.target.value))}
-                className='min-w-48 flex-1'
-              />
-              <span className='tabular-nums'>{clockOf(at)}</span>
-            </div>
-            <label className='flex items-center gap-3'>
-              {t`Tilt`}
-              <input
-                type='range'
-                min={-180}
-                max={180}
-                value={look.roll}
-                onChange={(e) => aim({ roll: Number(e.target.value) })}
-                className='min-w-48 flex-1'
-              />
-            </label>
-            <div className='flex flex-wrap items-center gap-3'>
-              <span>{t`${keys.length} camera keys`}</span>
-              <Mini
-                disabled={!keys.some((one) => Math.abs(one.at - at) <= SAME_KEY)}
-                onClick={() => setKeys(keys.filter((one) => Math.abs(one.at - at) > SAME_KEY))}>
-                {t`Remove the key here`}
-              </Mini>
-              <Mini
-                disabled={keys.length === 0}
-                onClick={() => setKeys([])}>
-                {t`Back to the flat picture`}
-              </Mini>
-            </div>
-          </div>
+          <SnapshotPanel
+            snaps={snaps}
+            at={at}
+            from={part.start}
+            to={part.end}
+            video={video}
+            onSeek={seek}
+          />
         )}
         {tab === 'turn' && (
           <span

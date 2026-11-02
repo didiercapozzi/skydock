@@ -4,6 +4,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { subscribe } from '../src/live'
 import type { LiveEvent } from '../src/live'
+import { fileStatus } from '../src/fileStatus'
 import { loadManifestAsync, pairStamp, saveManifest } from '../src/manifest'
 import { copyFiles } from '../src/moveFiles'
 import { cancelProcessing, processingAll, processingNow, processJumps } from '../src/process'
@@ -284,6 +285,51 @@ describe('particular files of a dropzone', () => {
     const after = (await loadManifestAsync(manifestPath))!
     expect(after.files.find((f) => f.id === 'other')!.processed).toBeDefined()
     expect(after.files.find((f) => f.id === 'lone')!.processed).toBeUndefined()
+  })
+})
+
+describe('a 360 clip with camera snapshots', () => {
+  const reframe = {
+    keys: [
+      { at: 0, yaw: -30, pitch: 5, roll: 0, fov: 90 },
+      { at: 2, yaw: 40, pitch: -5, roll: 10, fov: 70 }
+    ]
+  }
+
+  beforeEach(() => {
+    execSyncMock.mockImplementation((cmd, opts) =>
+      String(cmd).includes('format=duration') ? Buffer.from('6.0') : tools(cmd, opts)
+    )
+  })
+
+  it('comes out as the flat film the camera made, in full HD, trimmed as it was', async () => {
+    const { manifestPath } = await write({
+      destination: 'Yverdon',
+      files: [{ ...clip('GS010001.MP4', 0), reframe, cropStart: 1, cropEnd: 4 }]
+    })
+
+    await processJumps({ manifestPath, outputDir })
+
+    const cmd = ffmpegCalls().find((l) => l.includes('v360=')) ?? ''
+    expect(cmd).toContain('sendcmd=f=')
+    expect(cmd).toContain('v360=input=e:output=flat')
+    expect(cmd).toContain('w=1920:h=1080')
+    expect(cmd).toContain('-ss 1')
+    expect(cmd).not.toContain('-c copy')
+  })
+
+  it('has the snapshots written into what it says it was made from, so that changing them makes it stale', async () => {
+    const { manifestPath } = await write({
+      destination: 'Yverdon',
+      files: [{ ...clip('GS010001.MP4', 0), reframe }]
+    })
+
+    await processJumps({ manifestPath, outputDir })
+
+    const done = (await loadManifestAsync(manifestPath))!.files[0]!
+    expect(done.processed?.source.reframe).toEqual(reframe)
+    expect(fileStatus(done)).toBe('processed')
+    expect(fileStatus({ ...done, reframe: { keys: [reframe.keys[0]!] } })).toBe('local')
   })
 })
 

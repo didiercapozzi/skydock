@@ -222,11 +222,6 @@ msgstr "{0} · copie de {1} sur {2}"
 msgid "{0} · double-click to choose the part"
 msgstr "{0} · double-cliquez pour choisir le passage"
 
-#. placeholder {0}: keys.length
-#: app/components/film-part.tsx
-msgid "{0} camera keys"
-msgstr "{0} repères de caméra"
-
 #. placeholder {0}: here.fresh
 #: app/components/places-tree.tsx
 msgid "{0} new"
@@ -830,6 +825,7 @@ msgid "2-step verification code"
 msgstr "Code de validation en deux étapes"
 
 #: app/components/film-part.tsx
+#: app/components/preview-drawer.tsx
 msgid "360°"
 msgstr "360°"
 
@@ -1031,6 +1027,14 @@ msgstr "ajouter un repère à la tête de lecture, sur le clip ou la musique cho
 msgid "Add a marker at the playhead, on the picked clip or piece of music"
 msgstr "Ajouter un repère à la tête de lecture, sur le clip ou la musique choisis"
 
+#: app/components/snapshots.tsx
+msgid "Add a snapshot"
+msgstr "Ajouter un instantané"
+
+#: app/components/snapshots.tsx
+msgid "Add a snapshot (S)"
+msgstr "Ajouter un instantané (S)"
+
 #: app/components/film-shortcuts.tsx
 msgid "add a text at the playhead"
 msgstr "ajouter un texte à la tête de lecture"
@@ -1186,7 +1190,7 @@ msgstr "Retour au film"
 msgid "Back to the first template"
 msgstr "Revenir au premier modèle"
 
-#: app/components/film-part.tsx
+#: app/components/snapshots.tsx
 msgid "Back to the flat picture"
 msgstr "Revenir à l'image à plat"
 
@@ -1317,6 +1321,10 @@ msgstr "Caméra {camera} : rien de nouveau"
 #: app/helpers/notes.ts
 msgid "Camera {camera}: nothing new — all {skipped} files already here"
 msgstr "Caméra {camera} : rien de nouveau — les {skipped} fichiers sont déjà ici"
+
+#: app/components/preview-drawer.tsx
+msgid "Camera snapshots kept."
+msgstr "Instantanés de caméra gardés."
 
 #: app/components/film-editor.tsx
 #: app/components/film-timeline.tsx
@@ -2166,9 +2174,9 @@ msgstr "Glissez les coins pour une forme quelconque"
 msgid "Drag the ends of the part over what the film shows, or press Start here and End here while it plays."
 msgstr "Faites glisser les extrémités de la partie sur ce que le film montre, ou appuyez sur Commencer ici et Finir ici pendant la lecture."
 
-#: app/components/film-part.tsx
-msgid "Drag the picture to look around and use the wheel to zoom. Each move at a different moment of the clip adds a camera key, and the camera glides between the keys."
-msgstr "Faites glisser l'image pour regarder autour de vous et utilisez la molette pour zoomer. Chaque mouvement à un autre moment du clip ajoute un repère de caméra, et la caméra glisse d'un repère à l'autre."
+#: app/components/snapshots.tsx
+msgid "Drag the picture to look around and use the wheel to zoom, then press Add a snapshot to keep this view at this moment. Between two snapshots the camera glides from one to the other. Q and E tilt the view."
+msgstr "Faites glisser l'image pour regarder autour de vous et utilisez la molette pour zoomer, puis appuyez sur Ajouter un instantané pour garder cette vue à ce moment. Entre deux instantanés, la caméra glisse de l'un à l'autre. Q et E inclinent la vue."
 
 #: app/components/preview-drawer.tsx
 msgid "Drag the rectangle to move it, a corner to resize. What is dimmed is cut away."
@@ -2883,12 +2891,18 @@ msgid "Give to every photo in the jump"
 msgstr "Appliquer à chaque photo du saut"
 
 #: app/components/preview-drawer.tsx
+#: app/components/snapshots.tsx
 msgid "Go to"
 msgstr "Aller à"
 
 #: app/components/preview-drawer.tsx
 msgid "Go to the {moment}"
 msgstr "Aller à : {moment}"
+
+#. placeholder {0}: clockOf(one.at)
+#: app/components/snapshots.tsx
+msgid "Go to the snapshot at {0}"
+msgstr "Aller à l'instantané de {0}"
 
 #: app/components/film-shortcuts.tsx
 msgid "go to the start or the end of the timeline"
@@ -3602,7 +3616,7 @@ msgstr "Mélangés"
 msgid "Mixed: {0} and {1} are heard together for {length} seconds"
 msgstr "Mélangés : {0} et {1} s’entendent ensemble pendant {length} secondes"
 
-#: app/components/film-part.tsx
+#: app/components/snapshots.tsx
 msgid "Moment"
 msgstr "Moment"
 
@@ -4449,7 +4463,7 @@ msgstr "Texte brut"
 msgid "Play"
 msgstr "Lire"
 
-#: app/components/film-part.tsx
+#: app/components/snapshots.tsx
 msgid "Play / Pause"
 msgstr "Lecture / Pause"
 
@@ -4734,6 +4748,7 @@ msgid "Remember this camera and open its page, to tick the files to copy"
 msgstr "Mémoriser cette caméra et ouvrir sa page, pour cocher les fichiers à copier"
 
 #: app/components/film-editor.tsx
+#: app/components/snapshots.tsx
 msgid "Remove"
 msgstr "Retirer"
 
@@ -4779,10 +4794,6 @@ msgstr "Supprimer le lien"
 msgid "Remove the clip"
 msgstr "Retirer le clip"
 
-#: app/components/film-part.tsx
-msgid "Remove the key here"
-msgstr "Retirer le repère ici"
-
 #: app/components/storage-folder.tsx
 msgid "Remove the link"
 msgstr "Supprimer le lien"
@@ -4790,6 +4801,11 @@ msgstr "Supprimer le lien"
 #: app/components/shortcuts-dialog.tsx
 msgid "remove the picked files — asks where they go"
 msgstr "retirer les fichiers sélectionnés — demande où ils vont"
+
+#. placeholder {0}: clockOf(one.at)
+#: app/components/snapshots.tsx
+msgid "Remove the snapshot at {0}"
+msgstr "Retirer l'instantané de {0}"
 
 #: app/hooks/useBoardModel.ts
 msgid "Remove these copies (⌫)"
@@ -5308,6 +5324,16 @@ msgstr "Magnétisme"
 #: app/components/film-editor.tsx
 msgid "Snap texts and music to the playhead, the cuts, the jump marks and each other, and a trimmed clip edge to the jump marks"
 msgstr "Les textes et la musique s'aimantent à la tête de lecture, aux coupes, aux repères de saut et entre eux, le bord d'un clip raccourci aux repères de saut"
+
+#. placeholder {0}: at.toFixed(1)
+#: app/components/video-cropper.tsx
+msgid "Snapshot at {0}s"
+msgstr "Instantané à {0} s"
+
+#: app/components/preview-drawer.tsx
+#: app/components/snapshots.tsx
+msgid "Snapshots"
+msgstr "Instantanés"
 
 #: app/components/preview-drawer.tsx
 msgid "Solid is saved, dashed is not yet."
@@ -6064,7 +6090,7 @@ msgstr "Vignettes"
 msgid "Tick every file not copied yet, to copy them all — or tick the ones wanted one by one"
 msgstr "Cocher tous les fichiers pas encore copiés pour les copier tous — ou cocher un à un ceux qu’on veut"
 
-#: app/components/film-part.tsx
+#: app/components/snapshots.tsx
 msgid "Tilt"
 msgstr "Inclinaison"
 
@@ -6283,6 +6309,10 @@ msgstr "Désélectionner"
 #: app/components/preview-drawer.tsx
 msgid "Unsaved changes"
 msgstr "Modifications non enregistrées"
+
+#: app/components/snapshots.tsx
+msgid "Update the snapshot here"
+msgstr "Mettre à jour l'instantané ici"
 
 #: app/components/upload-dialog.tsx
 msgid "Upload"
@@ -6663,6 +6693,7 @@ msgid "Zips"
 msgstr "Zips"
 
 #: app/components/film-editor.tsx
+#: app/components/snapshots.tsx
 msgid "Zoom"
 msgstr "Zoom"
 

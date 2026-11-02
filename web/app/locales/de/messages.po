@@ -222,11 +222,6 @@ msgstr "{0} · Kopie von {1} von {2}"
 msgid "{0} · double-click to choose the part"
 msgstr "{0} · Doppelklick, um den Ausschnitt zu wählen"
 
-#. placeholder {0}: keys.length
-#: app/components/film-part.tsx
-msgid "{0} camera keys"
-msgstr "{0} Kameraschlüssel"
-
 #. placeholder {0}: here.fresh
 #: app/components/places-tree.tsx
 msgid "{0} new"
@@ -830,6 +825,7 @@ msgid "2-step verification code"
 msgstr "Code der 2-Schritt-Verifizierung"
 
 #: app/components/film-part.tsx
+#: app/components/preview-drawer.tsx
 msgid "360°"
 msgstr "360°"
 
@@ -1031,6 +1027,14 @@ msgstr "eine Markierung an der Abspielposition auf dem gewählten Clip oder Musi
 msgid "Add a marker at the playhead, on the picked clip or piece of music"
 msgstr "Eine Markierung an der Abspielposition auf dem gewählten Clip oder Musikstück setzen"
 
+#: app/components/snapshots.tsx
+msgid "Add a snapshot"
+msgstr "Schnappschuss hinzufügen"
+
+#: app/components/snapshots.tsx
+msgid "Add a snapshot (S)"
+msgstr "Schnappschuss hinzufügen (S)"
+
 #: app/components/film-shortcuts.tsx
 msgid "add a text at the playhead"
 msgstr "einen Text am Abspielkopf hinzufügen"
@@ -1186,7 +1190,7 @@ msgstr "Zurück zum Film"
 msgid "Back to the first template"
 msgstr "Zurück zur ersten Vorlage"
 
-#: app/components/film-part.tsx
+#: app/components/snapshots.tsx
 msgid "Back to the flat picture"
 msgstr "Zurück zum flachen Bild"
 
@@ -1317,6 +1321,10 @@ msgstr "Kamera {camera}: nichts Neues"
 #: app/helpers/notes.ts
 msgid "Camera {camera}: nothing new — all {skipped} files already here"
 msgstr "Kamera {camera}: nichts Neues — alle {skipped} Dateien schon hier"
+
+#: app/components/preview-drawer.tsx
+msgid "Camera snapshots kept."
+msgstr "Kameraschnappschüsse gespeichert."
 
 #: app/components/film-editor.tsx
 #: app/components/film-timeline.tsx
@@ -2166,9 +2174,9 @@ msgstr "Zieh die Ecken in jede beliebige Form"
 msgid "Drag the ends of the part over what the film shows, or press Start here and End here while it plays."
 msgstr "Ziehen Sie die Enden des Teils über das, was der Film zeigt, oder drücken Sie beim Abspielen auf Start hier und Ende hier."
 
-#: app/components/film-part.tsx
-msgid "Drag the picture to look around and use the wheel to zoom. Each move at a different moment of the clip adds a camera key, and the camera glides between the keys."
-msgstr "Ziehen Sie das Bild, um sich umzusehen, und zoomen Sie mit dem Rad. Jede Bewegung zu einem anderen Zeitpunkt des Clips fügt einen Kameraschlüssel hinzu, und die Kamera gleitet zwischen den Schlüsseln."
+#: app/components/snapshots.tsx
+msgid "Drag the picture to look around and use the wheel to zoom, then press Add a snapshot to keep this view at this moment. Between two snapshots the camera glides from one to the other. Q and E tilt the view."
+msgstr "Ziehen Sie das Bild, um sich umzusehen, und zoomen Sie mit dem Rad. Drücken Sie dann Schnappschuss hinzufügen, um diese Ansicht an diesem Moment festzuhalten. Zwischen zwei Schnappschüssen gleitet die Kamera von einem zum anderen. Q und E neigen die Ansicht."
 
 #: app/components/preview-drawer.tsx
 msgid "Drag the rectangle to move it, a corner to resize. What is dimmed is cut away."
@@ -2883,12 +2891,18 @@ msgid "Give to every photo in the jump"
 msgstr "Auf jedes Foto im Sprung anwenden"
 
 #: app/components/preview-drawer.tsx
+#: app/components/snapshots.tsx
 msgid "Go to"
 msgstr "Gehe zu"
 
 #: app/components/preview-drawer.tsx
 msgid "Go to the {moment}"
 msgstr "Springe zu: {moment}"
+
+#. placeholder {0}: clockOf(one.at)
+#: app/components/snapshots.tsx
+msgid "Go to the snapshot at {0}"
+msgstr "Zum Schnappschuss bei {0}"
 
 #: app/components/film-shortcuts.tsx
 msgid "go to the start or the end of the timeline"
@@ -3602,7 +3616,7 @@ msgstr "Gemischt"
 msgid "Mixed: {0} and {1} are heard together for {length} seconds"
 msgstr "Gemischt: {0} und {1} sind {length} Sekunden lang zusammen zu hören"
 
-#: app/components/film-part.tsx
+#: app/components/snapshots.tsx
 msgid "Moment"
 msgstr "Moment"
 
@@ -4449,7 +4463,7 @@ msgstr "Nur Text"
 msgid "Play"
 msgstr "Abspielen"
 
-#: app/components/film-part.tsx
+#: app/components/snapshots.tsx
 msgid "Play / Pause"
 msgstr "Wiedergabe / Pause"
 
@@ -4734,6 +4748,7 @@ msgid "Remember this camera and open its page, to tick the files to copy"
 msgstr "Diese Kamera merken und ihre Seite öffnen, um die zu kopierenden Dateien zu wählen"
 
 #: app/components/film-editor.tsx
+#: app/components/snapshots.tsx
 msgid "Remove"
 msgstr "Entfernen"
 
@@ -4779,10 +4794,6 @@ msgstr "Link entfernen"
 msgid "Remove the clip"
 msgstr "Clip entfernen"
 
-#: app/components/film-part.tsx
-msgid "Remove the key here"
-msgstr "Schlüssel hier entfernen"
-
 #: app/components/storage-folder.tsx
 msgid "Remove the link"
 msgstr "Link entfernen"
@@ -4790,6 +4801,11 @@ msgstr "Link entfernen"
 #: app/components/shortcuts-dialog.tsx
 msgid "remove the picked files — asks where they go"
 msgstr "ausgewählte Dateien entfernen — fragt, wohin sie sollen"
+
+#. placeholder {0}: clockOf(one.at)
+#: app/components/snapshots.tsx
+msgid "Remove the snapshot at {0}"
+msgstr "Schnappschuss bei {0} entfernen"
 
 #: app/hooks/useBoardModel.ts
 msgid "Remove these copies (⌫)"
@@ -5308,6 +5324,16 @@ msgstr "Einrasten"
 #: app/components/film-editor.tsx
 msgid "Snap texts and music to the playhead, the cuts, the jump marks and each other, and a trimmed clip edge to the jump marks"
 msgstr "Texte und Musik rasten an Abspielposition, Schnitten, Sprungmarken und aneinander ein, eine gekürzte Clipkante an den Sprungmarken"
+
+#. placeholder {0}: at.toFixed(1)
+#: app/components/video-cropper.tsx
+msgid "Snapshot at {0}s"
+msgstr "Schnappschuss bei {0} s"
+
+#: app/components/preview-drawer.tsx
+#: app/components/snapshots.tsx
+msgid "Snapshots"
+msgstr "Schnappschüsse"
 
 #: app/components/preview-drawer.tsx
 msgid "Solid is saved, dashed is not yet."
@@ -6064,7 +6090,7 @@ msgstr "Miniaturen"
 msgid "Tick every file not copied yet, to copy them all — or tick the ones wanted one by one"
 msgstr "Alle noch nicht kopierten Dateien wählen, um alle zu kopieren — oder die gewünschten einzeln wählen"
 
-#: app/components/film-part.tsx
+#: app/components/snapshots.tsx
 msgid "Tilt"
 msgstr "Neigung"
 
@@ -6283,6 +6309,10 @@ msgstr "Abwählen"
 #: app/components/preview-drawer.tsx
 msgid "Unsaved changes"
 msgstr "Ungespeicherte Änderungen"
+
+#: app/components/snapshots.tsx
+msgid "Update the snapshot here"
+msgstr "Schnappschuss hier aktualisieren"
 
 #: app/components/upload-dialog.tsx
 msgid "Upload"
@@ -6663,6 +6693,7 @@ msgid "Zips"
 msgstr "ZIPs"
 
 #: app/components/film-editor.tsx
+#: app/components/snapshots.tsx
 msgid "Zoom"
 msgstr "Zoom"
 

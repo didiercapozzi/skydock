@@ -5,6 +5,7 @@ import { fitRatio, FrameCropper } from './frame-cropper'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Danger, Go, Mini, Seg } from './buttons'
 import { canLookAround, ReframeView } from './reframe-view'
+import { SnapshotPanel, useSnapshots } from './snapshots'
 import { typingInField } from '../helpers/keys'
 import { afterNote, estimatedSize } from '../helpers/sizes'
 import { createScrub } from '../helpers/scrub'
@@ -21,6 +22,7 @@ import {
   turnedSize
 } from '@skydock/scripts/client'
 import type { FrameCrop, ProxyFact, Rotation } from '@skydock/scripts'
+import type { ReframeKey } from '@skydock/scripts/client'
 import type { ManifestFile } from './types'
 import {
   clock,
@@ -228,6 +230,8 @@ const pictureStyle = (
         transform: `translate(-50%, -50%) rotate(${rotation}deg)`
       }
 
+const NO_SNAPSHOTS: ReframeKey[] = []
+
 const PreviewDrawer = ({
   windowed = false,
   files,
@@ -254,6 +258,8 @@ const PreviewDrawer = ({
   onVideoRef,
   rotation,
   onRotate,
+  snapshots = NO_SNAPSHOTS,
+  onSnapshotsChange = () => {},
   onRotationApplyToJump,
   locked,
   onMomentChange,
@@ -290,6 +296,8 @@ const PreviewDrawer = ({
   onVideoRef: (ref: VideoRef) => void
   rotation: Rotation
   onRotate: (rotation: Rotation) => void
+  snapshots?: ReframeKey[]
+  onSnapshotsChange?: (keys: ReframeKey[]) => void
   onRotationApplyToJump?: () => void
   locked?: string | null
   onMomentChange?: (which: 'exit' | 'opening' | 'canopy' | 'landing', seconds: number) => void
@@ -305,8 +313,9 @@ const PreviewDrawer = ({
   const [viewOffset, setViewOffset] = useState(0)
   const [freeAt, setFreeAt] = useState<number | null>(null)
   const [shape, setShape] = useState({ width: 16, height: 9 })
-  const [looking, setLooking] = useState({ yaw: 0, pitch: 0, roll: 0, fov: 90 })
   const [flat360, setFlat360] = useState(true)
+  const [tab, setTab] = useState<'cut' | 'frame' | 'turn' | 'view' | 'info'>('cut')
+  const snaps = useSnapshots(snapshots, onSnapshotsChange, currentTime, tab === 'view')
   const [picked, setPicked] = useState<{
     key: string
     label: string
@@ -411,7 +420,8 @@ const PreviewDrawer = ({
     (cropStart ?? null) !== (file?.cropStart ?? null) ||
     (cropEnd ?? null) !== (file?.cropEnd ?? null) ||
     !sameRectangle ||
-    rotation !== (file?.rotation ?? 0)
+    rotation !== (file?.rotation ?? 0) ||
+    JSON.stringify(snapshots) !== JSON.stringify(file?.reframe?.keys ?? [])
   const leave = (go: () => void) => (dirty ? setLeaving(() => go) : go())
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -462,13 +472,13 @@ const PreviewDrawer = ({
   const video = isVideoFile(file.filename)
   const is360 = video && Math.abs(shape.width / shape.height - 2) < 0.15 && canLookAround()
   const around = is360 && flat360 && !framing
-  const [tab, setTab] = useState<'cut' | 'frame' | 'turn' | 'info'>('cut')
   const tabs = (
     video
       ? [
           ['cut', t`Cut`],
           ['frame', t`Frame`],
           ['turn', t`Turn`],
+          ...(is360 ? [['view', t`360°`]] : []),
           ['info', t`Info`]
         ]
       : [
@@ -498,6 +508,8 @@ const PreviewDrawer = ({
   const trimmedFrom = clock(file.cropStart ?? 0)
   const trimmedTo = clock(file.cropEnd ?? duration)
   const turnedBy = file.rotation ?? 0
+  const reframeSaved = (file.reframe?.keys.length ?? 0) > 0
+  const reframeChanged = JSON.stringify(snapshots) !== JSON.stringify(file.reframe?.keys ?? [])
   const saved =
     file.cropStart != null ||
     file.cropEnd != null ||
@@ -714,10 +726,11 @@ const PreviewDrawer = ({
                 {video && around && (
                   <ReframeView
                     video={videoRef}
-                    look={looking}
+                    look={snaps.look}
+                    lookAt={snaps.lookAt}
                     aspect={turned.width / turned.height}
-                    onLook={(yaw, pitch) => setLooking((now) => ({ ...now, yaw, pitch }))}
-                    onZoom={(fov) => setLooking((now) => ({ ...now, fov }))}
+                    onLook={(yaw, pitch) => snaps.aim({ yaw, pitch })}
+                    onZoom={(fov) => snaps.aim({ fov })}
                     className={`absolute inset-x-0 top-0 h-full w-full rounded-corner ${big ? 'h-[calc(100%-3rem)]' : ''}`}
                   />
                 )}
@@ -967,6 +980,17 @@ const PreviewDrawer = ({
                     compact
                     thumbSrc={(seek) => getThumbUrl(proxy?.play ?? file.proxy ?? file.path, seek)}
                     moments={shownMoments}
+                    snapshots={snaps.keys.map((one) => one.at)}
+                    snapshotAt={snaps.here?.at ?? null}
+                    onSnapshotMove={(from, to) => {
+                      snaps.move(from, to)
+                      snaps.forget()
+                      onSeek(to)
+                    }}
+                    onSnapshot={(time) => {
+                      snaps.forget()
+                      onSeek(time)
+                    }}
                     onMomentChange={
                       locked
                         ? undefined
@@ -1142,6 +1166,21 @@ const PreviewDrawer = ({
               </Part>
             )}
 
+            {shownTab === 'view' && video && (
+              <Part title={t`Snapshots`}>
+                <SnapshotPanel
+                  snaps={snaps}
+                  at={currentTime}
+                  from={0}
+                  to={duration}
+                  video={videoRef}
+                  onSeek={(time) => {
+                    snaps.forget()
+                    onSeek(time)
+                  }}
+                />
+              </Part>
+            )}
             {shownTab === 'turn' && (
               <Part title={t`Turn`}>
                 {!locked && (
@@ -1337,6 +1376,7 @@ const PreviewDrawer = ({
                         trimSaved ? t`Trimmed to ${trimmedFrom} – ${trimmedTo}.` : null,
                         frameSaved ? t`Framed.` : null,
                         turnSaved ? t`Turned ${turnedBy}°.` : null,
+                        reframeSaved ? t`Camera snapshots kept.` : null,
                         t`Applied the next time this file is processed.`
                       ]
                         .filter(Boolean)
@@ -1380,6 +1420,13 @@ const PreviewDrawer = ({
                   changed={turnChanged}>
                   {t`turn`}
                 </Adj>
+                {(is360 || reframeSaved) && (
+                  <Adj
+                    saved={reframeSaved}
+                    changed={reframeChanged}>
+                    {t`360°`}
+                  </Adj>
+                )}
               </span>
               <span className='text-micro text-ink-3'>{t`Solid is saved, dashed is not yet.`}</span>
             </>

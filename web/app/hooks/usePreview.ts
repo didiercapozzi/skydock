@@ -1,4 +1,5 @@
 import { isVideoFile } from '@skydock/scripts/client'
+import type { ReframeKey } from '@skydock/scripts/client'
 import type { FrameCrop, Rotation } from '@skydock/scripts'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -19,6 +20,7 @@ type Draft = {
   duration: number
   frame: FrameCrop | null
   rotation: Rotation
+  reframe: ReframeKey[]
 }
 
 const LOOSE = 'loose'
@@ -32,7 +34,8 @@ const asItStands = (file: ManifestFile): Draft => ({
   currentTime: file.cropStart ?? 0,
   duration: 0,
   frame: file.frame ?? null,
-  rotation: file.rotation ?? 0
+  rotation: file.rotation ?? 0,
+  reframe: file.reframe?.keys ?? []
 })
 
 const shownIn = (groups: ManifestGroup[], loose: ManifestFile[], fileId: string | undefined) => {
@@ -71,7 +74,8 @@ const usePreview = ({
     file: ManifestFile,
     range: CropRange,
     frame?: FrameCrop | null,
-    rotation?: Rotation
+    rotation?: Rotation,
+    reframe?: ReframeKey[]
   ) => void
 }) => {
   const goTo = useNavigate()
@@ -113,12 +117,13 @@ const usePreview = ({
     range.cropStart !== null ||
     range.cropEnd !== null ||
     draft?.frame != null ||
-    Boolean(draft?.rotation)
+    Boolean(draft?.rotation) ||
+    (draft?.reframe.length ?? 0) > 0
 
   const handleVideoApply = (range: CropRange, { close = false } = {}) => {
     if (!preview || !file || !draft) return
-    const { frame, rotation } = draft
-    if (preview.groupId === LOOSE) onFileCrop(file, range, frame, rotation)
+    const { frame, rotation, reframe } = draft
+    if (preview.groupId === LOOSE) onFileCrop(file, range, frame, rotation, reframe)
     else
       onGroupsChange(
         groups.map((g) =>
@@ -128,7 +133,14 @@ const usePreview = ({
                 ...g,
                 files: g.files.map((f) =>
                   f.path === file.path
-                    ? { ...f, cropStart: range.cropStart, cropEnd: range.cropEnd, frame, rotation }
+                    ? {
+                        ...f,
+                        cropStart: range.cropStart,
+                        cropEnd: range.cropEnd,
+                        frame,
+                        rotation,
+                        reframe: reframe.length > 0 ? { keys: reframe } : null
+                      }
                     : f
                 )
               }
@@ -138,6 +150,34 @@ const usePreview = ({
     if (!close && !committed(range)) return
     if (windowed) setClosing(true)
     else closePreview()
+  }
+
+  const keepSnapshots = (reframe: ReframeKey[]) => {
+    edit({ reframe })
+    if (!preview || !file) return
+    if (preview.groupId === LOOSE)
+      onFileCrop(
+        file,
+        { cropStart: file.cropStart ?? null, cropEnd: file.cropEnd ?? null },
+        file.frame ?? null,
+        file.rotation ?? 0,
+        reframe
+      )
+    else
+      onGroupsChange(
+        groups.map((g) =>
+          g.id !== preview.groupId
+            ? g
+            : {
+                ...g,
+                files: g.files.map((f) =>
+                  f.path === file.path
+                    ? { ...f, reframe: reframe.length > 0 ? { keys: reframe } : null }
+                    : f
+                )
+              }
+        )
+      )
   }
 
   const handleFrameApplyToJump = () => {
@@ -201,6 +241,8 @@ const usePreview = ({
     handleVideoApply,
     frame: draft?.frame ?? null,
     rotation: draft?.rotation ?? 0,
+    reframe: draft?.reframe ?? [],
+    handleReframeChange: keepSnapshots,
     handleRotate: (rotation: Rotation) => edit({ rotation }),
     handleFrameChange: (frame: FrameCrop | null) => edit({ frame }),
     handleFrameApplyToJump,

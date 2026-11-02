@@ -171,19 +171,38 @@ describe('choosing the part of a clip', () => {
     expect(Math.abs(video.offsetHeight - stage.clientWidth)).toBeLessThan(2)
   })
 
-  test('aims a 360 camera in the 360° tab, keeps its keys on the clip, and goes back to the flat picture', async () => {
+  test('keeps the snapshots of the 360 camera on the clip, adds one at the moment shown, and removes them', async () => {
     const key = { at: 3, yaw: 40, pitch: 10, roll: 0, fov: 80 }
     const { placed } = await open({ reframe: { keys: [key] } })
 
     await userEvent.click(page.getByRole('button', { name: '360°' }))
     await expect.poll(() => document.querySelector('canvas')).not.toBeNull()
-    await expect.element(page.getByText('1 camera keys')).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Go to the snapshot at 0:03.0' })).toBeVisible()
+
+    expect(document.querySelector('[data-snapshot][data-selected=true]')).toBeNull()
+    await userEvent.click(page.getByRole('button', { name: 'Add a snapshot' }))
+    await expect
+      .element(page.getByRole('button', { name: 'Update the snapshot here' }))
+      .toBeDisabled()
+    await userEvent.click(page.getByRole('button', { name: 'Snapshot at 3.0s' }))
+    expect(document.querySelector('[data-snapshot][data-selected=true]')).toHaveAttribute(
+      'data-snapshot',
+      '3'
+    )
     await userEvent.click(page.getByRole('button', { name: 'Use this part' }))
-    expect(placed[0]!.reframe).toEqual([key])
+    expect(placed[0]!.reframe).toHaveLength(2)
+    expect(placed[0]!.reframe).toContainEqual(key)
+
+    await userEvent.click(page.getByRole('button', { name: 'Remove the snapshot at 0:03.0' }))
+    await userEvent.click(page.getByRole('button', { name: 'Remove the snapshot at 0:02.0' }))
+    await userEvent.keyboard('s')
+    await expect.element(page.getByRole('button', { name: 'Remove the snapshot at 0:03.0' })).toBeVisible()
+    await userEvent.keyboard('s')
+    await userEvent.click(page.getByRole('button', { name: 'Use this part' }))
+    expect(placed[1]!.reframe).toHaveLength(1)
 
     await userEvent.click(page.getByRole('button', { name: 'Back to the flat picture' }))
-    await expect.element(page.getByText('0 camera keys')).toBeVisible()
     await userEvent.click(page.getByRole('button', { name: 'Use this part' }))
-    expect(placed[1]).not.toHaveProperty('reframe')
+    expect(placed[2]).not.toHaveProperty('reframe')
   })
 })

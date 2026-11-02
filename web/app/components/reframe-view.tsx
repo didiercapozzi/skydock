@@ -38,6 +38,7 @@ const shader = (gl: WebGLRenderingContext, type: number, source: string) => {
 const ReframeView = ({
   video,
   look,
+  lookAt,
   aspect,
   onLook,
   onZoom,
@@ -45,16 +46,17 @@ const ReframeView = ({
 }: {
   video: React.RefObject<HTMLVideoElement | null>
   look: Look
+  lookAt?: (seconds: number, paused: boolean) => Look
   aspect: number
   onLook?: (yaw: number, pitch: number) => void
   onZoom?: (fov: number) => void
   className?: string
 }) => {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const latest = useRef({ look, aspect })
+  const latest = useRef({ look, lookAt, aspect })
   const zoom = useRef(onZoom)
   useEffect(() => {
-    latest.current = { look, aspect }
+    latest.current = { look, lookAt, aspect }
     zoom.current = onZoom
   })
 
@@ -105,7 +107,8 @@ const ReframeView = ({
         target.height = h
       }
       gl.viewport(0, 0, w, h)
-      const { look: now, aspect: ratio } = latest.current
+      const { look: fixed, lookAt: follow, aspect: ratio } = latest.current
+      const now = follow ? follow(source.currentTime, source.paused) : fixed
       const across = Math.tan((now.fov / 2) * RAD)
       gl.uniform4f(turn, now.yaw * RAD, now.pitch * RAD, -now.roll * RAD, 0)
       gl.uniform2f(reach, across, across / ratio)

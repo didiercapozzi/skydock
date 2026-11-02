@@ -3,7 +3,6 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { editSources, imageSources, musicSources } from './filmEdit'
 import {
-  cameraAt,
   clipLength,
   DEFAULT_FPS,
   DUCK_RAMP,
@@ -38,6 +37,7 @@ import { inJob } from './live'
 import { filmNameOf } from './montageNames'
 import { getGroupProcessedDir, recodeVideo } from './process'
 import { videoShape } from './proxy'
+import { n, quoted, reframeCommands, reframed } from './reframeFilter'
 import { lastComplaint, run, runWatched, stoppable } from './tools'
 import type { ManifestGroup } from './types'
 import { ffmpegPath, hasCommand } from './utils'
@@ -56,10 +56,6 @@ const FONT_PATTERNS: Record<TextFont, string> = {
 const SEEK_MARGIN = 0.1
 
 const HD_COLOURS = 'setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709'
-
-const n = (value: number) => String(Math.round(value * 1000) / 1000)
-
-const quoted = (value: string) => `'${value.replaceAll('\\', '/').replaceAll("'", '')}'`
 
 const shown = (at: number, until: number) =>
   `if(lt(t,${n(at)}),0,if(lt(t,${n(at + TEXT_FADE)}),(t-${n(at)})/${n(TEXT_FADE)},if(lt(t,${n(until - TEXT_FADE)}),1,if(lt(t,${n(until)}),(${n(until)}-t)/${n(TEXT_FADE)},0))))`
@@ -127,66 +123,6 @@ const videoArgs = ({ format = 'h264', crf }: NonNullable<FilmEdit['output']>) =>
   ENCODERS[format][1],
   ...(format === 'h265' ? ['-tag:v', 'hvc1', '-x265-params', 'log-level=error'] : [])
 ]
-
-const degrees = (radians: number) => (radians * 180) / Math.PI
-
-const verticalFov = (horizontal: number, width: number, height: number) =>
-  degrees(2 * Math.atan(Math.tan((horizontal / 2) * (Math.PI / 180)) * (height / width)))
-
-const camera = (
-  { yaw, pitch, roll, fov }: ReturnType<typeof cameraAt>,
-  width: number,
-  height: number
-) =>
-  [
-    ['yaw', yaw],
-    ['pitch', pitch],
-    ['roll', roll],
-    ['h_fov', fov],
-    ['v_fov', verticalFov(fov, width, height)]
-  ] as const
-
-const turned = (to: number, from: number) => ((to - from + 540) % 360) - 180
-
-const reframeCommands = (
-  clip: EditClip,
-  { fps, width, height }: { fps: number; width: number; height: number }
-) => {
-  const first = cameraAt(clip.reframe!.keys, clip.start)
-  const applied = {
-    yaw: Number(n(first.yaw)),
-    pitch: Number(n(first.pitch)),
-    roll: Number(n(first.roll))
-  }
-  return Array.from({ length: Math.round(clipLength(clip) * fps) + 1 }, (_, image) => {
-    const at = image / fps
-    const now = cameraAt(clip.reframe!.keys, clip.start + at * speedOf(clip))
-    const by = {
-      yaw: Number(n(turned(now.yaw, applied.yaw))),
-      pitch: Number(n(now.pitch - applied.pitch)),
-      roll: Number(n(turned(now.roll, applied.roll)))
-    }
-    applied.yaw = turned(applied.yaw + by.yaw, 0)
-    applied.pitch += by.pitch
-    applied.roll = turned(applied.roll + by.roll, 0)
-    const lines = [
-      ['yaw', by.yaw],
-      ['pitch', by.pitch],
-      ['roll', by.roll],
-      ['h_fov', now.fov],
-      ['v_fov', verticalFov(now.fov, width, height)]
-    ] as const
-    return `${n(at)} ${lines.map(([name, value]) => `v360 ${name} ${n(value)}`).join(', ')};\n`
-  }).join('')
-}
-
-const reframed = (clip: EditClip, file: string, width: number, height: number) => {
-  const first = camera(cameraAt(clip.reframe!.keys, clip.start), width, height)
-  return [
-    `sendcmd=f=${quoted(file)}`,
-    `v360=input=e:output=flat:interp=cubic:w=${width}:h=${height}:${first.map(([name, value]) => `${name}=${n(value)}`).join(':')}`
-  ]
-}
 
 const framed = (clip: EditClip) => {
   const turn = ROTATE_FILTER[clip.rotation ?? 0]

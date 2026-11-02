@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cameraAt, filmEditSchema } from '../src/filmEditShape'
+import { cameraAt, filmEditSchema, reframeFromFile } from '../src/filmEditShape'
 import type { EditClip, EditSource, FilmEdit } from '../src/filmEditShape'
 import { filmArgs, reframeCommands } from '../src/filmRender'
 import { rgbAt } from './ffmpegFixtures'
@@ -55,19 +55,21 @@ describe('where the virtual camera is in a 360 clip', () => {
     expect(cameraAt(keys, 9).yaw).toBe(50)
   })
 
-  it('moves in a straight line between two keys, however they were listed', () => {
+  it('glides between two keys, slowly at each end and fastest half way, however they were listed', () => {
     const keys = [key(3, 50, { fov: 60 }), key(1, 10, { pitch: -20 })]
 
     expect(cameraAt(keys, 2)).toEqual({ yaw: 30, pitch: -10, roll: 0, fov: 75 })
+    expect(cameraAt(keys, 1.5).yaw).toBeCloseTo(16.25)
+    expect(cameraAt(keys, 2.5).yaw).toBeCloseTo(43.75)
   })
 
   it('turns the short way round the circle, through 180 and not back across 0, and by increasing yaw when both ways are as short', () => {
     const keys = [key(0, 170), key(2, -170)]
 
     expect(Math.abs(cameraAt(keys, 1).yaw)).toBeCloseTo(180)
-    expect(cameraAt(keys, 0.5).yaw).toBeCloseTo(175)
-    expect(cameraAt(keys, 1.5).yaw).toBeCloseTo(-175)
-    expect(cameraAt([key(0, -90), key(2, 90)], 0.5).yaw).toBeCloseTo(-45)
+    expect(cameraAt(keys, 0.5).yaw).toBeCloseTo(173.125)
+    expect(cameraAt(keys, 1.5).yaw).toBeCloseTo(-173.125)
+    expect(cameraAt([key(0, -90), key(2, 90)], 0.5).yaw).toBeCloseTo(-61.875)
   })
 })
 
@@ -83,35 +85,28 @@ describe('a 360 clip in the saved edit', () => {
 })
 
 describe('the commands that move the camera while a clip is made', () => {
-  const where = (text: string, name: string) => {
-    let total = 0
-    return text
+  const where = (text: string, name: string) =>
+    text
       .trim()
       .split('\n')
-      .map((line) => {
-        total += Number(new RegExp(`v360 ${name} (-?[\\d.]+)`).exec(line)![1])
-        return total
-      })
-  }
+      .map((line) => Number(new RegExp(`v360 ${name} (-?[\\d.]+)`).exec(line)![1]))
 
-  it('turn the camera by how much it moves at each image, as the filter takes them, from its first image', () => {
-    const text = reframeCommands(clip([key(0, 0), key(2, 90)]), {
-      fps: 10,
-      width: 1920,
-      height: 1080
-    })
+  it('say at each image where the camera is for the image after it, which is how the filter takes them', () => {
+    const keys = [key(0, 0), key(2, 90)]
+    const text = reframeCommands(clip(keys), { fps: 10, width: 1920, height: 1080 })
     const lines = text.trim().split('\n')
 
     expect(lines).toHaveLength(21)
     expect(lines[0]).toMatch(
-      /^0 v360 yaw 0, v360 pitch 0, v360 roll 0, v360 h_fov 90, v360 v_fov [\d.]+;$/
+      /^0 v360 yaw 0\.653, v360 pitch 0, v360 roll 0, v360 h_fov 90, v360 v_fov [\d.]+;$/
     )
-    expect(lines[1]).toMatch(/^0\.1 v360 yaw 4\.5,/)
-    expect(where(text, 'yaw')[10]).toBeCloseTo(45)
+    expect(lines[1]).toMatch(/^0\.1 v360 yaw 2\.5/)
+    for (const image of [0, 5, 10, 15])
+      expect(where(text, 'yaw')[image]).toBeCloseTo(cameraAt(keys, (image + 1) / 10).yaw, 2)
     expect(where(text, 'yaw')[20]).toBeCloseTo(90)
   })
 
-  it('end up where the keys say, through 180 when that is the short way, without drifting with the rounding', () => {
+  it('stay between -180 and 180, going through 180 when that is the short way', () => {
     const text = reframeCommands(
       clip([key(0, 170, { pitch: 10 }), key(20, -170, { pitch: -30 })], { end: 20 }),
       {
@@ -121,20 +116,22 @@ describe('the commands that move the camera while a clip is made', () => {
       }
     )
 
-    expect(where(text, 'yaw').at(-1)).toBeCloseTo(20, 1)
-    expect(where(text, 'pitch').at(-1)).toBeCloseTo(-40, 1)
-    expect(Math.min(...where(text, 'yaw'))).toBeGreaterThanOrEqual(0)
+    expect(where(text, 'yaw').every((angle) => angle >= -180 && angle <= 180)).toBe(true)
+    expect(where(text, 'yaw').every((angle) => Math.abs(angle) >= 169)).toBe(true)
+    expect(where(text, 'yaw').at(-1)).toBeCloseTo(-170, 1)
+    expect(where(text, 'pitch').at(-1)).toBeCloseTo(-30, 1)
   })
 
   it('follow the clip’s own part and speed: a key is at a moment of the file, not of the film', () => {
-    const text = reframeCommands(clip([key(4, 0), key(6, 40)], { start: 4, end: 6, speed: 2 }), {
+    const keys = [key(4, 0), key(6, 40)]
+    const text = reframeCommands(clip(keys, { start: 4, end: 6, speed: 2 }), {
       fps: 10,
       width: 1920,
       height: 1080
     })
 
     expect(text.trim().split('\n')).toHaveLength(11)
-    expect(where(text, 'yaw')[5]).toBeCloseTo(20)
+    expect(where(text, 'yaw')[5]).toBeCloseTo(cameraAt(keys, 4 + (5 / 10 + 1 / 10) * 2).yaw, 2)
     expect(where(text, 'yaw')[10]).toBeCloseTo(40)
   })
 
@@ -256,5 +253,39 @@ describe('a 360 clip rendered', () => {
         out: '/out/f.mp4'
       })
     ).toThrow(/camera/)
+  })
+})
+
+describe('the snapshots of a file, as a clip of a film takes them', () => {
+  const snapshots = {
+    keys: [key(10, 0), key(20, 100, { pitch: 20, roll: 10, fov: 60 }), key(30, -80)]
+  }
+
+  it('start where the camera is at the trim start, and count from there', () => {
+    const taken = reframeFromFile(snapshots, 15)!
+
+    expect(taken.keys.map((one) => one.at)).toEqual([0, 5, 15])
+    expect(taken.keys[0]).toMatchObject(cameraAt(snapshots.keys, 15))
+    expect(taken.keys[1]).toMatchObject({ yaw: 100, pitch: 20, roll: 10, fov: 60 })
+  })
+
+  it('give the camera the same path inside the trim as it had on the file when the trim starts on a snapshot', () => {
+    const taken = reframeFromFile(snapshots, 10)!
+
+    for (const second of [0, 3, 8, 10, 17, 20])
+      expect(cameraAt(taken.keys, second)).toEqual(cameraAt(snapshots.keys, 10 + second))
+  })
+
+  it('put the camera on the snapshots at their moments when the trim starts between two', () => {
+    const taken = reframeFromFile(snapshots, 12)!
+
+    expect(cameraAt(taken.keys, 0)).toEqual(cameraAt(snapshots.keys, 12))
+    expect(cameraAt(taken.keys, 8)).toEqual(cameraAt(snapshots.keys, 20))
+    expect(cameraAt(taken.keys, 18)).toEqual(cameraAt(snapshots.keys, 30))
+  })
+
+  it('are nothing when the file has none', () => {
+    expect(reframeFromFile(null, 3)).toBeUndefined()
+    expect(reframeFromFile({ keys: [] }, 3)).toBeUndefined()
   })
 })

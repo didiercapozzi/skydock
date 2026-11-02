@@ -14,7 +14,8 @@ const fileFacts = ({
       cropStart: file.cropStart,
       cropEnd: file.cropEnd,
       frame: file.frame,
-      rotation: file.rotation
+      rotation: file.rotation,
+      reframe: file.reframe
     },
     output: outputs[outputKeyOf(file)],
     remote

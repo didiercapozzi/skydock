@@ -2474,7 +2474,8 @@ const FilmEditor = ({
       name,
       start: 0,
       end: source.still ? STILL_SECONDS : source.seconds,
-      sound: false
+      sound: false,
+      ...(source.reframe ? { reframe: source.reframe } : {})
     }
     change(insertClip(edit, index ?? edit.clips.length, clip, ripple))
     setPicked({ kind: 'clip', id: clip.id })

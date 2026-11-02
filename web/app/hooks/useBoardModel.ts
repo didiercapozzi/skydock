@@ -18,6 +18,7 @@ import {
   montageUploadKey
 } from '@skydock/scripts/client'
 import type { BusyScope, FrameCrop, MontageStep, Rotation, SendPlan } from '@skydock/scripts'
+import type { ReframeKey } from '@skydock/scripts/client'
 import { useEffect, useRef, useState } from 'react'
 import { useFetchers, useNavigate, useOutletContext, useParams } from 'react-router'
 import { openFile } from '../helpers/previewWindow'
@@ -211,14 +212,16 @@ const useBoardModel = (loaded: Loaded & { outputDir: string }) => {
     file: ManifestFile,
     range: { cropStart: number | null; cropEnd: number | null },
     frame?: FrameCrop | null,
-    rotation?: Rotation
+    rotation?: Rotation,
+    reframe?: ReframeKey[]
   ) => {
     const cropped = {
       ...file,
       cropStart: range.cropStart,
       cropEnd: range.cropEnd,
       ...(frame !== undefined ? { frame } : {}),
-      ...(rotation !== undefined ? { rotation } : {})
+      ...(rotation !== undefined ? { rotation } : {}),
+      ...(reframe !== undefined ? { reframe: reframe.length > 0 ? { keys: reframe } : null } : {})
     }
     board.setLoose((current) => current.map((f) => (f.path === file.path ? cropped : f)))
     updateGroups(groups, [cropped])
