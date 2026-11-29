@@ -5,19 +5,31 @@ import { describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { PreviewDrawer } from '../../app/components/preview-drawer'
+import type { ManifestFile } from '../../app/components/types'
 
 
 const GB = 1024 ** 3
 const CLIP = { path: '/o/GX01.MP4', size: GB, mtime: 1, filename: 'GX01.MP4', id: 'v1' }
 const PHOTO = { path: '/o/G001.JPG', size: 1000, mtime: 1, filename: 'G001.JPG', id: 'p1' }
 
-const Drawer = ({ file, cropEnd = null }: { file: typeof CLIP; cropEnd?: number | null }) => {
+const Drawer = ({
+  file,
+  cropEnd = null,
+  onSeek = () => {}
+}: {
+  file: typeof CLIP
+  cropEnd?: number | null
+  onSeek?: (time: number) => void
+}) => {
   const [frame, setFrame] = useState<FrameCrop | null>(null)
   const [rotation, setRotation] = useState<Rotation>(0)
   const [snapshots, setSnapshots] = useState<ReframeKey[]>([])
+  const [follow, setFollow] = useState<ManifestFile['follow']>(null)
   return createElement(PreviewDrawer, {
     snapshots,
     onSnapshotsChange: setSnapshots,
+    follow,
+    onFollowChange: setFollow,
     files: [file],
     index: 0,
     frame,
@@ -32,7 +44,7 @@ const Drawer = ({ file, cropEnd = null }: { file: typeof CLIP; cropEnd?: number 
     zoom: 1,
     currentTime: 0,
     duration: 100,
-    onSeek: () => {},
+    onSeek,
     onCropChange: () => {},
     onApply: () => {},
     onZoomChange: () => {},
@@ -158,7 +170,10 @@ describe('a flat 360 video in the preview', () => {
     Object.defineProperty(video, 'videoHeight', { value: 2048 })
     video.dispatchEvent(new Event('loadedmetadata'))
 
-    await userEvent.click(tab('360°'))
+    await expect.element(tab('360°')).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      document.querySelector('[aria-label="What to change"] button')?.textContent
+    ).toBe('360°')
     await userEvent.click(page.getByRole('button', { name: 'Add a snapshot' }))
     await expect
       .element(page.getByRole('button', { name: 'Go to the snapshot at 0:00.0' }))
@@ -190,6 +205,7 @@ describe('a flat 360 video in the preview', () => {
 
     await expect.element(tab('Info')).toBeVisible()
     await expect.element(tab('360°')).not.toBeInTheDocument()
+    await expect.element(tab('Cut')).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('tilts the view with Q and E, and moves a snapshot when its diamond is dragged along the strip', async () => {
@@ -224,5 +240,92 @@ describe('a flat 360 video in the preview', () => {
       .element(page.getByRole('button', { name: /Go to the snapshot at 0:(39|40)\./ }))
       .toBeVisible()
     expect(document.querySelectorAll('[data-snapshot]')).toHaveLength(1)
+  })
+
+  test('follows a part chosen with a box, shows it as a bar on the strip, and takes it off', async () => {
+    const asked: Array<{ intent: string; size?: number }> = []
+    const seeks: number[] = []
+    let finish: () => void = () => {}
+    vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => {
+      if (!init?.body) return Promise.resolve(Response.json({}))
+      const body = JSON.parse(String(init.body))
+      asked.push(body)
+      if (body.intent !== 'start') return Promise.resolve(Response.json({ ok: true }))
+      const lines = new TextEncoder()
+      const line = (what: unknown) => lines.encode(`${JSON.stringify(what)}\n`)
+      return Promise.resolve(
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(line({ step: { at: 0, yaw: 10, pitch: 0 } }))
+              controller.enqueue(line({ step: { at: 0.05, yaw: 25, pitch: 2 } }))
+              finish = () => {
+                controller.enqueue(
+                  line({
+                    done: {
+                      ok: true,
+                      follow: {
+                        start: 0,
+                        end: 30,
+                        keys: [
+                          { at: 0, yaw: 10, pitch: 0 },
+                          { at: 30, yaw: 40, pitch: 5 }
+                        ]
+                      }
+                    }
+                  })
+                )
+                controller.close()
+              }
+            }
+          }),
+          { headers: { 'content-type': 'application/x-ndjson' } }
+        )
+      )
+    })
+    await render(createElement(Drawer, { file: CLIP, onSeek: (time) => seeks.push(time) }))
+    const video = document.querySelector('video')!
+    Object.defineProperty(video, 'videoWidth', { value: 4096 })
+    Object.defineProperty(video, 'videoHeight', { value: 2048 })
+    video.dispatchEvent(new Event('loadedmetadata'))
+    await userEvent.click(page.getByRole('button', { name: 'Follow a part' }))
+    await expect.element(page.getByText('Drag a box around the part to follow, in the picture.')).toBeVisible()
+    const canvas = document.querySelector('canvas')!
+    const box = canvas.getBoundingClientRect()
+    const at = (x: number, y: number) => ({
+      bubbles: true,
+      pointerId: 1,
+      clientX: box.left + x,
+      clientY: box.top + y
+    })
+    canvas.dispatchEvent(new PointerEvent('pointerdown', at(40, 30)))
+    canvas.dispatchEvent(new PointerEvent('pointermove', at(120, 90)))
+    canvas.dispatchEvent(new PointerEvent('pointerup', at(120, 90)))
+
+    await expect.poll(() => document.querySelector('[data-reticle]')).not.toBeNull()
+    await expect
+      .poll(() => Number.parseFloat((document.querySelector('[data-reticle]') as HTMLElement).style.left))
+      .toBeGreaterThan(55)
+    await expect.element(page.getByRole('button', { name: 'Stop following' })).toBeVisible()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByRole('button', { name: 'Carry on following' })).toBeVisible()
+    expect(asked.at(-1)!.intent).toBe('pause')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByRole('button', { name: 'Pause following' })).toBeVisible()
+    expect(asked.at(-1)!.intent).toBe('resume')
+    expect(document.querySelector('[data-follow]')).toBeNull()
+    finish()
+
+    await expect.poll(() => document.querySelector('[data-follow]')).not.toBeNull()
+    expect(asked[0]).toMatchObject({ intent: 'start', fileId: 'v1', start: 0 })
+    expect(asked[0]!.size).toBeGreaterThan(3)
+    await expect.element(page.getByRole('button', { name: 'Delete the follow' })).toBeVisible()
+    seeks.length = 0
+
+    await userEvent.click(page.getByRole('button', { name: 'Delete the follow' }))
+
+    expect(document.querySelector('[data-follow]')).toBeNull()
+    expect(seeks).toEqual([0])
+    vi.unstubAllGlobals()
   })
 })

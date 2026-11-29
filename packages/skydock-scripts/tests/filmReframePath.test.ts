@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cameraAt, DEFAULT_FPS } from '../src/filmEditShape'
+import { cameraWith, DEFAULT_FPS } from '../src/filmEditShape'
 import type { EditSource, FilmEdit } from '../src/filmEditShape'
 import { filmArgs, reframeCommands } from '../src/filmRender'
 import { lookingAt } from '../src/sphere'
@@ -65,11 +65,22 @@ type Key = { at: number; yaw: number; pitch: number; roll: number; fov: number }
 
 const START = 0.5
 
-const measure = (keys: Key[]) => {
+const measure = (
+  keys: Key[],
+  follow?: { start: number; end: number; keys: Array<{ at: number; yaw: number; pitch: number }> }
+) => {
   const edit: FilmEdit = {
     version: 1,
     clips: [
-      { id: 'clip-1', name: 'where.mp4', start: START, end: 2.5, sound: false, reframe: { keys } }
+      {
+        id: 'clip-1',
+        name: 'where.mp4',
+        start: START,
+        end: 2.5,
+        sound: false,
+        reframe: { keys },
+        ...(follow ? { follow } : {})
+      }
     ],
     music: [],
     texts: [],
@@ -124,7 +135,7 @@ const measure = (keys: Key[]) => {
   return [0.1, 0.5, 0.9, 1.3, 1.7, 1.9].map((second) => {
     const index = Math.round(second * DEFAULT_FPS)
     const seen = frameAt(out, index)
-    const camera = cameraAt(keys, START + index / DEFAULT_FPS)
+    const camera = cameraWith({ keys }, follow, START + index / DEFAULT_FPS)
     let total = 0
     let worst = 0
     let count = 0
@@ -170,6 +181,23 @@ describe('the camera of a rendered 360 clip', () => {
       { at: 1, yaw: 150, pitch: 0, roll: 0, fov: 90 },
       { at: 3, yaw: -150, pitch: 15, roll: -20, fov: 80 }
     ])
+
+    for (const { mean, worst } of found) {
+      expect(mean).toBeLessThan(3.5)
+      expect(worst).toBeLessThan(10)
+    }
+  })
+
+  it('follows a followed part, frame after frame, as the preview does', () => {
+    const found = measure([{ at: 0, yaw: 0, pitch: 0, roll: 5, fov: 90 }], {
+      start: 0.8,
+      end: 2.45,
+      keys: [
+        { at: 0.8, yaw: -50, pitch: 10 },
+        { at: 1.6, yaw: 20, pitch: -15 },
+        { at: 2.45, yaw: 60, pitch: 5 }
+      ]
+    })
 
     for (const { mean, worst } of found) {
       expect(mean).toBeLessThan(3.5)

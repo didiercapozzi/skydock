@@ -36,6 +36,7 @@ describe('the panel on the right', () => {
   test('goes back to the jump when its card is pressed after one of its files was looked at', async () => {
     const Stub = createRoutesStub([boardRoute(() => board)])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
 
     await userEvent.click(page.getByRole('button', { name: /^Morning load, / }))
     await expect.element(details().getByRole('heading', { name: /^Morning load/ })).toBeVisible()

@@ -5,7 +5,9 @@ import { fitRatio, FrameCropper } from './frame-cropper'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Danger, Go, Mini, Seg } from './buttons'
 import { canLookAround, ReframeView } from './reframe-view'
-import { SnapshotPanel, useSnapshots } from './snapshots'
+import { seenAt } from '@skydock/scripts/client'
+import { SnapshotPanel, useFollowing, useSnapshots } from './snapshots'
+import type { Follow } from './snapshots'
 import { typingInField } from '../helpers/keys'
 import { afterNote, estimatedSize } from '../helpers/sizes'
 import { createScrub } from '../helpers/scrub'
@@ -232,6 +234,9 @@ const pictureStyle = (
 
 const NO_SNAPSHOTS: ReframeKey[] = []
 
+const isFlat360 = (shape: { width: number; height: number }) =>
+  Math.abs(shape.width / shape.height - 2) < 0.15 && canLookAround()
+
 const PreviewDrawer = ({
   windowed = false,
   files,
@@ -260,6 +265,8 @@ const PreviewDrawer = ({
   onRotate,
   snapshots = NO_SNAPSHOTS,
   onSnapshotsChange = () => {},
+  follow = null,
+  onFollowChange = () => {},
   onRotationApplyToJump,
   locked,
   onMomentChange,
@@ -298,6 +305,8 @@ const PreviewDrawer = ({
   onRotate: (rotation: Rotation) => void
   snapshots?: ReframeKey[]
   onSnapshotsChange?: (keys: ReframeKey[]) => void
+  follow?: Follow | null
+  onFollowChange?: (follow: Follow | null) => void
   onRotationApplyToJump?: () => void
   locked?: string | null
   onMomentChange?: (which: 'exit' | 'opening' | 'canopy' | 'landing', seconds: number) => void
@@ -308,14 +317,28 @@ const PreviewDrawer = ({
 }) => {
   const file = files[index]
   const videoRef = useRef<HTMLVideoElement | null>(null)
-  const [playing, setPlaying] = useState(false)
   const [view, setView] = useState<{ from: number; span: number } | null>(null)
   const [viewOffset, setViewOffset] = useState(0)
   const [freeAt, setFreeAt] = useState<number | null>(null)
   const [shape, setShape] = useState({ width: 16, height: 9 })
   const [flat360, setFlat360] = useState(true)
-  const [tab, setTab] = useState<'cut' | 'frame' | 'turn' | 'view' | 'info'>('cut')
-  const snaps = useSnapshots(snapshots, onSnapshotsChange, currentTime, tab === 'view')
+  const [tab, setTab] = useState<'cut' | 'frame' | 'turn' | 'view' | 'info' | null>(null)
+  const flatSphere = isFlat360(shape) && Boolean(file && isVideoFile(file.filename))
+  const snaps = useSnapshots(
+    snapshots,
+    onSnapshotsChange,
+    currentTime,
+    tab === 'view' || (tab === null && flatSphere),
+    follow
+  )
+  const following = useFollowing({
+    fileId: file?.id,
+    at: currentTime,
+    snaps,
+    follow,
+    onFollowChange,
+    seek: onSeek
+  })
   const [picked, setPicked] = useState<{
     key: string
     label: string
@@ -390,6 +413,7 @@ const PreviewDrawer = ({
   }
   const leaveBig = () => {
     holdTime()
+    setOriginal(false)
     setBig(false)
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
   }
@@ -397,6 +421,7 @@ const PreviewDrawer = ({
     const onChange = () => {
       if (document.fullscreenElement) return
       holdTime()
+      setOriginal(false)
       setBig(false)
     }
     document.addEventListener('fullscreenchange', onChange)
@@ -406,13 +431,8 @@ const PreviewDrawer = ({
   const toggle = () => {
     const v = videoRef.current
     if (!v) return
-    if (v.paused) {
-      v.play().catch(() => setPlaying(false))
-      setPlaying(true)
-    } else {
-      v.pause()
-      setPlaying(false)
-    }
+    if (v.paused) void v.play().catch(() => undefined)
+    else v.pause()
   }
   const [leaving, setLeaving] = useState<null | (() => void)>(null)
   const sameRectangle = sameFrame(frame, file?.frame)
@@ -470,28 +490,28 @@ const PreviewDrawer = ({
     )
   }
   const video = isVideoFile(file.filename)
-  const is360 = video && Math.abs(shape.width / shape.height - 2) < 0.15 && canLookAround()
+  const is360 = video && isFlat360(shape)
   const around = is360 && flat360 && !framing
   const tabs = (
     video
       ? [
+          ...(is360 ? [['view', t`360°`]] : []),
           ['cut', t`Cut`],
           ['frame', t`Frame`],
           ['turn', t`Turn`],
-          ...(is360 ? [['view', t`360°`]] : []),
           ['info', t`Info`]
         ]
       : [
           ['turn', t`Turn`],
           ['info', t`Info`]
         ]
-  ) as [typeof tab, string][]
-  const shownTab = tabs.some(([id]) => id === tab) ? tab : tabs[0]![0]
+  ) as [NonNullable<typeof tab>, string][]
+  const shownTab = tab && tabs.some(([id]) => id === tab) ? tab : tabs[0]![0]
   const fullUrl = video ? getFileUrl(file.path) : fileUrl
   const twoCopies = video && fullUrl !== fileUrl
-  const fullSize = big && original && twoCopies && !cannotPlay(fullUrl)
+  const fullSize = original && twoCopies && !cannotPlay(fullUrl)
   const playUrl = fullSize ? fullUrl : fileUrl
-  const shrunk = big && original && twoCopies && !fullSize
+  const shrunk = original && twoCopies && !fullSize
   const cannotShow = cannotPlay(playUrl)
   const track = useJumpTrack(video ? file.path : null)
 
@@ -523,6 +543,42 @@ const PreviewDrawer = ({
   const turnSaved = Boolean(file.rotation)
   const turnChanged = rotation !== (file.rotation ?? 0)
   const upright = turned.height > turned.width
+  const liveLook = following.live
+    ? { ...snaps.look, yaw: following.live.yaw, pitch: following.live.pitch }
+    : null
+  const seenTarget =
+    following.live && liveLook
+      ? seenAt(
+          following.live.target.yaw,
+          following.live.target.pitch,
+          liveLook,
+          turned.width / turned.height
+        )
+      : null
+  const reticle = following.live ? { size: following.live.size, ...(seenTarget ?? {}) } : undefined
+  const quality = (
+    <span
+      role='group'
+      aria-label={t`Quality`}
+      className='inline-flex h-8 gap-0.5 rounded-corner bg-black/70 p-0.75 text-small font-semibold text-white/80'>
+      {(
+        [
+          [false, t`Proxy`, t`The small copy, which plays at once`],
+          [true, t`Original`, t`The file itself, at the quality it was shot in`]
+        ] as const
+      ).map(([which, name, hint]) => (
+        <button
+          key={name}
+          type='button'
+          aria-pressed={original === which}
+          title={hint}
+          onClick={() => choose(which)}
+          className={`rounded-corner px-2.5 ${original === which ? 'bg-white text-stage-ink' : 'hover:text-white'}`}>
+          {name}
+        </button>
+      ))}
+    </span>
+  )
 
   return (
     <div
@@ -683,8 +739,6 @@ const PreviewDrawer = ({
                     onTimeUpdate={(e) => onTime?.(e.currentTarget.currentTime)}
                     src={playUrl}
                     controls={big}
-                    onPlay={() => setPlaying(true)}
-                    onPause={() => setPlaying(false)}
                     onLoadedMetadata={(e) => {
                       const v = e.currentTarget
                       if (v.duration && Number.isFinite(v.duration)) onDurationChange(v.duration)
@@ -726,11 +780,14 @@ const PreviewDrawer = ({
                 {video && around && (
                   <ReframeView
                     video={videoRef}
-                    look={snaps.look}
-                    lookAt={snaps.lookAt}
+                    look={liveLook ?? snaps.look}
+                    lookAt={liveLook ? undefined : snaps.lookAt}
+                    reticle={reticle}
                     aspect={turned.width / turned.height}
                     onLook={(yaw, pitch) => snaps.aim({ yaw, pitch })}
                     onZoom={(fov) => snaps.aim({ fov })}
+                    selecting={following.selecting}
+                    onSelect={following.select}
                     className={`absolute inset-x-0 top-0 h-full w-full rounded-corner ${big ? 'h-[calc(100%-3rem)]' : ''}`}
                   />
                 )}
@@ -805,43 +862,16 @@ const PreviewDrawer = ({
                       {shown.includes(':') ? t`frame: ${shown}` : t`frame: whole`}
                     </span>
                   </div>
-                  <button
-                    type='button'
-                    aria-label={playing ? t`❚❚ Pause` : t`▶ Play`}
-                    onClick={toggle}
-                    className={`absolute top-1/2 left-1/2 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-accent-ink shadow-overlay transition-opacity hover:bg-white ${
-                      playing ? 'opacity-0 group-hover:opacity-100' : ''
-                    }`}>
-                    {playing ? (
-                      <svg
-                        aria-hidden='true'
-                        width='22'
-                        height='22'
-                        viewBox='0 0 24 24'
-                        fill='currentColor'>
-                        <rect
-                          x='6'
-                          y='5'
-                          width='4'
-                          height='14'
-                          rx='1.2'
-                        />
-                        <rect
-                          x='14'
-                          y='5'
-                          width='4'
-                          height='14'
-                          rx='1.2'
-                        />
-                      </svg>
-                    ) : (
-                      <Icon
-                        name='play'
-                        size={22}
-                        className='ml-1'
-                      />
-                    )}
-                  </button>
+                  {twoCopies && (
+                    <div className='absolute right-3 bottom-10 flex items-center gap-2'>
+                      {shrunk && (
+                        <span className='rounded-corner bg-black/70 px-2 py-1 text-micro text-white/80'>
+                          {t`This browser has no decoder for the clip itself — the small copy is playing`}
+                        </span>
+                      )}
+                      {quality}
+                    </div>
+                  )}
                   <div className='pointer-events-none absolute right-0 bottom-0 left-0 flex items-end gap-2.5 bg-gradient-to-t from-black/50 to-transparent px-4 pt-6 pb-2.5 text-small text-white'>
                     <span className='flex items-baseline gap-1.5 font-mono'>
                       <span>{clock(currentTime)}</span>{' '}
@@ -861,29 +891,7 @@ const PreviewDrawer = ({
                       {t`This browser has no decoder for the clip itself — the small copy is playing`}
                     </span>
                   )}
-                  {twoCopies && (
-                    <span
-                      role='group'
-                      aria-label={t`Quality`}
-                      className='inline-flex h-8 gap-0.5 rounded-corner bg-black/70 p-0.75 text-small font-semibold text-white/80'>
-                      {(
-                        [
-                          [false, t`Proxy`, t`The small copy, which plays at once`],
-                          [true, t`Original`, t`The file itself, at the quality it was shot in`]
-                        ] as const
-                      ).map(([which, name, hint]) => (
-                        <button
-                          key={name}
-                          type='button'
-                          aria-pressed={original === which}
-                          title={hint}
-                          onClick={() => choose(which)}
-                          className={`rounded-corner px-2.5 ${original === which ? 'bg-white text-stage-ink' : 'hover:text-white'}`}>
-                          {name}
-                        </button>
-                      ))}
-                    </span>
-                  )}
+                  {twoCopies && quality}
                   <Mini
                     title={t`Leave full screen (Esc)`}
                     onClick={leaveBig}>
@@ -981,6 +989,7 @@ const PreviewDrawer = ({
                     thumbSrc={(seek) => getThumbUrl(proxy?.play ?? file.proxy ?? file.path, seek)}
                     moments={shownMoments}
                     snapshots={snaps.keys.map((one) => one.at)}
+                    follow={follow && { start: follow.start, end: follow.end }}
                     snapshotAt={snaps.here?.at ?? null}
                     onSnapshotMove={(from, to) => {
                       snaps.move(from, to)
@@ -1169,6 +1178,7 @@ const PreviewDrawer = ({
             {shownTab === 'view' && video && (
               <Part title={t`Snapshots`}>
                 <SnapshotPanel
+                  following={following}
                   snaps={snaps}
                   at={currentTime}
                   from={0}

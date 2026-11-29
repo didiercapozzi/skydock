@@ -771,10 +771,6 @@ msgstr "⌘/Ctrl + F"
 msgid "⌘/Ctrl + wheel over thumbnails"
 msgstr "⌘/Ctrl + wheel over thumbnails"
 
-#: app/components/preview-drawer.tsx
-msgid "▶ Play"
-msgstr "▶ Play"
-
 #: app/components/board-header.tsx
 msgid "⚠ Disk almost full — {left} left"
 msgstr "⚠ Disk almost full — {left} left"
@@ -811,10 +807,6 @@ msgstr "✓ uploaded {0}"
 #: app/components/preview-drawer.tsx
 msgid "✕ Leave full screen"
 msgstr "✕ Leave full screen"
-
-#: app/components/preview-drawer.tsx
-msgid "❚❚ Pause"
-msgstr "❚❚ Pause"
 
 #: app/components/file-browser.tsx
 msgid "🔒 edit"
@@ -1391,6 +1383,10 @@ msgstr "Cancelling…"
 #: app/components/film-timeline.tsx
 msgid "Canopy"
 msgstr "Canopy"
+
+#: app/components/snapshots.tsx
+msgid "Carry on following"
+msgstr "Carry on following"
 
 #: app/routes/place.tsx
 msgid "Change"
@@ -1995,6 +1991,10 @@ msgstr "Delete montage…"
 msgid "Delete or ⌫"
 msgstr "Delete or ⌫"
 
+#: app/components/snapshots.tsx
+msgid "Delete the follow"
+msgstr "Delete the follow"
+
 #: app/components/film-shortcuts.tsx
 msgid "delete the picked item"
 msgstr "delete the picked item"
@@ -2141,6 +2141,10 @@ msgstr "down"
 #: app/components/film-editor.tsx
 msgid "Down"
 msgstr "Down"
+
+#: app/components/snapshots.tsx
+msgid "Drag a box around the part to follow, in the picture."
+msgstr "Drag a box around the part to follow, in the picture."
 
 #: app/components/film-editor.tsx
 msgid "Drag a clip onto the video track, between two clips or at either end."
@@ -2345,6 +2349,10 @@ msgstr "End here"
 #: app/components/preview-drawer.tsx
 msgid "End the clip at the playhead"
 msgstr "End the clip at the playhead"
+
+#: app/components/snapshots.tsx
+msgid "End the follow here"
+msgstr "End the follow here"
 
 #: app/components/upload-dialog.tsx
 msgid "Ends with"
@@ -2636,6 +2644,20 @@ msgstr "Folder name"
 #: app/components/places-tree.tsx
 msgid "Folders"
 msgstr "Folders"
+
+#: app/components/snapshots.tsx
+msgid "Follow a part"
+msgstr "Follow a part"
+
+#. placeholder {0}: follow.start.toFixed(1)
+#. placeholder {1}: follow.end.toFixed(1)
+#: app/components/video-cropper.tsx
+msgid "Following from {0}s to {1}s"
+msgstr "Following from {0}s to {1}s"
+
+#: app/components/snapshots.tsx
+msgid "Following… press Enter to pause, or Stop following to end it where the picture is."
+msgstr "Following… press Enter to pause, or Stop following to end it where the picture is."
 
 #: app/components/film-editor.tsx
 msgid "Font"
@@ -4367,6 +4389,18 @@ msgstr "paste them at the playhead"
 msgid "Pause"
 msgstr "Pause"
 
+#: app/components/snapshots.tsx
+msgid "Pause following"
+msgstr "Pause following"
+
+#: app/components/snapshots.tsx
+msgid "Pause or carry on the following (Enter)"
+msgstr "Pause or carry on the following (Enter)"
+
+#: app/components/snapshots.tsx
+msgid "Paused — press Enter to carry on, or Stop following to end it here."
+msgstr "Paused — press Enter to carry on, or Stop following to end it here."
+
 #: app/components/storage-folder.tsx
 #: app/helpers/parcels.ts
 msgid "photo"
@@ -5446,6 +5480,10 @@ msgstr "Stop"
 msgid "Stop after the file under way — what came across stays, the rest stays on the card"
 msgstr "Stop after the file under way — what came across stays, the rest stays on the card"
 
+#: app/components/snapshots.tsx
+msgid "Stop following"
+msgstr "Stop following"
+
 #: app/components/jobs-panel.tsx
 msgid "Stop it now — nothing of it is recorded, and what already went up is found there next time"
 msgstr "Stop it now — nothing of it is recorded, and what already went up is found there next time"
@@ -5457,6 +5495,10 @@ msgstr "Stop it now — the copies already finished stay, and nothing of it coun
 #: app/components/jobs-panel.tsx
 msgid "Stop this film’s render now — the film as it was before stays as it is"
 msgstr "Stop this film’s render now — the film as it was before stays as it is"
+
+#: app/components/snapshots.tsx
+msgid "Stopped: the part was lost."
+msgstr "Stopped: the part was lost."
 
 #: app/components/jobs-panel.tsx
 #: app/components/pending.tsx
@@ -5863,6 +5905,14 @@ msgstr "the originals"
 #: app/components/free-dialog.tsx
 msgid "the originals are exactly what the backup holds"
 msgstr "the originals are exactly what the backup holds"
+
+#: app/components/snapshots.tsx
+msgid "The part could not be followed from here."
+msgstr "The part could not be followed from here."
+
+#: app/components/snapshots.tsx
+msgid "The part could not be followed."
+msgstr "The part could not be followed."
 
 #: app/helpers/parcels.ts
 msgid "the photos"

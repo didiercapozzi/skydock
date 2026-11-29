@@ -21,6 +21,7 @@ type Draft = {
   frame: FrameCrop | null
   rotation: Rotation
   reframe: ReframeKey[]
+  follow: ManifestFile['follow']
 }
 
 const LOOSE = 'loose'
@@ -35,7 +36,8 @@ const asItStands = (file: ManifestFile): Draft => ({
   duration: 0,
   frame: file.frame ?? null,
   rotation: file.rotation ?? 0,
-  reframe: file.reframe?.keys ?? []
+  reframe: file.reframe?.keys ?? [],
+  follow: file.follow ?? null
 })
 
 const shownIn = (groups: ManifestGroup[], loose: ManifestFile[], fileId: string | undefined) => {
@@ -75,7 +77,8 @@ const usePreview = ({
     range: CropRange,
     frame?: FrameCrop | null,
     rotation?: Rotation,
-    reframe?: ReframeKey[]
+    reframe?: ReframeKey[],
+    follow?: ManifestFile['follow']
   ) => void
 }) => {
   const goTo = useNavigate()
@@ -152,16 +155,18 @@ const usePreview = ({
     else closePreview()
   }
 
-  const keepSnapshots = (reframe: ReframeKey[]) => {
-    edit({ reframe })
+  const keep = (patch: { reframe?: ReframeKey[]; follow?: ManifestFile['follow'] }) => {
+    edit(patch)
     if (!preview || !file) return
+    const reframe = patch.reframe && patch.reframe.length > 0 ? { keys: patch.reframe } : null
     if (preview.groupId === LOOSE)
       onFileCrop(
         file,
         { cropStart: file.cropStart ?? null, cropEnd: file.cropEnd ?? null },
         file.frame ?? null,
         file.rotation ?? 0,
-        reframe
+        patch.reframe,
+        patch.follow
       )
     else
       onGroupsChange(
@@ -172,13 +177,21 @@ const usePreview = ({
                 ...g,
                 files: g.files.map((f) =>
                   f.path === file.path
-                    ? { ...f, reframe: reframe.length > 0 ? { keys: reframe } : null }
+                    ? {
+                        ...f,
+                        ...(patch.reframe ? { reframe } : {}),
+                        ...(patch.follow !== undefined ? { follow: patch.follow } : {})
+                      }
                     : f
                 )
               }
         )
       )
   }
+
+  const keepSnapshots = (reframe: ReframeKey[]) => keep({ reframe })
+
+  const keepFollow = (follow: ManifestFile['follow']) => keep({ follow })
 
   const handleFrameApplyToJump = () => {
     if (!preview || preview.groupId === LOOSE || !file) return
@@ -243,6 +256,8 @@ const usePreview = ({
     rotation: draft?.rotation ?? 0,
     reframe: draft?.reframe ?? [],
     handleReframeChange: keepSnapshots,
+    follow: draft?.follow ?? null,
+    handleFollowChange: keepFollow,
     handleRotate: (rotation: Rotation) => edit({ rotation }),
     handleFrameChange: (frame: FrameCrop | null) => edit({ frame }),
     handleFrameApplyToJump,

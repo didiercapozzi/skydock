@@ -55,6 +55,7 @@ const renderBoard = async () => {
     }
   ])
   await render(createElement(Stub, { initialEntries: ['/'] }))
+  await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
 }
 
 const row = (name: string) => page.getByRole('button', { name: new RegExp(name) }).first()
@@ -104,6 +105,7 @@ describe('a jump holding a copy from earlier', () => {
     }
     const Stub = createRoutesStub([boardRoute(() => earlier)])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
 
     await expect.element(card(/^Jump 2, 1 August 2026 12:00/)).toBeInTheDocument()
   })

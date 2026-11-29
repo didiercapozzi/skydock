@@ -655,16 +655,16 @@ describe('arranging and finding', () => {
     await quiet()
   })
 
-  test('offers the choice of By jump and By day for Fresh files, which opens by jump, and no button for one list', async () => {
+  test('offers the choice of By jump and By day for Fresh files, which opens by day, and no button for one list', async () => {
     await fresh(j.page).click()
     const way = (name: string) => pane('Fresh files').getByRole('button', { name, exact: true })
-    expect(await way('By jump').getAttribute('aria-pressed')).toBe('true')
-    expect(await way('By day').count()).toBe(1)
+    expect(await way('By day').getAttribute('aria-pressed')).toBe('true')
+    expect(await way('By jump').count()).toBe(1)
     expect(await way('One list').count()).toBe(0)
-    await way('By day').click()
-    await eventually(() => way('By day').getAttribute('aria-pressed')).toBe('true')
     await way('By jump').click()
     await eventually(() => way('By jump').getAttribute('aria-pressed')).toBe('true')
+    await way('By day').click()
+    await eventually(() => way('By day').getAttribute('aria-pressed')).toBe('true')
   })
 })
 

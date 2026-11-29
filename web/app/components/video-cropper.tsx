@@ -19,6 +19,7 @@ type VideoCropperProps = {
   thumbSrc?: (seekSeconds: number) => string
   moments?: Moments | null
   snapshots?: number[]
+  follow?: { start: number; end: number } | null
   snapshotAt?: number | null
   onSnapshot?: (at: number) => void
   onSnapshotMove?: (from: number, to: number) => void
@@ -55,6 +56,7 @@ const VideoCropper = ({
   thumbSrc,
   moments,
   snapshots,
+  follow = null,
   snapshotAt = null,
   onSnapshot,
   onSnapshotMove,
@@ -363,6 +365,17 @@ const VideoCropper = ({
               </div>
             )
           })}
+        {follow && duration > 0 && (
+          <div
+            data-follow=''
+            title={t`Following from ${follow.start.toFixed(1)}s to ${follow.end.toFixed(1)}s`}
+            className='pointer-events-none absolute bottom-0 z-30 h-1.5 rounded-corner bg-pick'
+            style={{
+              left: `${positionFromTime(follow.start)}%`,
+              width: `${Math.max(0.5, positionFromTime(follow.end) - positionFromTime(follow.start))}%`
+            }}
+          />
+        )}
         {(duration > 0 ? (snapshots ?? []) : []).map((at) => (
           <button
             key={at}

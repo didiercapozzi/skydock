@@ -3,6 +3,8 @@ export { busyAmong } from './busyScope'
 export type { Busy, BusyScope, Work } from './busyScope'
 export { groupableCount, offGap, startOfFiles } from './clustering'
 export { MOMENTS, nameOfMoment } from './moments'
+export { springStep } from './recentre'
+export { lookingAt, seenAt } from './sphere'
 export {
   UPLOADED_LOCKED,
   copiesOwed,
@@ -25,6 +27,8 @@ export {
 } from './frameCrop'
 export {
   cameraAt,
+  cameraWith,
+  followFromFile,
   reframeFromFile,
   clipLength,
   DEFAULT_FPS,

@@ -61,6 +61,8 @@ const resolveGroups = (files: ManifestFile[], groupsFile: GroupsFile | null) => 
         else delete resolved.rotation
         if (ref.reframe !== undefined) resolved.reframe = ref.reframe
         else delete resolved.reframe
+        if (ref.follow !== undefined) resolved.follow = ref.follow
+        else delete resolved.follow
         return resolved
       })
       .filter((f) => f !== null)
@@ -256,7 +258,8 @@ const writeManifest = async (manifestPath: string, manifest: Manifest) => {
           cropEnd: f.cropEnd ?? undefined,
           frame: f.frame ?? undefined,
           rotation: f.rotation || undefined,
-          reframe: f.reframe ?? undefined
+          reframe: f.reframe ?? undefined,
+          follow: f.follow ?? undefined
         }))
     }))
   }

@@ -74,7 +74,7 @@ const stitchGoProMax = async ({
       '-preset',
       'veryfast',
       '-crf',
-      '20',
+      '16',
       '-c:a',
       'copy',
       '-movflags',

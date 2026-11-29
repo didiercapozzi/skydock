@@ -213,7 +213,8 @@ const useBoardModel = (loaded: Loaded & { outputDir: string }) => {
     range: { cropStart: number | null; cropEnd: number | null },
     frame?: FrameCrop | null,
     rotation?: Rotation,
-    reframe?: ReframeKey[]
+    reframe?: ReframeKey[],
+    follow?: ManifestFile['follow']
   ) => {
     const cropped = {
       ...file,
@@ -221,7 +222,8 @@ const useBoardModel = (loaded: Loaded & { outputDir: string }) => {
       cropEnd: range.cropEnd,
       ...(frame !== undefined ? { frame } : {}),
       ...(rotation !== undefined ? { rotation } : {}),
-      ...(reframe !== undefined ? { reframe: reframe.length > 0 ? { keys: reframe } : null } : {})
+      ...(reframe !== undefined ? { reframe: reframe.length > 0 ? { keys: reframe } : null } : {}),
+      ...(follow !== undefined ? { follow } : {})
     }
     board.setLoose((current) => current.map((f) => (f.path === file.path ? cropped : f)))
     updateGroups(groups, [cropped])

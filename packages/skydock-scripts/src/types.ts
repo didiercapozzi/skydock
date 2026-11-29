@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { reframeSchema } from './reframeShape'
+import { followSchema, reframeSchema } from './reframeShape'
 
 const fraction = z
   .number()
@@ -43,7 +43,8 @@ const processedRecordSchema = z.object({
     cropEnd: z.number().nullable().optional(),
     frame: frameCropSchema.nullable().optional(),
     rotation: rotationSchema.nullable().optional(),
-    reframe: reframeSchema.nullable().optional()
+    reframe: reframeSchema.nullable().optional(),
+    follow: followSchema.nullable().optional()
   })
 })
 
@@ -70,6 +71,7 @@ const manifestFileSchema = z.object({
   frame: frameCropSchema.nullable().optional(),
   rotation: rotationSchema.nullable().optional(),
   reframe: reframeSchema.nullable().optional(),
+  follow: followSchema.nullable().optional(),
   destination: z.string().optional(),
   processed: processedRecordSchema.optional(),
   uploaded: uploadedRecordSchema.optional(),
@@ -85,7 +87,8 @@ const groupFileRefSchema = z.object({
   cropEnd: z.number().nullable().optional(),
   frame: frameCropSchema.nullable().optional(),
   rotation: rotationSchema.nullable().optional(),
-  reframe: reframeSchema.nullable().optional()
+  reframe: reframeSchema.nullable().optional(),
+  follow: followSchema.nullable().optional()
 })
 
 const passengerSchema = z.object({

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { reframeKeySchema, reframeSchema } from './reframeShape'
+import { followSchema, reframeKeySchema, reframeSchema } from './reframeShape'
 import { frameCropSchema, rotationSchema } from './types'
 
 const TEXT_EFFECTS = ['fade', 'rise', 'pop', 'lower-third'] as const
@@ -46,6 +46,7 @@ const editClipSchema = z
     frame: frameCropSchema.optional(),
     rotation: rotationSchema.optional(),
     reframe: reframeSchema.optional(),
+    follow: followSchema.optional(),
     fadeIn: fadeLength,
     fadeOut: fadeLength,
     under: fraction.optional(),
@@ -142,6 +143,7 @@ const editSourceSchema = z.object({
   still: z.boolean().optional(),
   /* the camera snapshots of a 360 clip, in the clip's own seconds */
   reframe: reframeSchema.optional(),
+  follow: followSchema.optional(),
   /* the clip of the montage it is, to follow its small copy being made; and whether the clip plays small */
   key: z.string().optional(),
   small: z.boolean().optional(),
@@ -306,6 +308,45 @@ const cameraAt = (keys: ReframeKey[], at: number) => {
     roll: aroundTo(from.roll, to.roll, share),
     fov: between(from.fov, to.fov)
   }
+}
+
+type Followed = {
+  start: number
+  end: number
+  keys: Array<{ at: number; yaw: number; pitch: number }>
+}
+
+const followedAt = (follow: Followed, at: number) => {
+  const keys = follow.keys
+  const after = keys.findIndex((one) => one.at >= at)
+  if (after === 0) return { yaw: keys[0]!.yaw, pitch: keys[0]!.pitch }
+  if (after === -1) return { yaw: keys.at(-1)!.yaw, pitch: keys.at(-1)!.pitch }
+  const [from, to] = [keys[after - 1]!, keys[after]!]
+  const share = (at - from.at) / (to.at - from.at || 1)
+  return {
+    yaw: aroundTo(from.yaw, to.yaw, share),
+    pitch: from.pitch + (to.pitch - from.pitch) * share
+  }
+}
+
+const cameraWith = (
+  reframe: { keys: ReframeKey[] },
+  follow: Followed | null | undefined,
+  at: number
+) => {
+  const camera = cameraAt(reframe.keys, at)
+  if (!follow || follow.keys.length === 0 || at < follow.start || at > follow.end) return camera
+  return { ...camera, ...followedAt(follow, at) }
+}
+
+const followFromFile = (follow: Followed | null | undefined, from: number) => {
+  if (!follow) return undefined
+  const keys = follow.keys
+    .filter((one) => one.at >= from)
+    .map((one) => ({ ...one, at: one.at - from }))
+  return keys.length > 0 && follow.end > from
+    ? { start: Math.max(0, follow.start - from), end: follow.end - from, keys }
+    : undefined
 }
 
 const reframeFromFile = (reframe: { keys: ReframeKey[] } | null | undefined, from: number) => {
@@ -477,6 +518,8 @@ const textLookAt = (text: EditText, t: number) => {
 
 export {
   cameraAt,
+  cameraWith,
+  followFromFile,
   reframeFromFile,
   clipLength,
   DEFAULT_FPS,

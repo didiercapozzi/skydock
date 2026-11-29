@@ -136,7 +136,8 @@ const recodeVideo = async (
   filter: string,
   cropStart?: number | null,
   cropEnd?: number | null,
-  onPercent?: OnPercent
+  onPercent?: OnPercent,
+  crf?: number
 ) => {
   if (!(await hasCommand('ffmpeg')))
     return { ok: false as const, reason: 'ffmpeg is not installed' }
@@ -157,7 +158,9 @@ const recodeVideo = async (
         src,
         '-vf',
         chain,
-        ...DELIVERY_ARGS[pick],
+        ...(crf !== undefined
+          ? ['-c:v', 'libx264', '-crf', String(crf), '-preset', 'medium', '-pix_fmt', 'yuv420p']
+          : DELIVERY_ARGS[pick]),
         '-c:a',
         'copy',
         dest
@@ -166,7 +169,7 @@ const recodeVideo = async (
       trimSeconds(cropStart, cropEnd)
     )
   }
-  const pick = await proxyEncoder()
+  const pick = crf !== undefined ? 'cpu' : await proxyEncoder()
   const first = await encode(pick)
   if (first.ok || pick === 'cpu') return first
   const again = await encode('cpu')
@@ -259,6 +262,8 @@ const writeCutProxy = async (file: ManifestFile, target: string) => {
 
 const FLAT_SIZE = { width: 1920, height: 1080 }
 
+const REFRAMED_CRF = 14
+
 const reframeVideo = async (file: ManifestFile, dest: string, onPercent?: OnPercent) => {
   const length = await mediaSeconds(file.path)
   if (length === null || length <= 0) throw new Error(`Cannot read the length of ${file.filename}`)
@@ -268,7 +273,8 @@ const reframeVideo = async (file: ManifestFile, dest: string, onPercent?: OnPerc
     start: file.cropStart ?? 0,
     end: file.cropEnd ?? length,
     sound: true,
-    reframe: file.reframe!
+    reframe: file.reframe!,
+    ...(file.follow ? { follow: file.follow } : {})
   }
   const scratch = await mkdtemp(path.join(os.tmpdir(), 'skydock-reframe-'))
   try {
@@ -278,7 +284,15 @@ const reframeVideo = async (file: ManifestFile, dest: string, onPercent?: OnPerc
       ...reframed(clip, commands, FLAT_SIZE.width, FLAT_SIZE.height),
       `fps=${DEFAULT_FPS}`
     ].join(',')
-    const made = await recodeVideo(file.path, dest, filter, file.cropStart, file.cropEnd, onPercent)
+    const made = await recodeVideo(
+      file.path,
+      dest,
+      filter,
+      file.cropStart,
+      file.cropEnd,
+      onPercent,
+      REFRAMED_CRF
+    )
     if (!made.ok) throw new Error(`ffmpeg could not reframe ${file.filename}: ${made.reason}`)
   } finally {
     await rm(scratch, { recursive: true, force: true })
@@ -639,7 +653,8 @@ const runProcess = async (entry: Running, options?: ProcessOptions) => {
           cropEnd: source.cropEnd ?? null,
           frame: source.frame ?? null,
           rotation: source.rotation ?? null,
-          reframe: source.reframe ?? null
+          reframe: source.reframe ?? null,
+          follow: source.follow ?? null
         }
       }
       delete file.uploaded

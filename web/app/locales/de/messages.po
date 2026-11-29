@@ -771,10 +771,6 @@ msgstr "⌘/Strg + F"
 msgid "⌘/Ctrl + wheel over thumbnails"
 msgstr "⌘/Strg + Mausrad über den Miniaturen"
 
-#: app/components/preview-drawer.tsx
-msgid "▶ Play"
-msgstr "▶ Abspielen"
-
 #: app/components/board-header.tsx
 msgid "⚠ Disk almost full — {left} left"
 msgstr "⚠ Festplatte fast voll — noch {left} frei"
@@ -811,10 +807,6 @@ msgstr "✓ hochgeladen {0}"
 #: app/components/preview-drawer.tsx
 msgid "✕ Leave full screen"
 msgstr "✕ Vollbild beenden"
-
-#: app/components/preview-drawer.tsx
-msgid "❚❚ Pause"
-msgstr "❚❚ Pause"
 
 #: app/components/file-browser.tsx
 msgid "🔒 edit"
@@ -1391,6 +1383,10 @@ msgstr "Wird abgebrochen…"
 #: app/components/film-timeline.tsx
 msgid "Canopy"
 msgstr "Schirm"
+
+#: app/components/snapshots.tsx
+msgid "Carry on following"
+msgstr "Verfolgung fortsetzen"
 
 #: app/routes/place.tsx
 msgid "Change"
@@ -1995,6 +1991,10 @@ msgstr "Montage löschen…"
 msgid "Delete or ⌫"
 msgstr "Entf oder ⌫"
 
+#: app/components/snapshots.tsx
+msgid "Delete the follow"
+msgstr "Verfolgung löschen"
+
 #: app/components/film-shortcuts.tsx
 msgid "delete the picked item"
 msgstr "das gewählte Element löschen"
@@ -2141,6 +2141,10 @@ msgstr "hoch"
 #: app/components/film-editor.tsx
 msgid "Down"
 msgstr "Senkrecht"
+
+#: app/components/snapshots.tsx
+msgid "Drag a box around the part to follow, in the picture."
+msgstr "Ziehen Sie im Bild einen Rahmen um das Teil, das verfolgt werden soll."
 
 #: app/components/film-editor.tsx
 msgid "Drag a clip onto the video track, between two clips or at either end."
@@ -2345,6 +2349,10 @@ msgstr "Hier enden"
 #: app/components/preview-drawer.tsx
 msgid "End the clip at the playhead"
 msgstr "Clip an der Abspielposition beenden"
+
+#: app/components/snapshots.tsx
+msgid "End the follow here"
+msgstr "Verfolgung hier beenden"
 
 #: app/components/upload-dialog.tsx
 msgid "Ends with"
@@ -2636,6 +2644,20 @@ msgstr "Ordnername"
 #: app/components/places-tree.tsx
 msgid "Folders"
 msgstr "Ordner"
+
+#: app/components/snapshots.tsx
+msgid "Follow a part"
+msgstr "Ein Teil verfolgen"
+
+#. placeholder {0}: follow.start.toFixed(1)
+#. placeholder {1}: follow.end.toFixed(1)
+#: app/components/video-cropper.tsx
+msgid "Following from {0}s to {1}s"
+msgstr "Verfolgung von {0} s bis {1} s"
+
+#: app/components/snapshots.tsx
+msgid "Following… press Enter to pause, or Stop following to end it where the picture is."
+msgstr "Verfolgung läuft… Drücken Sie die Eingabetaste zum Anhalten oder Verfolgung beenden, um an dieser Stelle aufzuhören."
 
 #: app/components/film-editor.tsx
 msgid "Font"
@@ -4367,6 +4389,18 @@ msgstr "sie am Abspielkopf einfügen"
 msgid "Pause"
 msgstr "Pause"
 
+#: app/components/snapshots.tsx
+msgid "Pause following"
+msgstr "Verfolgung anhalten"
+
+#: app/components/snapshots.tsx
+msgid "Pause or carry on the following (Enter)"
+msgstr "Die Verfolgung anhalten oder fortsetzen (Eingabe)"
+
+#: app/components/snapshots.tsx
+msgid "Paused — press Enter to carry on, or Stop following to end it here."
+msgstr "Angehalten — drücken Sie die Eingabetaste, um fortzufahren, oder Verfolgung beenden, um hier aufzuhören."
+
 #: app/components/storage-folder.tsx
 #: app/helpers/parcels.ts
 msgid "photo"
@@ -5446,6 +5480,10 @@ msgstr "Stoppen"
 msgid "Stop after the file under way — what came across stays, the rest stays on the card"
 msgstr "Nach der laufenden Datei stoppen — was schon kopiert ist, bleibt, der Rest bleibt auf der Karte"
 
+#: app/components/snapshots.tsx
+msgid "Stop following"
+msgstr "Verfolgung beenden"
+
 #: app/components/jobs-panel.tsx
 msgid "Stop it now — nothing of it is recorded, and what already went up is found there next time"
 msgstr "Jetzt abbrechen — nichts davon wird vermerkt, und was schon oben ist, wird beim nächsten Mal dort gefunden"
@@ -5457,6 +5495,10 @@ msgstr "Jetzt stoppen — die schon fertigen Kopien bleiben, und nichts davon gi
 #: app/components/jobs-panel.tsx
 msgid "Stop this film’s render now — the film as it was before stays as it is"
 msgstr "Das Rendern dieses Films jetzt stoppen — der Film bleibt, wie er vorher war"
+
+#: app/components/snapshots.tsx
+msgid "Stopped: the part was lost."
+msgstr "Beendet: das Teil ging verloren."
 
 #: app/components/jobs-panel.tsx
 #: app/components/pending.tsx
@@ -5863,6 +5905,14 @@ msgstr "die Originale"
 #: app/components/free-dialog.tsx
 msgid "the originals are exactly what the backup holds"
 msgstr "die Originale entsprechen genau dem, was die Sicherung enthält"
+
+#: app/components/snapshots.tsx
+msgid "The part could not be followed from here."
+msgstr "Das Teil konnte von hier aus nicht verfolgt werden."
+
+#: app/components/snapshots.tsx
+msgid "The part could not be followed."
+msgstr "Das Teil konnte nicht verfolgt werden."
 
 #: app/helpers/parcels.ts
 msgid "the photos"

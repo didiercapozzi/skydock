@@ -107,6 +107,31 @@ describe('seeing it full screen', () => {
     unmount()
   })
 
+  test('is switched to the original quality and back without leaving the preview', async () => {
+    const { unmount } = await render(createElement(Drawer, { proxy: PROXY }))
+    expect(player().hasAttribute('controls')).toBe(false)
+
+    await userEvent.click(page.getByRole('button', { name: 'Original' }))
+
+    await expect
+      .poll(() => player().getAttribute('src'))
+      .toBe('/api/file/o/original_files/GX01.MP4')
+    expect(player().hasAttribute('controls')).toBe(false)
+    await expect.element(page.getByRole('button', { name: 'Original' })).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(page.getByRole('button', { name: 'Proxy' }))
+
+    await expect.poll(() => player().getAttribute('src')).toBe('/api/file/o/proxies/v1.mp4')
+    unmount()
+  })
+
+  test('offers no quality to choose when there is only one copy to play', async () => {
+    const { unmount } = await render(createElement(Drawer, {}))
+
+    await expect.element(page.getByRole('group', { name: 'Quality' })).not.toBeInTheDocument()
+    unmount()
+  })
+
   test('keeps the time it was at when it is switched between the small copy and the original', async () => {
     const { unmount } = await render(createElement(Watching))
     await userEvent.click(page.getByRole('button', { name: '⛶ Full screen' }))

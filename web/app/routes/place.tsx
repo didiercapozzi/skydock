@@ -82,7 +82,7 @@ const searchParamsArgs = boardViewSchema
 
 const sortKey = (file: ManifestFile) => -file.mtime
 
-const GROUPING_BY = { sort: 'jump', dz: 'day', montages: 'jump' } as const
+const GROUPING_BY = { sort: 'day', dz: 'day', montages: 'jump' } as const
 
 const useFolder = (model: BoardModel, place: Place) => {
   const { board, asOnStorage, listed, deliveredName } = model

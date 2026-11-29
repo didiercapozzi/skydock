@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import {
   filmEditSchema,
+  followFromFile,
   IMAGE_EXTENSIONS,
   MUSIC_EXTENSIONS,
   reframeFromFile,
@@ -102,6 +103,7 @@ const montageSources = async (outputDir: string, group: ManifestGroup) => {
       key: clip.key,
       small: clip.cut ? made : proxied,
       ...(file.reframe ? { reframe: reframeFromFile(file.reframe, from) } : {}),
+      ...(file.follow ? { follow: followFromFile(file.follow, from) } : {}),
       ...(clip.changed ? { origin: await originOf(file, from) } : {})
     }
     return { source, made, filename: file.filename }
@@ -180,7 +182,8 @@ const firstEdit = (group: ManifestGroup, sources: EditSource[]) => {
         start: 0,
         end: source.seconds,
         sound: false,
-        ...(source.reframe ? { reframe: source.reframe } : {})
+        ...(source.reframe ? { reframe: source.reframe } : {}),
+        ...(source.follow ? { follow: source.follow } : {})
       })),
     music: [],
     texts: title

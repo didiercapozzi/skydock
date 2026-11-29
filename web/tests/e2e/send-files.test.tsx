@@ -48,6 +48,7 @@ const pickAndAsk = async () => {
     { path: '/api/remote-files', loader: () => ({ ok: false, reason: 'test' }) }
   ])
   await render(createElement(Stub, { initialEntries: ['/'] }))
+  await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
   await userEvent.click(page.getByRole('button', { name: /^Loose files/ }))
   for (const name of [/GX010001\.MP4/, /GX010002\.MP4/, /G0010003\.JPG/])
     await userEvent.click(page.getByRole('button', { name }).last(), {

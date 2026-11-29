@@ -17,5 +17,23 @@ const lookingAt = (x: number, y: number, camera: Camera, aspect: number) => {
   }
 }
 
-export { lookingAt }
+const seenAt = (lon: number, lat: number, camera: Camera, aspect: number) => {
+  const reach = Math.tan((camera.fov / 2) * RAD)
+  const [sr, cr] = [Math.sin(-camera.roll * RAD), Math.cos(-camera.roll * RAD)]
+  const [sp, cp] = [Math.sin(camera.pitch * RAD), Math.cos(camera.pitch * RAD)]
+  const [sy, cy] = [Math.sin(camera.yaw * RAD), Math.cos(camera.yaw * RAD)]
+  const [wx, wy, wz] = [
+    Math.cos(lat * RAD) * Math.sin(lon * RAD),
+    Math.sin(lat * RAD),
+    Math.cos(lat * RAD) * Math.cos(lon * RAD)
+  ]
+  const [rx, qz] = [wx * cy - wz * sy, wx * sy + wz * cy]
+  const [ry, rz] = [wy * cp - qz * sp, wy * sp + qz * cp]
+  if (rz <= 1e-6) return null
+  const [ux, uy] = [rx / rz, ry / rz]
+  const [px, py] = [ux * cr + uy * sr, -ux * sr + uy * cr]
+  return { x: px / reach, y: (py * aspect) / reach }
+}
+
+export { lookingAt, seenAt }
 export type { Camera }

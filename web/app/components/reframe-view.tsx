@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { lookingAt } from '@skydock/scripts/client'
+import { useEffect, useRef, useState } from 'react'
 
 type Look = { yaw: number; pitch: number; roll: number; fov: number }
 
@@ -42,6 +43,9 @@ const ReframeView = ({
   aspect,
   onLook,
   onZoom,
+  selecting = false,
+  onSelect,
+  reticle,
   className
 }: {
   video: React.RefObject<HTMLVideoElement | null>
@@ -50,6 +54,9 @@ const ReframeView = ({
   aspect: number
   onLook?: (yaw: number, pitch: number) => void
   onZoom?: (fov: number) => void
+  selecting?: boolean
+  reticle?: { size: number; x?: number; y?: number }
+  onSelect?: (target: { yaw: number; pitch: number; size: number }) => void
   className?: string
 }) => {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -123,7 +130,46 @@ const ReframeView = ({
     }
   }, [video])
 
+  const [chosen, setChosen] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(
+    null
+  )
+
+  const choose = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const target = e.currentTarget
+    target.setPointerCapture(e.pointerId)
+    const box = target.getBoundingClientRect()
+    const [x0, y0] = [e.clientX - box.left, e.clientY - box.top]
+    let [x1, y1] = [x0, y0]
+    const move = (event: PointerEvent) => {
+      ;[x1, y1] = [event.clientX - box.left, event.clientY - box.top]
+      setChosen({ x0, y0, x1, y1 })
+    }
+    const done = () => {
+      target.removeEventListener('pointermove', move)
+      target.removeEventListener('pointerup', done)
+      target.removeEventListener('pointercancel', done)
+      setChosen(null)
+      const width = Math.abs(x1 - x0)
+      const { look: now, aspect: ratio } = latest.current
+      const aimed = lookingAt(
+        ((x0 + x1) / 2 / box.width) * 2 - 1,
+        1 - ((y0 + y1) / 2 / box.height) * 2,
+        now,
+        ratio
+      )
+      onSelect?.({
+        yaw: aimed.lon,
+        pitch: Math.max(-89, Math.min(89, aimed.lat)),
+        size: width < 8 ? 12 : Math.max(3, Math.min(60, (width / box.width) * now.fov))
+      })
+    }
+    target.addEventListener('pointermove', move)
+    target.addEventListener('pointerup', done)
+    target.addEventListener('pointercancel', done)
+  }
+
   const grab = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (selecting && onSelect) return choose(e)
     if (!onLook) return
     const target = e.currentTarget
     target.setPointerCapture(e.pointerId)
@@ -148,11 +194,38 @@ const ReframeView = ({
   }
 
   return (
-    <canvas
-      ref={canvas}
-      onPointerDown={grab}
-      className={`${className ?? ''} ${onLook ? 'cursor-grab touch-none' : ''}`}
-    />
+    <>
+      <canvas
+        ref={canvas}
+        onPointerDown={grab}
+        className={`${className ?? ''} ${selecting ? 'cursor-crosshair touch-none' : onLook ? 'cursor-grab touch-none' : ''}`}
+      />
+      {reticle && (
+        <div
+          data-reticle=''
+          style={{
+            left: `${((reticle.x ?? 0) + 1) * 50}%`,
+            top: `${(1 - (reticle.y ?? 0)) * 50}%`,
+            width: `${Math.max(4, Math.min(80, (reticle.size / look.fov) * 100))}%`,
+            aspectRatio: '1',
+            transform: 'translate(-50%, -50%)'
+          }}
+          className='pointer-events-none absolute z-20 rounded-corner border-2 border-pick shadow-lift'
+        />
+      )}
+      {chosen && (
+        <div
+          data-selection=''
+          style={{
+            left: Math.min(chosen.x0, chosen.x1),
+            top: Math.min(chosen.y0, chosen.y1),
+            width: Math.abs(chosen.x1 - chosen.x0),
+            height: Math.abs(chosen.y1 - chosen.y0)
+          }}
+          className='pointer-events-none absolute z-20 border-2 border-pick bg-pick/20'
+        />
+      )}
+    </>
   )
 }
 

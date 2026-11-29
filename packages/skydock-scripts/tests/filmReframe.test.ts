@@ -3,7 +3,13 @@ import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cameraAt, filmEditSchema, reframeFromFile } from '../src/filmEditShape'
+import {
+  cameraAt,
+  cameraWith,
+  filmEditSchema,
+  followFromFile,
+  reframeFromFile
+} from '../src/filmEditShape'
 import type { EditClip, EditSource, FilmEdit } from '../src/filmEditShape'
 import { filmArgs, reframeCommands } from '../src/filmRender'
 import { rgbAt } from './ffmpegFixtures'
@@ -287,5 +293,55 @@ describe('the snapshots of a file, as a clip of a film takes them', () => {
   it('are nothing when the file has none', () => {
     expect(reframeFromFile(null, 3)).toBeUndefined()
     expect(reframeFromFile({ keys: [] }, 3)).toBeUndefined()
+  })
+})
+
+describe('a followed part in the camera', () => {
+  const snapshots = { keys: [key(0, 0, { roll: 10, fov: 80 }), key(20, 0, { roll: 10, fov: 80 })] }
+  const follow = {
+    start: 4,
+    end: 8,
+    keys: [
+      { at: 4, yaw: 30, pitch: 5 },
+      { at: 6, yaw: 50, pitch: 15 },
+      { at: 8, yaw: 70, pitch: 10 }
+    ]
+  }
+
+  it('takes the turn and the height from what is followed inside its span, and the tilt and the zoom from the snapshots', () => {
+    expect(cameraWith(snapshots, follow, 5)).toEqual({ yaw: 40, pitch: 10, roll: 10, fov: 80 })
+    expect(cameraWith(snapshots, follow, 8)).toEqual({ yaw: 70, pitch: 10, roll: 10, fov: 80 })
+  })
+
+  it('leaves the snapshots alone before and after the span', () => {
+    expect(cameraWith(snapshots, follow, 3)).toEqual(cameraAt(snapshots.keys, 3))
+    expect(cameraWith(snapshots, follow, 9)).toEqual(cameraAt(snapshots.keys, 9))
+    expect(cameraWith(snapshots, null, 5)).toEqual(cameraAt(snapshots.keys, 5))
+  })
+
+  it('goes the short way round the circle', () => {
+    const across = {
+      start: 0,
+      end: 2,
+      keys: [
+        { at: 0, yaw: 170, pitch: 0 },
+        { at: 2, yaw: -170, pitch: 0 }
+      ]
+    }
+
+    expect(Math.abs(cameraWith(snapshots, across, 1).yaw)).toBeCloseTo(180)
+  })
+
+  it('is counted from the trim start when a film takes it, and dropped when the trim leaves none of it', () => {
+    expect(followFromFile(follow, 5)).toEqual({
+      start: 0,
+      end: 3,
+      keys: [
+        { at: 1, yaw: 50, pitch: 15 },
+        { at: 3, yaw: 70, pitch: 10 }
+      ]
+    })
+    expect(followFromFile(follow, 9)).toBeUndefined()
+    expect(followFromFile(null, 1)).toBeUndefined()
   })
 })

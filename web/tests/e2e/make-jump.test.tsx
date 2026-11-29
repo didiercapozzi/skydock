@@ -47,6 +47,7 @@ const renderBoard = async (answer: unknown) => {
     { path: '/api/manifest', action: () => answer }
   ])
   await render(createElement(Stub, { initialEntries: ['/'] }))
+  await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
 }
 
 const makeJumpOfPicked = async () => {

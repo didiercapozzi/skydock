@@ -18,6 +18,7 @@ type StatusContext = {
     frame?: FrameCrop | null
     rotation?: 0 | 90 | 180 | 270 | null
     reframe?: ManifestFile['reframe']
+    follow?: ManifestFile['follow']
   }
   output?: OutputFact
   remote?: RemoteListing | null
@@ -35,7 +36,8 @@ const sourceMatches = (file: ManifestFile, context?: StatusContext) => {
     (record.source.cropEnd ?? null) === (crop.cropEnd ?? null) &&
     sameFrame(record.source.frame, crop.frame) &&
     (record.source.rotation ?? 0) === (crop.rotation ?? 0) &&
-    JSON.stringify(record.source.reframe ?? null) === JSON.stringify(crop.reframe ?? null)
+    JSON.stringify(record.source.reframe ?? null) === JSON.stringify(crop.reframe ?? null) &&
+    JSON.stringify(record.source.follow ?? null) === JSON.stringify(crop.follow ?? null)
   )
 }
 

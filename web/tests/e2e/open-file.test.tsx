@@ -40,6 +40,7 @@ const board = {
 const renderBoard = async () => {
   const Stub = createRoutesStub([boardRoute(() => board)])
   await render(createElement(Stub, { initialEntries: ['/'] }))
+  await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
   await userEvent.click(page.getByRole('button', { name: /^Jump 1,/ }))
   return page.getByRole('button', { name: /later\.MP4/ }).first()
 }

@@ -45,6 +45,7 @@ describe('the pictures the board shows', () => {
   test('are asked for by the path inside the folder this machine works in', async () => {
     const Stub = createRoutesStub([boardRoute(() => board)])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
 
     await userEvent.click(page.getByRole('button', { name: /^Jump 1, / }))
     await expect.element(page.getByText('two.MP4').first()).toBeInTheDocument()
@@ -56,6 +57,7 @@ describe('the pictures the board shows', () => {
   test('ask for a photo at the size it is drawn at, not the whole of it', async () => {
     const Stub = createRoutesStub([boardRoute(() => board)])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
 
     await userEvent.click(page.getByRole('button', { name: /^Jump 1, / }))
     await expect.element(page.getByText('G0091.JPG').first()).toBeInTheDocument()
@@ -78,6 +80,7 @@ describe('the pictures the board shows', () => {
     }
     const Stub = createRoutesStub([boardRoute(() => withProxy)])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
 
     await userEvent.click(page.getByRole('button', { name: /^Jump 1, / }))
     await expect.element(page.getByText('two.MP4').first()).toBeInTheDocument()

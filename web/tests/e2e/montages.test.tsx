@@ -66,6 +66,8 @@ const renderBoard = async (answer: unknown, at = '/', shown: unknown = board) =>
     { path: '/api/remote-files', loader: () => ({ ok: false, reason: 'test' }) }
   ])
   await render(createElement(Stub, { initialEntries: [at] }))
+  if (at === '/')
+    await userEvent.click(page.getByRole('group', { name: /Group|Groupe/ }).getByRole('button').first())
 }
 
 const card = (name: RegExp) => page.getByRole('button', { name })

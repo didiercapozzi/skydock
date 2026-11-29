@@ -83,7 +83,7 @@ const FilmPart = ({
 
   const reframing = tab === 'reframe'
   const [keys, setKeys] = useState<ReframeKey[]>(clip.reframe?.keys ?? [])
-  const snaps = useSnapshots(keys, setKeys, at, reframing)
+  const snaps = useSnapshots(keys, setKeys, at, reframing, clip.follow)
   const { look } = snaps
 
   const seek = (seconds: number) => {
@@ -214,6 +214,7 @@ const FilmPart = ({
               zoom={zoom}
               moments={moments}
               snapshots={keys.map((one) => one.at)}
+              follow={clip.follow && { start: clip.follow.start, end: clip.follow.end }}
               snapshotAt={snaps.here?.at ?? null}
               onSnapshot={seek}
               onSnapshotMove={(from, to) => {

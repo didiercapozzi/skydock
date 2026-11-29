@@ -48,6 +48,37 @@ describe('the camera snapshots of a 360 file', () => {
     expect(back.groups[0]!.files[0]!.reframe).toEqual({ keys })
   })
 
+  it('keep with them the part that was followed', async () => {
+    const follow = {
+      start: 1,
+      end: 3,
+      keys: [
+        { at: 1, yaw: 10, pitch: 0 },
+        { at: 3, yaw: 40, pitch: 5 }
+      ]
+    }
+    const file = {
+      path: '/o/GS1.mp4',
+      size: 10,
+      mtime: 1,
+      filename: 'GS1.mp4',
+      id: 'aaaa1111',
+      reframe: { keys },
+      follow
+    }
+    await saveManifest(getManifestPath(outputDir), {
+      version: 2,
+      createdAt: 'x',
+      files: [file],
+      groups: [{ id: 'g1', label: 'g1', day: '01.08.2026', files: [file] }]
+    } as never)
+
+    const back = (await loadManifestAsync(getManifestPath(outputDir)))!
+
+    expect(back.files[0]!.follow).toEqual(follow)
+    expect(back.groups[0]!.files[0]!.follow).toEqual(follow)
+  })
+
   it('are taken off the file when none is left', async () => {
     const file = { path: '/o/GS1.mp4', size: 10, mtime: 1, filename: 'GS1.mp4', id: 'aaaa1111' }
     await saveManifest(getManifestPath(outputDir), {

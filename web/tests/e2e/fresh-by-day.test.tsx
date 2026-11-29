@@ -43,15 +43,24 @@ const renderFresh = async () => {
 const way = (name: string) => page.getByRole('group', { name: 'Group' }).getByRole('button', { name })
 
 describe('looking at Fresh files by jump or by day', () => {
-  test('opens by jump, the jumps as cards and no files listed until one is chosen', async () => {
+  test("opens by day, every day's files listed and no jump cards", async () => {
     await renderFresh()
 
-    await expect.element(way('By jump')).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(way('By day')).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(page.getByText('first.MP4').first()).toBeInTheDocument()
+    await expect.element(page.getByRole('button', { name: /^Jump 1, / })).not.toBeInTheDocument()
+  })
+
+  test('by jump shows the jumps as cards and no files listed until one is chosen', async () => {
+    await renderFresh()
+
+    await userEvent.click(way('By jump'))
+
     await expect.element(page.getByRole('button', { name: /^Jump 1, / })).toBeInTheDocument()
     expect(document.body.textContent).not.toContain('first.MP4')
   })
 
-  test("by day lists every day's files, with no jump cards", async () => {
+  test('lists both days when asked by day', async () => {
     await renderFresh()
 
     await userEvent.click(way('By day'))
@@ -63,11 +72,12 @@ describe('looking at Fresh files by jump or by day', () => {
 
   test('beside its search it has the choice between By jump and By day, and By jump brings the cards back', async () => {
     await renderFresh()
-    await userEvent.click(way('By day'))
 
     await userEvent.click(way('By jump'))
-
     await expect.element(page.getByRole('button', { name: /^Jump 1, / })).toBeInTheDocument()
+
+    await userEvent.click(way('By day'))
+    await expect.element(page.getByRole('button', { name: /^Jump 1, / })).not.toBeInTheDocument()
   })
 
   test('has no choice of one list, only jumps and days', async () => {

@@ -52,11 +52,10 @@ describe('playing a clip in the preview', () => {
     playsAsLoaded()
     await userEvent.keyboard(' ')
     await expect.poll(() => player().paused).toBe(false)
-    await expect.element(page.getByRole('button', { name: '❚❚ Pause' })).toBeVisible()
 
     await userEvent.keyboard(' ')
     await expect.poll(() => player().paused).toBe(true)
-    await expect.element(page.getByRole('button', { name: '▶ Play' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: '▶ Play' })).not.toBeInTheDocument()
   })
 
   test('space plays it even after another button was pressed', async () => {

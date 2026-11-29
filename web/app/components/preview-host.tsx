@@ -60,6 +60,8 @@ const PreviewHost = ({
       onRotate={preview.handleRotate}
       snapshots={preview.reframe}
       onSnapshotsChange={preview.handleReframeChange}
+      follow={preview.follow}
+      onFollowChange={preview.handleFollowChange}
       onRotationApplyToJump={open.groupId === LOOSE ? undefined : preview.handleRotationApplyToJump}
       locked={lockReason(shown, statusContext(shown))}
       onMomentChange={(which, seconds) => onMomentChange(shown, which, seconds)}

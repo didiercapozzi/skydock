@@ -45,6 +45,7 @@ const renderBoard = async () => {
     { path: '/api/manifest', action: async () => ({ ok: true }) }
   ])
   await render(createElement(Stub, { initialEntries: ['/'] }))
+  await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
 }
 
 const card = (name: RegExp) => page.getByRole('button', { name })
@@ -91,6 +92,7 @@ describe('the keyboard in the comparison', () => {
       { path: '/api/manifest', action: async () => ({ ok: true }) }
     ])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
     await userEvent.click(card(/^Jump 1, /))
     await userEvent.keyboard('{Control>}')
     await userEvent.click(card(/^Jump 2, /))
@@ -176,6 +178,7 @@ describe('jumps as cards', () => {
   test('are numbered straight through the days and drawn newest first', async () => {
     const Stub = createRoutesStub([boardRoute(() => days)])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
 
     await expect.element(card(/^Jump 4, /)).toBeInTheDocument()
     const drawn = page
@@ -193,6 +196,7 @@ describe('jumps as cards', () => {
   test('keep their numbers while a search hides the others', async () => {
     const Stub = createRoutesStub([boardRoute(() => days)])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
 
     await userEvent.click(page.getByRole('button', { name: 'Search' }))
     await userEvent.fill(page.getByRole('textbox', { name: 'Find a file' }), 'early2')
@@ -217,6 +221,7 @@ describe('resetting Fresh files', () => {
       }
     ])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
   }
 
   const dialog = () => page.getByRole('dialog', { name: 'Reset Fresh files' })

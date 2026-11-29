@@ -316,6 +316,7 @@ describe('a 360 clip with camera snapshots', () => {
     expect(cmd).toContain('w=1920:h=1080')
     expect(cmd).toContain('-ss 1')
     expect(cmd).not.toContain('-c copy')
+    expect(cmd).toMatch(/-c:v libx264 -crf 14 /)
   })
 
   it('has the snapshots written into what it says it was made from, so that changing them makes it stale', async () => {

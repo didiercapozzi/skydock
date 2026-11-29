@@ -62,6 +62,7 @@ describe('a file in a window of its own', () => {
     ;(window as { skydock?: unknown }).skydock = {}
     const opened = vi.spyOn(window, 'open').mockReturnValue(null)
     await mount('/')
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
     await userEvent.click(page.getByRole('button', { name: /^Jump 1,/ }))
 
     await userEvent.dblClick(page.getByRole('button', { name: /later\.MP4/ }).first())
@@ -75,6 +76,7 @@ describe('a file in a window of its own', () => {
   test('opens over the board in a plain browser, as it always did', async () => {
     const opened = vi.spyOn(window, 'open').mockReturnValue(null)
     await mount('/')
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
     await userEvent.click(page.getByRole('button', { name: /^Jump 1,/ }))
 
     await userEvent.dblClick(page.getByRole('button', { name: /later\.MP4/ }).first())
@@ -110,6 +112,7 @@ describe('a file in a window of its own', () => {
 
   test('is heard about by the board, which looks at the record again', async () => {
     await mount('/')
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
     await expect.element(page.getByRole('navigation', { name: 'Folders' })).toBeVisible()
 
     const peer = new BroadcastChannel('skydock-board')

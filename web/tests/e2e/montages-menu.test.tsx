@@ -34,6 +34,7 @@ describe('the montages in the menu', () => {
   test('lists a montage named by one word as a montage, and one with no name among those waiting', async () => {
     const Stub = createRoutesStub([boardRoute(() => board)])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
 
     const menu = page.getByRole('navigation', { name: 'Folders' })
     await expect.element(menu.getByText('Montages')).toBeInTheDocument()
@@ -63,6 +64,7 @@ describe('making a montage from a jump', () => {
       }
     ])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
     await userEvent.click(page.getByRole('button', { name: /^Jump 1, / }))
     await userEvent.click(page.getByRole('button', { name: 'Make a montage…' }))
     await expect.element(page.getByRole('textbox', { name: 'Name' })).toBeVisible()
@@ -98,6 +100,7 @@ describe('a clip whose proxy could not be made', () => {
     }
     const Stub = createRoutesStub([boardRoute(() => failed)])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
     await userEvent.click(page.getByRole('button', { name: /^Jump 1, / }))
 
     const flag = page.getByText('proxy failed')
@@ -127,6 +130,7 @@ describe('processing a dropzone', () => {
       }
     ])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
     await userEvent.click(page.getByRole('navigation', { name: 'Folders' }).getByText('Yverdon'))
 
     await userEvent.click(page.getByRole('button', { name: /^Process \d+ file/ }))
@@ -162,6 +166,7 @@ describe('starting the edit again', () => {
       }
     ])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
     await userEvent.click(page.getByRole('link', { name: /Luc Favre/ }).first())
     await userEvent.click(page.getByRole('button', { name: 'More', exact: true }))
     await userEvent.click(page.getByRole('button', { name: 'Start the edit again…' }))
