@@ -2,6 +2,7 @@ import {
   clipLength,
   fadeInto,
   filmLength,
+  heardSpans,
   musicCrossfadeOf,
   speedOf,
   timelineEnd
@@ -24,12 +25,55 @@ const HAIR = 1e-6
 const TILE_LOOP = 4
 const FADE = { default: 1, least: 0.2, most: 3, shortest: 0.4 }
 
-type FadeKind = 'clips' | 'texts' | 'music' | 'layers'
-
-const SINGULAR = { clips: 'clip', texts: 'text', layers: 'layer', music: 'music' } as const
-type Faded = EditClip | EditText | EditMusic | EditLayer
+type Item = EditClip | EditMusic | EditText | EditLayer
+type Selected = { kind: 'clip' | 'music' | 'text' | 'layer'; id: string }
+type Grouped = { kind: 'text' | 'layer'; id: string }
+type FadeKind = 'clips' | 'music' | 'texts' | 'layers'
 
 type Placed = { clip: EditClip; index: number; from: number; to: number }
+
+const isGrouped = (one: Selected): one is Grouped => one.kind === 'text' || one.kind === 'layer'
+
+const sameItem = (a: Selected, b: Selected) => a.kind === b.kind && a.id === b.id
+
+const hasItem = (items: Selected[], one: Selected) => items.some((other) => sameItem(other, one))
+
+const itemsOf = (edit: FilmEdit) => [
+  ...edit.clips.map((item) => ({ kind: 'clip' as const, id: item.id, item })),
+  ...edit.music.map((item) => ({ kind: 'music' as const, id: item.id, item })),
+  ...edit.texts.map((item) => ({ kind: 'text' as const, id: item.id, item })),
+  ...(edit.layers ?? []).map((item) => ({ kind: 'layer' as const, id: item.id, item }))
+]
+
+const itemOf = (edit: FilmEdit, wanted: Selected): Item | undefined =>
+  itemsOf(edit).find((one) => sameItem(one, wanted))?.item
+
+const newItems = (before: FilmEdit, after: FilmEdit): Selected[] => {
+  const had = itemsOf(before)
+  return itemsOf(after)
+    .filter((one) => !hasItem(had, one))
+    .map(({ kind, id }) => ({ kind, id }))
+}
+
+const mapItems = (
+  edit: FilmEdit,
+  change: <T extends Item>(one: T, kind: Selected['kind']) => T
+): FilmEdit => ({
+  ...edit,
+  clips: edit.clips.map((one) => change(one, 'clip')),
+  music: edit.music.map((one) => change(one, 'music')),
+  texts: edit.texts.map((one) => change(one, 'text')),
+  ...(edit.layers ? { layers: edit.layers.map((one) => change(one, 'layer')) } : {})
+})
+
+const changeItems = (
+  edit: FilmEdit,
+  items: Selected[],
+  change: <T extends Item>(one: T) => T
+): FilmEdit =>
+  mapItems(edit, (one, kind) => (hasItem(items, { kind, id: one.id }) ? change(one) : one))
+
+const lengthOf = (one: Item) => ('seconds' in one ? one.seconds : clipLength(one))
 
 const placed = (edit: FilmEdit) => {
   let at = 0
@@ -84,15 +128,6 @@ const fitFades = (edit: FilmEdit, before: FilmEdit | undefined, ripple: boolean)
   }, fitted)
 }
 
-const lengthOfItem = (kind: FadeKind, one: Faded) =>
-  kind === 'clips'
-    ? clipLength(one as EditClip)
-    : kind === 'texts'
-      ? (one as EditText).seconds
-      : kind === 'layers'
-        ? (one as EditLayer).seconds
-        : (one as EditMusic).end - (one as EditMusic).start
-
 const setItemFade = (
   edit: FilmEdit,
   kind: FadeKind,
@@ -100,38 +135,31 @@ const setItemFade = (
   side: 'fadeIn' | 'fadeOut',
   seconds: number
 ): FilmEdit => {
-  const items: Faded[] = edit[kind] ?? []
+  const items: Item[] = edit[kind] ?? []
   const one = items.find((item) => item.id === id)
   if (!one) return edit
-  const value = Math.min(Math.max(0, Math.round(seconds * 10) / 10), lengthOfItem(kind, one) / 2)
+  const value = Math.min(Math.max(0, Math.round(seconds * 10) / 10), lengthOf(one) / 2)
   return {
     ...edit,
     [kind]: items.map((item) => (item.id === id ? { ...item, [side]: value } : item))
   }
 }
 
-const fitItemFades = (edit: FilmEdit): FilmEdit => {
-  let changed = false
-  const fit = <T extends Faded>(kind: FadeKind, items: T[]) =>
-    items.map((item) => {
-      const half = lengthOfItem(kind, item) / 2
-      if ((item.fadeIn ?? 0) <= half && (item.fadeOut ?? 0) <= half) return item
-      changed = true
-      return {
-        ...item,
-        ...(item.fadeIn !== undefined ? { fadeIn: Math.min(item.fadeIn, half) } : {}),
-        ...(item.fadeOut !== undefined ? { fadeOut: Math.min(item.fadeOut, half) } : {})
-      }
-    })
-  const next = {
-    ...edit,
-    clips: fit('clips', edit.clips),
-    texts: fit('texts', edit.texts),
-    music: fit('music', edit.music),
-    ...(edit.layers ? { layers: fit('layers', edit.layers) } : {})
+const fadesTooLong = (one: Item) => Math.max(one.fadeIn ?? 0, one.fadeOut ?? 0) > lengthOf(one) / 2
+
+const heldToHalf = <T extends Item>(one: T): T => {
+  const half = lengthOf(one) / 2
+  return {
+    ...one,
+    ...(one.fadeIn === undefined ? {} : { fadeIn: Math.min(one.fadeIn, half) }),
+    ...(one.fadeOut === undefined ? {} : { fadeOut: Math.min(one.fadeOut, half) })
   }
-  return changed ? next : edit
 }
+
+const fitItemFades = (edit: FilmEdit): FilmEdit =>
+  itemsOf(edit).some(({ item }) => fadesTooLong(item))
+    ? mapItems(edit, (one) => (fadesTooLong(one) ? heldToHalf(one) : one))
+    : edit
 
 const setClipFrame = (
   edit: FilmEdit,
@@ -143,12 +171,12 @@ const setClipFrame = (
   ...edit,
   clips: edit.clips.map((clip) => {
     if (clip.id !== id) return clip
-    const { frame: _frame, rotation: _rotation, reframe: _reframe, ...bare } = clip
+    const { frame: _frame, rotation: _rotation, reframe: _reframe, follow, ...bare } = clip
     return {
       ...bare,
       ...(frame ? { frame } : {}),
       ...(rotation ? { rotation } : {}),
-      ...(reframe ? { reframe: { keys: reframe } } : {})
+      ...(reframe ? { reframe: { keys: reframe }, ...(follow ? { follow } : {}) } : {})
     }
   })
 })
@@ -230,24 +258,26 @@ const addMarkerAt = (
   at: number,
   label: string
 ): FilmEdit | null => {
-  const clip =
+  if (picked?.kind === 'music') {
+    const piece = edit.music.find((one) => one.id === picked.id)
+    return piece && at >= piece.at && at <= piece.at + clipLength(piece)
+      ? addMarkers(edit, 'music', piece.id, [{ label, at: piece.start + at - piece.at }])
+      : null
+  }
+  const here =
     picked?.kind === 'clip'
       ? placed(edit).find((one) => one.clip.id === picked.id)
-      : picked?.kind === 'music'
-        ? undefined
-        : clipAt(edit, at)
-  const piece =
-    picked?.kind === 'music' ? edit.music.find((one) => one.id === picked.id) : undefined
-  if (piece) {
-    if (at < piece.at || at > piece.at + piece.end - piece.start) return null
-    return addMarkers(edit, 'music', piece.id, [{ label, at: piece.start + at - piece.at }])
-  }
-  if (!clip || at < clip.from - HAIR || at > clip.to + HAIR) return null
-  const local = Math.min(
-    clip.clip.end,
-    Math.max(clip.clip.start, clip.clip.start + (at - clip.from) * speedOf(clip.clip))
-  )
-  return addMarkers(edit, 'clips', clip.clip.id, [{ label, at: local }])
+      : clipAt(edit, at)
+  if (!here || at < here.from - HAIR || at > here.to + HAIR) return null
+  const { id, start, end } = here.clip
+  const local = Math.min(end, Math.max(start, start + (at - here.from) * speedOf(here.clip)))
+  return addMarkers(edit, 'clips', id, [{ label, at: local }])
+}
+
+const markersNear = (edit: FilmEdit, picked: Selected | undefined) => {
+  const own = picked && itemOf(edit, picked)
+  const near = own && 'start' in own ? [own] : edit.clips
+  return near.flatMap((one) => one.markers ?? [])
 }
 
 const renameMarker = (edit: FilmEdit, kind: MarkKind, id: string, markId: string, label: string) =>
@@ -299,114 +329,76 @@ const markerTimes = (edit: FilmEdit, skip?: string) => [
     .flatMap((piece) => markersWithin(piece).map((mark) => piece.at + mark.at - piece.start))
 ]
 
-type Selected = { kind: 'clip' | 'music' | 'text' | 'layer'; id: string }
-
-type Grouped = { kind: 'text' | 'layer'; id: string }
-
-const groupedItems = (edit: FilmEdit) => [
-  ...edit.texts.map((one) => ({ kind: 'text' as const, id: one.id, group: one.group })),
-  ...(edit.layers ?? []).map((one) => ({ kind: 'layer' as const, id: one.id, group: one.group }))
-]
+const groupedItems = (edit: FilmEdit) =>
+  itemsOf(edit).flatMap((one) =>
+    one.kind === 'text' || one.kind === 'layer'
+      ? [{ kind: one.kind, id: one.id, group: one.item.group }]
+      : []
+  )
 
 const groupOf = (edit: FilmEdit, item: Grouped): Grouped[] => {
   const all = groupedItems(edit)
-  const group = all.find((one) => one.kind === item.kind && one.id === item.id)?.group
+  const group = all.find((one) => sameItem(one, item))?.group
   return group === undefined
     ? [item]
     : all.filter((one) => one.group === group).map(({ kind, id }) => ({ kind, id }))
 }
 
-const hasItem = (items: Array<{ kind: string; id: string }>, kind: string, id: string) =>
-  items.some((one) => one.kind === kind && one.id === id)
-
-const itemOf = (edit: FilmEdit, item: Grouped) =>
-  item.kind === 'text'
-    ? edit.texts.find((one) => one.id === item.id)
-    : edit.layers?.find((one) => one.id === item.id)
-
-const mapItems = (
-  edit: FilmEdit,
-  items: Grouped[],
-  change: (one: { group?: string | undefined; at: number }) => object
-): FilmEdit => {
-  const next: FilmEdit = {
-    ...edit,
-    texts: edit.texts.map((one) =>
-      hasItem(items, 'text', one.id) ? { ...one, ...change(one) } : one
-    )
-  }
-  return edit.layers
-    ? {
-        ...next,
-        layers: edit.layers.map((one) =>
-          hasItem(items, 'layer', one.id) ? { ...one, ...change(one) } : one
-        )
-      }
-    : next
-}
+const withGroups = <T extends Selected>(edit: FilmEdit, items: T[]) =>
+  items
+    .flatMap((one): Array<T | Grouped> => (isGrouped(one) ? groupOf(edit, one) : [one]))
+    .filter((one, at, all) => all.findIndex((other) => sameItem(other, one)) === at)
 
 const groupItems = (edit: FilmEdit, items: Grouped[]): FilmEdit => {
-  const members = items.flatMap((item) => groupOf(edit, item))
-  const unique = members.filter(
-    (one, at) => members.findIndex((other) => other.kind === one.kind && other.id === one.id) === at
-  )
-  if (unique.length < 2) return edit
+  const members = withGroups(edit, items)
+  if (members.length < 2) return edit
   const taken = groupedItems(edit).flatMap((one) => (one.group ? [{ id: one.group }] : []))
   const group = nextId('group', taken)
-  return mapItems(edit, unique, () => ({ group }))
+  return changeItems(edit, members, (one) => ({ ...one, group }))
 }
 
 const ungroup = (edit: FilmEdit, item: Grouped): FilmEdit => {
   const members = groupOf(edit, item)
-  const strip = <T extends { group?: string | undefined }>(one: T) => {
-    const { group: _group, ...rest } = one
-    return rest
-  }
+  const alone = <T extends EditText | EditLayer>(kind: Grouped['kind'], ones: T[]) =>
+    ones.map((one) => {
+      if (!hasItem(members, { kind, id: one.id })) return one
+      const { group: _, ...rest } = one
+      return rest
+    })
   return {
     ...edit,
-    texts: edit.texts.map((one) => (hasItem(members, 'text', one.id) ? strip(one) : one)),
-    ...(edit.layers
-      ? { layers: edit.layers.map((one) => (hasItem(members, 'layer', one.id) ? strip(one) : one)) }
-      : {})
+    texts: alone('text', edit.texts),
+    ...(edit.layers ? { layers: alone('layer', edit.layers) } : {})
   }
 }
 
 const shiftItems = (edit: FilmEdit, items: Grouped[], seconds: number): FilmEdit => {
-  const earliest = Math.min(
-    ...items.flatMap((item) => {
-      const one = itemOf(edit, item)
-      return one ? [one.at] : []
-    })
-  )
-  const by = Math.max(seconds, -earliest)
-  return mapItems(edit, items, (one) => ({ at: one.at + by }))
+  const starts = items.flatMap((item) => {
+    const one = itemOf(edit, item)
+    return one && 'at' in one ? [one.at] : []
+  })
+  const by = Math.max(seconds, -Math.min(...starts))
+  return changeItems(edit, items, (one) => ('at' in one ? { ...one, at: one.at + by } : one))
 }
+
+const share = (value: number) => Math.min(1, Math.max(0, value))
 
 const moveLook = (edit: FilmEdit, item: Grouped, x: number, y: number): FilmEdit => {
-  const one = itemOf(edit, item)
-  if (!one) return edit
-  const [dx, dy] = [x - one.x, y - one.y]
-  const clamp = (value: number) => Math.min(1, Math.max(0, value))
-  const members = groupOf(edit, item)
-  const shift = <T extends { x: number; y: number }>(look: T) => ({
-    ...look,
-    x: clamp(look.x + dx),
-    y: clamp(look.y + dy)
-  })
-  return {
-    ...edit,
-    texts: edit.texts.map((text) => (hasItem(members, 'text', text.id) ? shift(text) : text)),
-    ...(edit.layers
-      ? {
-          layers: edit.layers.map((layer) =>
-            hasItem(members, 'layer', layer.id) ? shift(layer) : layer
-          )
-        }
-      : {})
-  }
+  const moved = itemOf(edit, item)
+  if (!moved || !('x' in moved)) return edit
+  const [dx, dy] = [x - moved.x, y - moved.y]
+  return changeItems(edit, groupOf(edit, item), (one) =>
+    'x' in one ? { ...one, x: share(one.x + dx), y: share(one.y + dy) } : one
+  )
 }
 
-const OWN = ['text', 'name', 'at', 'seconds', 'x', 'y'] as const
+const patchItems = (edit: FilmEdit, items: Selected[], patch: Record<string, unknown>): FilmEdit =>
+  changeItems(edit, items, (one) => ({ ...one, ...patch }))
+
+const OWN = new Set(['text', 'name', 'at', 'seconds', 'x', 'y'])
+
+const likeThese = (edit: FilmEdit, items: Selected[]) =>
+  withGroups(edit, items).filter((one) => items.some((item) => item.kind === one.kind))
 
 const changeLike = (
   edit: FilmEdit,
@@ -414,50 +406,28 @@ const changeLike = (
   change: Record<string, unknown>,
   also: Selected[]
 ): FilmEdit => {
-  const shared = Object.fromEntries(
-    Object.entries(change).filter(([key]) => !(OWN as readonly string[]).includes(key))
-  )
-  const likes = [...groupOf(edit, item), ...also].filter((one) => one.kind === item.kind)
-  const apply = <T extends { id: string }>(ones: T[]) =>
-    ones.map((one) =>
-      one.id === item.id
-        ? { ...one, ...change }
-        : likes.some((like) => like.id === one.id)
-          ? { ...one, ...shared }
-          : one
-    )
-  return item.kind === 'text'
-    ? { ...edit, texts: apply(edit.texts) }
-    : { ...edit, layers: apply(edit.layers ?? []) }
+  const likes = likeThese(edit, [item, ...also]).filter((one) => one.kind === item.kind)
+  const shared = Object.fromEntries(Object.entries(change).filter(([key]) => !OWN.has(key)))
+  return patchItems(patchItems(edit, likes, shared), [item], change)
 }
 
-const patchItems = (
-  edit: FilmEdit,
-  items: Selected[],
-  patch: Record<string, unknown>
-): FilmEdit => {
-  const apply = <T extends { id: string }>(kind: Selected['kind'], ones: T[]) =>
-    ones.map((one) => (hasItem(items, kind, one.id) ? { ...one, ...patch } : one))
-  return {
-    ...edit,
-    clips: apply('clip', edit.clips),
-    music: apply('music', edit.music),
-    texts: apply('text', edit.texts),
-    ...(edit.layers ? { layers: apply('layer', edit.layers) } : {})
-  }
-}
-
-const withoutItems = (edit: FilmEdit, items: Grouped[]): FilmEdit => {
-  const { layers, ...rest } = edit
-  const kept = (layers ?? []).filter((one) => !hasItem(items, 'layer', one.id))
+const withoutItems = (edit: FilmEdit, items: Selected[]): FilmEdit => {
+  const { layers = [], ...rest } = edit
+  const staying = <T extends Item>(kind: Selected['kind'], ones: T[]) =>
+    ones.filter(({ id }) => !hasItem(items, { kind, id }))
+  const kept = staying('layer', layers)
   return {
     ...rest,
-    texts: edit.texts.filter((one) => !hasItem(items, 'text', one.id)),
+    music: staying('music', edit.music),
+    texts: staying('text', edit.texts),
     ...(kept.length > 0 ? { layers: kept } : {})
   }
 }
 
-const layerRows = (layers: Array<{ id: string; at: number; seconds: number }>) => {
+const heardIn = (edit: FilmEdit, sources: Map<string, EditSource>) =>
+  heardSpans(edit, (clip) => sources.get(clip.name)?.sound === true)
+
+const layerRows = (layers: Stretch[]) => {
   const ends: number[] = []
   const rows = new Map<string, number>()
   for (const layer of [...layers].sort((a, b) => a.at - b.at)) {
@@ -521,10 +491,12 @@ const overlapsOf = (edit: FilmEdit): Overlap[] => {
   return found
 }
 
+type Stretch = { id: string; at: number; seconds: number }
+
 /* The items that overlap one another, gathered into stacks: each is what the items of a track that are on at the
    same moment, one after the other, make up, with the time it starts and the time it ends. An item that
    overlaps nothing is a stack of its own. */
-const stackClusters = (items: Array<{ id: string; at: number; seconds: number }>) => {
+const stackClusters = (items: Stretch[]) => {
   const stacks: Array<{ ids: string[]; at: number; until: number }> = []
   for (const item of [...items].sort((a, b) => a.at - b.at)) {
     const last = stacks.at(-1)
@@ -580,12 +552,8 @@ const nearestBoundary = (edit: FilmEdit, t: number) =>
     { at: 0, index: 0 }
   )
 
-const moveBlocks = (edit: FilmEdit, to: (at: number) => number) => ({
-  ...edit,
-  texts: edit.texts.map((text) => ({ ...text, at: to(text.at) })),
-  music: edit.music.map((piece) => ({ ...piece, at: to(piece.at) })),
-  ...(edit.layers ? { layers: edit.layers.map((layer) => ({ ...layer, at: to(layer.at) })) } : {})
-})
+const moveBlocks = (edit: FilmEdit, to: (at: number) => number) =>
+  mapItems(edit, (one) => ('at' in one ? { ...one, at: to(one.at) } : one))
 
 const rippleBy = (edit: FilmEdit, after: number, by: number, ripple: boolean) =>
   ripple ? moveBlocks(edit, (at) => (at >= after - 0.001 ? Math.max(0, at + by) : at)) : edit
@@ -608,6 +576,14 @@ const removeClip = (edit: FilmEdit, id: string, ripple: boolean) => {
   const next = clips[gone.index]
   if (!ripple && next) clips[gone.index] = joined(next, offsetOf(next) + gone.to - before)
   return fitFades(rippleBy({ ...gathered, clips }, gone.to, before - gone.to, ripple), edit, ripple)
+}
+
+const removeItems = (edit: FilmEdit, items: Selected[], ripple: boolean) => {
+  const gone = withGroups(edit, items)
+  return withoutItems(
+    gone.reduce((all, one) => (one.kind === 'clip' ? removeClip(all, one.id, ripple) : all), edit),
+    gone
+  )
 }
 
 const splitClip = (edit: FilmEdit, at: number) => {
@@ -644,6 +620,12 @@ const splitMusic = (edit: FilmEdit, id: string, at: number): FilmEdit | null => 
   )
   return { ...edit, music }
 }
+
+const musicStretches = ({ music }: FilmEdit) =>
+  music.map((piece) => {
+    const into = piece.fade === undefined ? 0 : musicCrossfadeOf(piece, music).into
+    return { id: piece.id, at: piece.at + into, seconds: clipLength(piece) - into }
+  })
 
 const musicBefore = (edit: FilmEdit, id: string) => {
   const sorted = [...edit.music].sort((a, b) => a.at - b.at)
@@ -741,6 +723,20 @@ const placeClip = (edit: FilmEdit, id: string, start: number, ripple: boolean) =
   return rippleBy({ ...edit, clips }, here.from, by, ripple)
 }
 
+const changeLength = (
+  edit: FilmEdit,
+  id: string,
+  ripple: boolean,
+  change: (clip: EditClip) => EditClip
+) => {
+  const here = placed(edit).find((one) => one.clip.id === id)
+  if (!here) return edit
+  const next = change(here.clip)
+  const clips = edit.clips.map((one) => (one.id === id ? next : one))
+  const by = clipLength(next) - clipLength(here.clip)
+  return fitFades(rippleBy({ ...edit, clips }, here.to, by, ripple), edit, ripple)
+}
+
 const trimClip = (
   edit: FilmEdit,
   id: string,
@@ -748,67 +744,24 @@ const trimClip = (
   value: number,
   seconds: number,
   ripple: boolean
-) => {
-  const here = placed(edit).find((one) => one.clip.id === id)
-  if (!here) return edit
-  const { clip } = here
-  const start = side === 'start' ? Math.min(Math.max(0, value), clip.end - SHORTEST) : clip.start
-  const end = side === 'end' ? Math.max(Math.min(seconds, value), clip.start + SHORTEST) : clip.end
-  const by = clipLength({ ...clip, start, end }) - clipLength(clip)
-  const offset = offsetOf(clip)
-  const moved = ripple
-    ? offset
-    : Math.max(Math.min(0, offset), offset + (start - clip.start) / speedOf(clip))
-  return fitFades(
-    rippleBy(
-      {
-        ...edit,
-        clips: edit.clips.map((one) =>
-          one.id === id ? joined({ ...one, start, end }, moved) : one
-        )
-      },
-      here.to,
-      by,
-      ripple
-    ),
-    edit,
-    ripple
-  )
-}
+) =>
+  changeLength(edit, id, ripple, (clip) => {
+    if (side === 'end')
+      return { ...clip, end: Math.max(Math.min(seconds, value), clip.start + SHORTEST) }
+    const start = Math.min(Math.max(0, value), clip.end - SHORTEST)
+    const offset = offsetOf(clip)
+    const left = Math.max(Math.min(0, offset), offset + (start - clip.start) / speedOf(clip))
+    return joined({ ...clip, start }, ripple ? offset : left)
+  })
 
-const setPart = (edit: FilmEdit, id: string, start: number, end: number, ripple: boolean) => {
-  const here = placed(edit).find((one) => one.clip.id === id)
-  if (!here) return edit
-  const by = clipLength({ ...here.clip, start, end }) - clipLength(here.clip)
-  return fitFades(
-    rippleBy(
-      { ...edit, clips: edit.clips.map((one) => (one.id === id ? { ...one, start, end } : one)) },
-      here.to,
-      by,
-      ripple
-    ),
-    edit,
-    ripple
-  )
-}
+const setPart = (edit: FilmEdit, id: string, start: number, end: number, ripple: boolean) =>
+  changeLength(edit, id, ripple, (clip) => ({ ...clip, start, end }))
 
-const setSpeed = (edit: FilmEdit, id: string, speed: number, ripple: boolean) => {
-  const here = placed(edit).find((one) => one.clip.id === id)
-  if (!here) return edit
-  const { speed: _, ...bare } = here.clip
-  const next = speed === 1 ? bare : { ...bare, speed }
-  const by = clipLength(next) - clipLength(here.clip)
-  return fitFades(
-    rippleBy(
-      { ...edit, clips: edit.clips.map((one) => (one.id === id ? next : one)) },
-      here.to,
-      by,
-      ripple
-    ),
-    edit,
-    ripple
-  )
-}
+const setSpeed = (edit: FilmEdit, id: string, speed: number, ripple: boolean) =>
+  changeLength(edit, id, ripple, (clip) => {
+    const { speed: _, ...plain } = clip
+    return speed === 1 ? plain : { ...plain, speed }
+  })
 
 const snapTo = (candidates: number[], value: number, reach: number) => {
   const near = candidates.filter((one) => Math.abs(one - value) <= reach)
@@ -852,15 +805,9 @@ const snapPoints = (
           .filter((mark) => mark.at >= clip.start && mark.at <= clip.end)
           .map((mark) => from + (mark.at - clip.start) / speedOf(clip))
       ]),
-    ...edit.texts
-      .filter((text) => text.id !== skip && !moving.has(text.id))
-      .flatMap((text) => [text.at, text.at + text.seconds]),
-    ...(edit.layers ?? [])
-      .filter((layer) => layer.id !== skip && !moving.has(layer.id))
-      .flatMap((layer) => [layer.at, layer.at + layer.seconds]),
-    ...edit.music
-      .filter((piece) => piece.id !== skip)
-      .flatMap((piece) => [piece.at, piece.at + piece.end - piece.start]),
+    ...itemsOf(edit).flatMap(({ id, item }) =>
+      'at' in item && id !== skip && !moving.has(id) ? [item.at, item.at + lengthOf(item)] : []
+    ),
     ...markerTimes(edit, skip)
   ]
 }
@@ -882,7 +829,6 @@ const clockOf = (t: number) => {
 export {
   SHORTEST,
   SHORTEST_MUSIC,
-  SINGULAR,
   TILE_LOOP,
   boundaries,
   clipAt,
@@ -923,7 +869,6 @@ export {
   musicFadeBlock,
   musicFadeOf,
   setMusicFade,
-  setMusicOverlapFade,
   toggleMusicFade,
   timelineEnd,
   trimClip,
@@ -932,10 +877,23 @@ export {
   changeLike,
   patchItems,
   withoutItems,
+  withGroups,
+  hasItem,
+  heardIn,
+  isGrouped,
+  itemOf,
+  itemsOf,
+  lengthOf,
+  likeThese,
+  markersNear,
+  newItems,
+  musicStretches,
+  removeItems,
+  sameItem,
   groupItems,
   groupOf,
   shiftItems,
   ungroup,
   zoomAround
 }
-export type { Overlap, FadeKind, Grouped, Placed, Selected }
+export type { FadeKind, Grouped, Item, Overlap, Placed, Selected, Stretch }

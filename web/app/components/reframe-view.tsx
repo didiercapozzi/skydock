@@ -31,6 +31,46 @@ void main(){
   gl_FragColor=texture2D(film,vec2(lon/6.2831853+.5,.5-lat/3.1415927));
 }`
 
+const sphereOn = (canvas: HTMLCanvasElement) => {
+  const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true })
+  if (!gl) return null
+  const program = gl.createProgram()
+  gl.attachShader(program, shader(gl, gl.VERTEX_SHADER, VERTEX))
+  gl.attachShader(program, shader(gl, gl.FRAGMENT_SHADER, FRAGMENT))
+  gl.linkProgram(program)
+  gl.useProgram(program)
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+  const corner = gl.getAttribLocation(program, 'p')
+  gl.enableVertexAttribArray(corner)
+  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0)
+  const texture = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  const turn = gl.getUniformLocation(program, 'turn')
+  const reach = gl.getUniformLocation(program, 'reach')
+  return {
+    draw: (film: HTMLVideoElement, { yaw, pitch, roll, fov }: Look, aspect: number) => {
+      const box = canvas.getBoundingClientRect()
+      const [w, h] = [Math.max(1, Math.round(box.width)), Math.max(1, Math.round(box.height))]
+      if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h })
+      gl.viewport(0, 0, w, h)
+      const across = Math.tan((fov / 2) * RAD)
+      gl.uniform4f(turn, yaw * RAD, pitch * RAD, -roll * RAD, 0)
+      gl.uniform2f(reach, across, across / aspect)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, film)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    },
+    forget: () => {
+      gl.deleteTexture(texture)
+      gl.deleteProgram(program)
+    }
+  }
+}
+
 let lookable: boolean | undefined
 
 const canLookAround = () =>
@@ -83,58 +123,25 @@ const ReframeView = ({
     return () => target?.removeEventListener('wheel', wheel)
   }, [])
 
-  const seen = useEffectEvent((film: HTMLVideoElement) => ({
-    ...(lookAt ? lookAt(film.currentTime, film.paused) : look),
-    aspect
-  }))
+  const show = useEffectEvent((draw: NonNullable<ReturnType<typeof sphereOn>>['draw']) => {
+    const film = video.current
+    if (!film || film.readyState < 2) return
+    draw(film, lookAt ? lookAt(film.currentTime, film.paused) : look, aspect)
+  })
   useEffect(() => {
-    const target = canvas.current
-    const gl = target?.getContext('webgl', { preserveDrawingBuffer: true })
-    if (!target || !gl) return
-    const program = gl.createProgram()!
-    gl.attachShader(program, shader(gl, gl.VERTEX_SHADER, VERTEX))
-    gl.attachShader(program, shader(gl, gl.FRAGMENT_SHADER, FRAGMENT))
-    gl.linkProgram(program)
-    gl['useProgram'](program)
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
-    const corner = gl.getAttribLocation(program, 'p')
-    gl.enableVertexAttribArray(corner)
-    gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0)
-    const texture = gl.createTexture()
-    gl.bindTexture(gl.TEXTURE_2D, texture)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    const turn = gl.getUniformLocation(program, 'turn')
-    const reach = gl.getUniformLocation(program, 'reach')
+    const sphere = canvas.current && sphereOn(canvas.current)
+    if (!sphere) return
     let frame = 0
-    const draw = () => {
-      frame = requestAnimationFrame(draw)
-      const source = video.current
-      if (!source || source.readyState < 2) return
-      const box = target.getBoundingClientRect()
-      const [w, h] = [Math.max(1, Math.round(box.width)), Math.max(1, Math.round(box.height))]
-      if (target.width !== w || target.height !== h) {
-        target.width = w
-        target.height = h
-      }
-      gl.viewport(0, 0, w, h)
-      const now = seen(source)
-      const across = Math.tan((now.fov / 2) * RAD)
-      gl.uniform4f(turn, now.yaw * RAD, now.pitch * RAD, -now.roll * RAD, 0)
-      gl.uniform2f(reach, across, across / now.aspect)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    const next = () => {
+      frame = requestAnimationFrame(next)
+      show(sphere.draw)
     }
-    draw()
+    next()
     return () => {
       cancelAnimationFrame(frame)
-      gl.deleteTexture(texture)
-      gl.deleteProgram(program)
+      sphere.forget()
     }
-  }, [video])
+  }, [])
 
   const pointOf = (e: React.PointerEvent) => {
     const { left, top, width, height } = e.currentTarget.getBoundingClientRect()

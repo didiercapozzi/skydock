@@ -221,7 +221,7 @@ describe('the render of a clip the board changed, done on the clip itself', () =
     const group = montage([clip('GX010001.MP4', { rotation: 90 })])
     const sources = await editSources(dir, group, { waiting: true })
 
-    expect(sources[0]?.origin?.upright).toBe(true)
+    expect(sources[0]?.upright).toBe(true)
     expect(await filmShape(sources[0])).toEqual({ width: 1080, height: 1920 })
   })
 

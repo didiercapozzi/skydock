@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import {
+  clipFrom,
   filmEditSchema,
   followFromFile,
   IMAGE_EXTENSIONS,
@@ -13,12 +14,12 @@ import {
 import type { EditSource, FilmEdit } from './filmEditShape'
 import { jsonText } from './lib/json'
 import { pathExists, writeJsonAtomic } from './lib/fs'
-import { mediaHasSound, mediaSeconds } from './lib/media'
+import { filmFacts, mediaSeconds } from './lib/media'
 import { MOMENTS } from './moments'
 import { editNameOf } from './montageNames'
 import { isWholeFrame, pictureFilter, turnedSize } from './frameCrop'
 import { montageClips } from './montageClips'
-import { getGroupProcessedDir, shownShape } from './process'
+import { getGroupProcessedDir } from './process'
 import { videoShape } from './proxy'
 import type { ManifestFile, ManifestGroup } from './types'
 import { mapWithLimit } from './utils'
@@ -79,10 +80,10 @@ const montageSources = async (outputDir: string, group: ManifestGroup) => {
       }
       return { source, made, filename: file.filename }
     }
-    const length = await mediaSeconds(file.path)
-    if (length === null || length <= 0) return null
+    const film = await filmFacts(file.path)
+    if (!film) return null
     const from = file.cropStart ?? 0
-    const seconds = (file.cropEnd ?? length) - from
+    const seconds = (file.cropEnd ?? film.seconds) - from
     if (seconds <= 0) return null
     const moments = file.moments ?? null
     const marks = moments
@@ -98,13 +99,14 @@ const montageSources = async (outputDir: string, group: ManifestGroup) => {
       path: file.path,
       play: clip.cut ?? (proxied ? file.proxy! : file.path),
       seconds,
-      sound: await mediaHasSound(file.path),
+      sound: film.sound,
       marks,
       key: clip.key,
       small: clip.cut ? made : proxied,
+      upright: isUpright(file, film),
       ...(file.reframe ? { reframe: reframeFromFile(file.reframe, from) } : {}),
       ...(file.follow ? { follow: followFromFile(file.follow, from) } : {}),
-      ...(clip.changed ? { origin: await originOf(file, from) } : {})
+      ...(clip.changed ? { origin: originOf(file, from, film) } : {})
     }
     return { source, made, filename: file.filename }
   })
@@ -117,21 +119,17 @@ const montageSources = async (outputDir: string, group: ManifestGroup) => {
   }
 }
 
-const originOf = async (file: ManifestFile, offset: number) => {
-  const shape = await shownShape(file.path)
-  const filter = shape
-    ? pictureFilter({ frame: file.frame, rotation: file.rotation, ...shape })
-    : null
-  const turned = shape ? turnedSize(shape.width, shape.height, file.rotation) : null
-  const cut = file.frame && !isWholeFrame({ ...file.frame, fill: undefined })
-  const width = turned ? turned.width * (cut && file.frame ? file.frame.width : 1) : 0
-  const height = turned ? turned.height * (cut && file.frame ? file.frame.height : 1) : 0
-  return {
-    offset,
-    filter,
-    upright: file.frame?.fill === 'blur' ? false : height > width,
-    ...(filter?.includes(';') ? { separate: true } : {})
-  }
+type Shape = { width: number; height: number }
+
+const isUpright = ({ frame, rotation }: ManifestFile, { width, height }: Shape) => {
+  const turned = turnedSize(width, height, rotation)
+  const kept = isWholeFrame(frame) ? { width: 1, height: 1 } : frame!
+  return frame?.fill !== 'blur' && turned.height * kept.height > turned.width * kept.width
+}
+
+const originOf = ({ frame, rotation }: ManifestFile, offset: number, { width, height }: Shape) => {
+  const filter = pictureFilter({ frame, rotation, width, height })
+  return { offset, filter, ...(filter?.includes(';') ? { separate: true } : {}) }
 }
 
 /* the clips the film can use now; the render also takes those that are still waiting for their small copy */
@@ -176,15 +174,7 @@ const firstEdit = (group: ManifestGroup, sources: EditSource[]) => {
     version: 1 as const,
     clips: sources
       .filter((source) => !source.still)
-      .map((source, index) => ({
-        id: `clip-${index + 1}`,
-        name: source.name,
-        start: 0,
-        end: source.seconds,
-        sound: false,
-        ...(source.reframe ? { reframe: source.reframe } : {}),
-        ...(source.follow ? { follow: source.follow } : {})
-      })),
+      .map((source, index) => clipFrom(source, `clip-${index + 1}`)),
     music: [],
     texts: title
       ? [

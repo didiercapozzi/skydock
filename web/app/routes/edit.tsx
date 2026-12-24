@@ -1,5 +1,5 @@
 import { getManifestPath, getOutputDir, openBoard } from '@skydock/scripts'
-import { useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate, useNavigation } from 'react-router'
 import { FilmEditor } from '../components/film-editor'
 import { placeHref, placeOfGroup } from '../helpers/places'
 import type { Route } from './+types/edit'
@@ -16,14 +16,18 @@ const loader = async ({ params }: Route.LoaderArgs) => {
 
 const Edit = ({ loaderData }: Route.ComponentProps) => {
   const navigate = useNavigate()
+  const { state } = useNavigation()
   const { key } = useLocation()
+  const { groupId, day, back } = loaderData
   return (
     <FilmEditor
-      groupId={loaderData.groupId}
-      day={loaderData.day}
-      onClose={() =>
-        key === 'default' ? navigate(loaderData.back, { replace: true }) : navigate(-1)
-      }
+      key={groupId}
+      groupId={groupId}
+      day={day}
+      onClose={() => {
+        if (state !== 'idle') return
+        void (key === 'default' ? navigate(back, { replace: true }) : navigate(-1))
+      }}
     />
   )
 }

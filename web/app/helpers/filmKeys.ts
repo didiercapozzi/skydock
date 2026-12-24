@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro'
+import { jsonText } from '@skydock/scripts/client'
 import { z } from 'zod'
 
 const FILM_ACTIONS = [
@@ -68,27 +69,20 @@ const storedKey = z
   .transform(keyName)
   .refine((key) => refusedKey(key) === null)
 
-const storedKeys = z.array(z.unknown()).max(8)
+const storedKeys = z
+  .array(z.unknown())
+  .max(8)
+  .transform((given) => given.flatMap((one) => storedKey.safeParse(one).data ?? []))
 
-const parseKeys = (stored: string): FilmKeys => {
-  let raw: unknown
-  try {
-    raw = JSON.parse(stored)
-  } catch {
-    raw = null
-  }
-  const given = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
+const storedActions = jsonText.pipe(z.record(z.string(), z.unknown()))
+
+const parseKeys = (stored: string) => {
+  const given = storedActions.safeParse(stored).data ?? {}
   const seen = new Set<string>()
-  const parsed = {} as FilmKeys
+  let parsed = DEFAULT_KEYS
   for (const action of FILM_ACTIONS) {
-    const read = storedKeys.safeParse(given[action])
-    const kept = read.success
-      ? read.data.flatMap((one) => {
-          const key = storedKey.safeParse(one)
-          return key.success ? [key.data] : []
-        })
-      : DEFAULT_KEYS[action]
-    parsed[action] = kept.filter((key) => !seen.has(key) && seen.add(key))
+    const kept = storedKeys.safeParse(given[action]).data ?? DEFAULT_KEYS[action]
+    parsed = { ...parsed, [action]: kept.filter((key) => !seen.has(key) && seen.add(key)) }
   }
   return parsed
 }

@@ -35,8 +35,7 @@ import type {
 import { isWholeFrame, ROTATE_FILTER } from './frameCrop'
 import { inJob } from './live'
 import { filmNameOf } from './montageNames'
-import { getGroupProcessedDir, recodeVideo } from './process'
-import { videoShape } from './proxy'
+import { getGroupProcessedDir, recodeVideo, shownShape } from './process'
 import { n, quoted, reframeCommands, reframed } from './reframeFilter'
 import { lastComplaint, run, runWatched, stoppable } from './tools'
 import type { ManifestGroup } from './types'
@@ -344,15 +343,8 @@ const fontFile = async (font: TextFont) => {
 }
 
 const filmShape = async (first: EditSource | undefined) => {
-  const shape = first && !first.origin ? await videoShape(first.path) : null
-  const upright = first?.origin
-    ? first.origin.upright
-    : shape
-      ? shape.turned
-        ? shape.width > shape.height
-        : shape.height > shape.width
-      : false
-  return upright
+  const shape = first && first.upright === undefined ? await shownShape(first.path) : null
+  return (first?.upright ?? (shape !== null && shape.height > shape.width))
     ? { width: SHORT_SIDE, height: LONG_SIDE }
     : { width: LONG_SIDE, height: SHORT_SIDE }
 }

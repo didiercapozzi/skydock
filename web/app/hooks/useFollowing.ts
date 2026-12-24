@@ -35,6 +35,24 @@ const joined = (was: Follow | null, found: Follow): Follow =>
       }
     : found
 
+const hearFollow = async (
+  body: ReadableStream<Uint8Array>,
+  start: number,
+  onStep: (at: number, seen: Aim & { target: Aim }) => void
+) => {
+  let camera: ReturnType<typeof springStep> | null = null
+  let last = start
+  for await (const line of linesOf(body)) {
+    const heard = saidSchema.parse(JSON.parse(line))
+    if ('done' in heard) return heard.done
+    const { at, ...target } = heard.step
+    camera = springStep(camera, heard.step, at - last)
+    last = at
+    onStep(at, { yaw: camera.yaw, pitch: camera.pitch, target })
+  }
+  return null
+}
+
 const useFollowing = ({
   fileId,
   at,
@@ -91,21 +109,14 @@ const useFollowing = ({
 
     const track = async () => {
       const { body } = await post({ intent: 'start', start: at, size, ...target }, signal)
-      let camera: ReturnType<typeof springStep> | null = null
-      let last = at
-      for await (const line of body ? linesOf(body) : []) {
-        const heard = saidSchema.parse(JSON.parse(line))
-        if ('done' in heard) return heard.done
-        const { at: now, ...part } = heard.step
-        camera = springStep(camera, heard.step, now - last)
-        last = now
-        const { yaw, pitch } = camera
+      if (!body) return null
+      return hearFollow(body, at, (now, seen) => {
         setDoing((doing) => ({
           paused: typeof doing === 'object' && Boolean(doing?.paused),
-          live: { yaw, pitch, size, target: part }
+          live: { ...seen, size }
         }))
         seek(now)
-      }
+      })
     }
     const found = await track().catch(() => undefined)
     if (signal.aborted) return

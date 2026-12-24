@@ -122,13 +122,9 @@ const useBoardState = (loaded: Loaded) => {
   }
 
   const done = (one: Doing) => setWaiting((now) => now.filter((other) => other !== one))
-  const during = async <T>(one: Doing, run: () => Promise<T>) => {
+  const during = <T>(one: Doing, run: () => Promise<T>) => {
     setWaiting((now) => [...now, one])
-    try {
-      return await run()
-    } finally {
-      done(one)
-    }
+    return run().finally(() => done(one))
   }
 
   const laneOf = (asked: ActionData) =>

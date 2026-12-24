@@ -15,6 +15,7 @@ type Made = {
     underSound: number
     fade?: number
     texts: unknown[]
+    layers?: unknown[]
     music: unknown[]
   }
   missing: string[]
@@ -308,14 +309,18 @@ describe('the film template editor', () => {
       template: Made['template'] & { texts: Array<{ text: string; from: string; at: number }> }
     }>
 
-  const openScratch = async (name = 'Club', templates: Made[] = [club]) => {
+  const openScratch = async (
+    name = 'Club',
+    templates: Made[] = [club],
+    images: unknown[] = []
+  ) => {
     server.templates = templates
     vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
       if (init?.method === 'POST') {
         posted.push(JSON.parse(String(init.body)))
         return Response.json({ ok: true })
       }
-      return Response.json({ templates: server.templates, music: [summer] })
+      return Response.json({ templates: server.templates, music: [summer], images })
     })
     const Stub = createRoutesStub([{ path: '/film-template/:name', Component: FilmTemplate }])
     await render(createElement(Stub, { initialEntries: [`/film-template/${name}`] }))
@@ -420,6 +425,37 @@ describe('the film template editor', () => {
     await expect.element(page.getByRole('button', { name: 'Cut at playhead' })).toBeDisabled()
     await expect.element(page.getByRole('button', { name: 'Crossfade' })).toBeDisabled()
     await expect.element(page.getByLabelText('Trim the end')).not.toBeInTheDocument()
+  })
+
+  test('leaves the grey bar alone when the previous and the next clip are asked for', async () => {
+    await openScratch()
+    await expect.element(bar()).toBeVisible()
+
+    await userEvent.keyboard('e')
+    await userEvent.keyboard('q')
+
+    await expect.element(page.getByRole('heading', { name: 'The film', exact: true })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Undo' })).toBeDisabled()
+  })
+
+  test('lists the pictures, and draws the ones of its film template', async () => {
+    const logo = { name: 'logo.png', path: '/i/logo.png', width: 400, height: 100 }
+    const layer = { name: 'logo.png', from: 'start', at: 0, seconds: 5, x: 0.5, y: 0.5, width: 0.3 }
+    await openScratch(
+      'Club',
+      [made('Club', { template: { ...club.template, layers: [layer] } })],
+      [logo]
+    )
+    await expect.element(bar()).toBeVisible()
+
+    expect(document.querySelector('.film-stage img')?.getAttribute('src')).toBe(
+      '/api/file/i/logo.png'
+    )
+    await userEvent.click(page.getByRole('button', { name: 'Images', exact: true }))
+    await expect.element(page.getByText('400×100')).toBeVisible()
+    await expect
+      .element(page.getByRole('button', { name: 'Full frame' }))
+      .not.toBeInTheDocument()
   })
 
   test('sets the film length, places a text and a piece of music, and saves', async () => {

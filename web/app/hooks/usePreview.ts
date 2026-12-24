@@ -20,6 +20,13 @@ type Draft = Crop & {
   moments: JumpMoments | null
 }
 
+const lookOf = (file: ManifestFile) => ({
+  frame: file.frame ?? null,
+  rotation: file.rotation ?? 0,
+  cropStart: file.cropStart ?? null,
+  cropEnd: file.cropEnd ?? null
+})
+
 const usePreview = () => {
   const { board, editFiles, statusContext } = useBoard()
   const { groups, looseFiles, proxies, send } = board
@@ -36,8 +43,7 @@ const usePreview = () => {
   const file = files[index]
   if (!file) return null
 
-  const { frame = file.frame ?? null, rotation = file.rotation ?? 0 } = draft
-  const { cropStart = file.cropStart ?? null, cropEnd = file.cropEnd ?? null } = draft
+  const { frame, rotation, cropStart, cropEnd } = { ...lookOf(file), ...draft }
   const moments = draft.moments ?? file.moments
   const place = placeFromParams(address)
   const windowed = view.window === 'preview'

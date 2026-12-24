@@ -31,6 +31,7 @@ export {
   DUCK_RAMP,
   duckAt,
   editAnswerSchema,
+  clipFrom,
   clipLevelAt,
   fadeInOf,
   fadeInto,

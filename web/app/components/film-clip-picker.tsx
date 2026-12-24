@@ -1,13 +1,14 @@
 import { plural, t } from '@lingui/core/macro'
-import { useState } from 'react'
+import { useState, useTransition } from 'react'
 import { z } from 'zod'
+import { refusalOf } from '../../../packages/ui/forms'
 import { importFiles, pathOf, whatIsComing } from '../helpers/import'
 import { routingEngine } from '../helpers/routing'
 import { useLoaded } from '../hooks/useLoaded'
-import { refusalOf } from '../../../packages/ui/forms'
-import { Go } from './buttons'
+import { Go, MINI } from './buttons'
 import { Icon } from './icons'
 import { ERROR, INPUT, Modal, Spacer } from './modal'
+import { PickFiles } from './pick-files'
 import { getThumbUrl } from './utils'
 
 const originSchema = z.discriminatedUnion('kind', [
@@ -66,9 +67,9 @@ const FilmClipPicker = ({
   const [refused, setRefused] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [chosen, setChosen] = useState<string[]>([])
-  const [working, setWorking] = useState(false)
+  const [working, start] = useTransition()
 
-  const wrong = refused ?? problem ?? (clips?.ok === false ? clips.reason : null)
+  const wrong = (working ? null : refused) ?? problem ?? (clips?.ok === false ? clips.reason : null)
   const found = clips?.ok ? clips.clips : []
   const typed = search.trim().toLowerCase()
   const shown = found.filter(
@@ -76,14 +77,12 @@ const FilmClipPicker = ({
       typed === '' || `${clip.filename} ${originLabel(clip.origin)}`.toLowerCase().includes(typed)
   )
 
-  const during = async (adding: () => Promise<string | null>) => {
-    setWorking(true)
-    setRefused(null)
-    const why = await adding()
-    setWorking(false)
-    if (why) setRefused(why)
-    else onClose()
-  }
+  const during = (adding: () => Promise<string | null>) =>
+    start(async () => {
+      const why = await adding()
+      setRefused(why)
+      if (why === null) onClose()
+    })
 
   const add = () =>
     during(async () => {
@@ -122,28 +121,21 @@ const FilmClipPicker = ({
       onClose={onClose}
       footer={
         <>
-          <label className='inline-flex h-9.5 cursor-pointer items-center gap-2 rounded-corner bg-pane px-4 text-lead font-bold text-accent-ink shadow-card hover:bg-accent-soft'>
+          <PickFiles
+            accept='video/*,image/*,.360,.insv'
+            disabled={working}
+            className={MINI}
+            onFiles={fromComputer}>
             <Icon
               name='plus'
               size={13}
             />
             {t`From the computer…`}
-            <input
-              type='file'
-              multiple
-              accept='video/*,image/*,.360,.insv'
-              className='sr-only'
-              disabled={working}
-              onChange={(e) => {
-                const files = [...(e.target.files ?? [])]
-                if (files.length > 0) void fromComputer(files)
-              }}
-            />
-          </label>
+          </PickFiles>
           <Spacer />
           <Go
             disabled={chosen.length === 0 || working}
-            onClick={() => void add()}>
+            onClick={add}>
             {chosen.length === 0
               ? t`Add`
               : plural(chosen.length, { one: 'Add # clip', other: 'Add # clips' })}

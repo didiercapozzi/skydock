@@ -29,8 +29,9 @@ const nameSchema = z.object({
     .max(60, { error: () => i18n._(msg`Keep it under 60 characters`) })
 })
 
-const useFilmTemplates = () =>
+const useFilmTemplates = (paused = false) =>
   useLoaded({
+    paused,
     load: () => routingEngine.loader({ url: '/api/film-templates' }),
     schema: filmTemplatesAnswerSchema,
     failed: t`The film templates could not be read.`

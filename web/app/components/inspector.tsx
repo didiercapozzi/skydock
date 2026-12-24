@@ -555,6 +555,16 @@ const StorageTwinPart = ({ name }: { name: string | null }) => {
   )
 }
 
+const changesOf = (file: ManifestFile) => {
+  const turned = file.rotation ?? 0
+  return [
+    (file.cropStart != null || file.cropEnd != null) && t`trimmed`,
+    isVideoFile(file.path) && file.frame && t`framed`,
+    turned > 0 && t`turned ${turned}°`,
+    file.reframe && t`360°`
+  ].filter(Boolean)
+}
+
 const FilePanel = ({
   file,
   name,
@@ -586,7 +596,6 @@ const FilePanel = ({
 }) => {
   const video = isVideoFile(file.path)
   const filename = file.filename
-  const turned = file.rotation ?? 0
   const reason = proxy?.reason ?? ''
   return (
     <>
@@ -669,17 +678,7 @@ const FilePanel = ({
               )
             ],
             [t`Size`, `${formatSize(file.size)}${afterNote(file)}`],
-            [
-              t`Picture`,
-              [
-                file.cropStart != null || file.cropEnd != null ? t`trimmed` : null,
-                video && file.frame ? t`framed` : null,
-                file.rotation ? t`turned ${turned}°` : null,
-                file.reframe ? t`360°` : null
-              ]
-                .filter(Boolean)
-                .join(' · ') || t`as shot`
-            ]
+            [t`Picture`, changesOf(file).join(' · ') || t`as shot`]
           ]}
         />
       </Part>

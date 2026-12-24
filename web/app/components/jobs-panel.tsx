@@ -5,7 +5,7 @@ import type { JobRow } from '@skydock/scripts'
 import { refusalOf } from '../../../packages/ui/forms'
 import { dsmFolderUrl } from '../helpers/dsm'
 import { routingEngine } from '../helpers/routing'
-import { liveJobs, useJobs } from '../hooks/liveStore'
+import { forgetJob, useJobs } from '../hooks/liveStore'
 import type { Job } from '../hooks/liveStore'
 import { Mini } from './buttons'
 import type { IconName } from './icons'
@@ -385,9 +385,7 @@ const JobPanel = ({ job, dsmHost }: { job: Job; dsmHost?: string | null }) => {
       }
       action={
         failed ? (
-          <Mini onClick={() => liveJobs.update(({ [job.id]: _put, ...rest }) => rest)}>
-            {t`Dismiss`}
-          </Mini>
+          <Mini onClick={() => forgetJob(job.id)}>{t`Dismiss`}</Mini>
         ) : (
           stop && <StopButton stop={stop} />
         )

@@ -32,11 +32,8 @@ const useForm = <TSchema extends z.ZodObject, TName extends keyof z.input<TSchem
     setRefused(parsed.success ? null : values)
     if (!parsed.success) return
     setSubmitting(true)
-    try {
-      await onSubmit(parsed.data)
-    } finally {
-      setSubmitting(false)
-    }
+    const sending = async () => onSubmit(parsed.data)
+    await sending().finally(() => setSubmitting(false))
   }
 
   return { values, field, submit, submitting }

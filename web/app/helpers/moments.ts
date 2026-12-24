@@ -10,6 +10,14 @@ const NAMES: Record<Moment, MessageDescriptor> = {
   landing: msg`ground`
 }
 
-const momentName = (which: Moment) => i18n._(NAMES[which])
+const MARKS: Record<Moment, MessageDescriptor> = {
+  exit: msg`Exit`,
+  opening: msg`Opening`,
+  canopy: msg`Canopy`,
+  landing: msg`Landing`
+}
 
-export { momentName }
+const momentName = (which: Moment) => i18n._(NAMES[which])
+const markName = (which: Moment) => i18n._(MARKS[which])
+
+export { markName, momentName }

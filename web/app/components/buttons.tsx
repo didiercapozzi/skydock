@@ -8,7 +8,13 @@ type Props = {
   onClick?: () => void
   pressed?: boolean
   keys?: string
+  autoFocus?: boolean
 }
+
+const PILL =
+  'inline-flex h-control-sm items-center justify-center gap-1.5 rounded-corner px-3.5 text-body font-bold whitespace-nowrap shadow-card'
+const PILL_OFF = 'bg-pane text-accent-ink hover:bg-accent-soft'
+const MINI = `${PILL} ${PILL_OFF}`
 
 const Go = ({ children, title, disabled, type = 'button', form, onClick }: Props) => (
   <button
@@ -31,7 +37,8 @@ const Mini = ({
   form,
   onClick,
   pressed,
-  keys
+  keys,
+  autoFocus
 }: Props) => (
   <button
     type={type}
@@ -42,10 +49,11 @@ const Mini = ({
     disabled={disabled}
     onClick={onClick}
     aria-pressed={pressed}
-    className={`inline-flex h-control-sm items-center justify-center gap-1.5 rounded-corner px-3.5 text-body font-bold whitespace-nowrap shadow-card disabled:cursor-default disabled:opacity-40 ${
+    autoFocus={autoFocus}
+    className={`${PILL} disabled:cursor-default disabled:opacity-40 ${
       pressed
         ? 'bg-accent-soft text-accent-ink outline-2 -outline-offset-2 outline-accent'
-        : 'bg-pane text-accent-ink hover:bg-accent-soft'
+        : PILL_OFF
     }`}>
     {children}
   </button>
@@ -146,4 +154,4 @@ const Key = ({ children }: { children: React.ReactNode }) => (
   </kbd>
 )
 
-export { Danger, Go, Key, Mini, Seg, ToBin }
+export { Danger, Go, Key, Mini, MINI, Seg, ToBin }

@@ -143,12 +143,15 @@ const useJobRow = (type: Job['type'], key: string) =>
     () => undefined
   )
 
+const forgetJob = (id: string) => liveJobs.update((jobs) => without(jobs, id))
+
 const forgetJobsOf = (type: Job['type']) =>
   liveJobs.update((jobs) =>
     Object.fromEntries(Object.entries(jobs).filter(([, job]) => job.type !== type))
   )
 
 export {
+  forgetJob,
   forgetJobsOf,
   forgetLive,
   liveJobs,

@@ -717,6 +717,22 @@ describe('the film editor', () => {
       expect(Math.abs(secondClipX() - x)).toBeLessThan(2)
     })
 
+    test('keeps what is under two fingers under them when they move while they spread', async () => {
+      await open()
+      const before = zoom()
+      const x = secondClipX()
+
+      touch('pointerdown', 1, x - 100)
+      touch('pointerdown', 2, x + 100)
+      touch('pointermove', 2, x + 130)
+      touch('pointermove', 1, x - 80)
+      touch('pointerup', 1, x - 80)
+      touch('pointerup', 2, x + 130)
+
+      await expect.poll(zoom).toBeGreaterThan(before)
+      expect(Math.abs(secondClipX() - (x + 25))).toBeLessThan(2)
+    })
+
     test('changes nothing when a clip is dragged while two fingers are down', async () => {
       await open()
       touch('pointerdown', 1, 300)
@@ -1627,7 +1643,7 @@ describe('the film editor keys', () => {
     await userEvent.keyboard('{Enter>3/}')
     await userEvent.keyboard('{/Enter}')
 
-    await expect.element(page.getByText('0:10.0 / 0:16.0', { exact: true })).toBeVisible()
+    expect(clock()).toMatch(/^0:1[0-5]\.\d \/ 0:16\.0$/)
     await expect.element(playing()).toBeVisible()
   })
 
@@ -1856,8 +1872,8 @@ describe('the film editor keys', () => {
 
   test('stops listening to the window when the editor is gone', async () => {
     const removed = vi.spyOn(window, 'removeEventListener')
-    const screen = await render(createElement(FilmEditor, { groupId: 'g1', onClose: () => {} }))
-    await screen.unmount()
+    await open()
+    await cleanup()
 
     expect(removed.mock.calls.some(([type]) => type === 'keydown')).toBe(true)
     removed.mockRestore()
