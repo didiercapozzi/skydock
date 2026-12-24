@@ -40,6 +40,10 @@ describe('large footage, first looked at', () => {
     await lookAtPages(j.context)
     await open()
     await see(/3 files in 1 jump/, 60_000)
+    const window = j.page.getByRole('complementary', { name: 'Making small copies' })
+    await window.waitFor()
+    expect(await window.innerText()).toMatch(/\d of 3 clips made/)
+    await window.waitFor({ state: 'detached', timeout: 60_000 })
     await j.page.getByText(/Proxies ready/).waitFor({ state: 'detached', timeout: 60_000 })
     const proxies = path.join(j.world.output, 'proxies')
     const made = fs.readdirSync(proxies).filter((name) => name.endsWith('.mp4'))
@@ -84,8 +88,8 @@ describe('preparing a destination whose clips are large', () => {
     await j.page.getByRole('button', { name: 'Add', exact: true }).click()
     await sion().waitFor()
     await j.page.getByText('Jump 1', { exact: true }).first().dragTo(sion())
-    await see('3 files need processing')
     await sion().click()
+    await see('3 files need processing')
     await j.page.getByText(CLIPS[0][0]).first().dblclick()
     const dialog = preview(j.page)
     await dialog.waitFor()
@@ -115,7 +119,7 @@ describe('preparing a destination whose clips are large', () => {
     await expect
       .poll(() => fs.existsSync(copies()) && fs.readdirSync(copies()).length > 0)
       .toBe(true)
-    await j.page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await j.page.getByRole('button', { name: 'Cancel', exact: true }).first().click()
     await see('3 files need processing', 30_000)
     await expect.poll(() => processButton().isEnabled(), { timeout: 30_000 }).toBe(true)
     const left = fs.readdirSync(copies())
@@ -141,7 +145,10 @@ describe('preparing a destination whose clips are large', () => {
     await see('Processing…')
     await j.page.reload()
     await see('Processing…')
-    expect(await processButton().isDisabled(), 'no second processing is offered on top').toBe(true)
+    expect(
+      await j.page.getByRole('button', { name: 'Processing…' }).isDisabled(),
+      'no second processing is offered on top'
+    ).toBe(true)
     await see('3 files are ready to upload', 60_000)
     expect(fs.readdirSync(copies()).sort()).toEqual([
       'sion_20260905_100000.mp4',

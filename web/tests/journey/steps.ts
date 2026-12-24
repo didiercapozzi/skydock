@@ -11,6 +11,13 @@ const place = (page: Page, name: string | RegExp) =>
   folders(page).getByRole('link', { name: typeof name === 'string' ? new RegExp(name) : name })
 
 const fresh = (page: Page) => place(page, /Fresh files/)
+const BY_JUMP = `/fresh?q=${encodeURIComponent(JSON.stringify({ by: 'jump' }))}`
+
+const openFresh = async (page: Page) => {
+  await fresh(page).click()
+  await page.getByRole('button', { name: 'By jump', exact: true }).click()
+}
+
 const sionLink = (page: Page) => place(page, /Sion/)
 
 const openPlace = (page: Page, name: string | RegExp) => place(page, name).click()
@@ -136,6 +143,7 @@ const eventually = <T>(check: () => T | Promise<T>) => expect.poll(check, { time
 
 export {
   addDestination,
+  BY_JUMP,
   cardOf,
   chooseFolder,
   closeClip,
@@ -149,6 +157,7 @@ export {
   folders,
   fresh,
   openClip,
+  openFresh,
   openPlace,
   openSion,
   PASSWORD,

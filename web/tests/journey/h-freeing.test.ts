@@ -5,7 +5,7 @@ import { harness } from './harness'
 import { onStorage, storageOf, uploadsAsked, uploadSion } from './f-helpers'
 import { recordedJumps, recordedRemotePaths, recordedUploads } from './record'
 import { originalFile } from './media'
-import { dialogNamed, folders, openPlace, openSion, uploadButton } from './steps'
+import { dialogNamed, folders, openFresh, openSion, uploadButton } from './steps'
 
 const fake = storageOf()
 const j = harness({ name: 'h-freeing', state: 'processed' })
@@ -44,10 +44,11 @@ describe('the afternoon so far', () => {
   })
 
   test('has the afternoon’s jump filed into the destination, prepared and sent as well', async () => {
-    await openPlace(j.page, /Fresh files/)
+    await openFresh(j.page)
     await j.page
       .getByText('Jump 1', { exact: true })
       .dragTo(folders(j.page).getByRole('link', { name: /Sion/ }))
+    await openSion(j.page)
     await see('2 files need processing')
     await j.page.getByRole('button', { name: 'Process 2 files' }).click()
     await see('2 files are ready to upload', 60_000)

@@ -4,7 +4,16 @@ import { cardsOf, clipName, clipsAt, minutesAfter, namesListed } from './c1-help
 import { harness } from './harness'
 import { filesUnder, makeClip, originalsDir } from './media'
 import { dropFiles } from './page'
-import { addDestination, details, eventually, folders, rowOf, showDetails } from './steps'
+import {
+  addDestination,
+  details,
+  eventually,
+  folders,
+  openFresh,
+  openSion,
+  rowOf,
+  showDetails
+} from './steps'
 
 const DAY = '2026-09-05'
 const FIRST = ['08:00', '08:14', '08:28', '08:42'].map((time) => `${DAY}T${time}:00`)
@@ -77,6 +86,7 @@ describe('the jumps a later scan finds', () => {
     await j.page
       .getByText('Jump 3', { exact: true })
       .dragTo(folders(j.page).getByRole('link', { name: /Sion/ }))
+    await openSion(j.page)
     await see('9 files need processing', 60_000)
 
     const [afterFiled] = clipsAt(j.world, [minutesAfter(LONG.at(-1)!, 13)], 700)
@@ -84,9 +94,7 @@ describe('the jumps a later scan finds', () => {
     clipsAt(j.world, [`${DAY}T20:00:00`, `${DAY}T20:05:00`], 720)
     await j.page.getByRole('button', { name: 'Rescan cameras' }).click()
     await see('Scan: +4 new', 90_000)
-    await folders(j.page)
-      .getByRole('link', { name: /Fresh files/ })
-      .click()
+    await openFresh(j.page)
 
     await expect
       .poll(() => cardsOf(j.page), { timeout: 30_000 })
@@ -111,9 +119,7 @@ describe('the jumps a later scan finds', () => {
   })
 
   test('gathers the loose files into jumps by the gap rule when asked, which forgets nothing', async () => {
-    await folders(j.page)
-      .getByRole('link', { name: /Fresh files/ })
-      .click()
+    await openFresh(j.page)
     await dropFiles(
       j.page,
       DROPPED.map(([name]) => path.join(j.world.computer, name))

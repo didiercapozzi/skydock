@@ -5,7 +5,7 @@ import { pick, scan } from './c2-helpers'
 import { harness } from './harness'
 import { dropFiles } from './page'
 import { filesUnder, originalsDir } from './media'
-import { cardOf, dialogNamed, place, rowOf } from './steps'
+import { cardOf, dialogNamed, openFresh, place, rowOf } from './steps'
 
 const j = harness({ name: 'c2-bin', state: 'processed', viewport: { width: 1400, height: 1000 } })
 const { see, quiet, open } = j
@@ -18,7 +18,7 @@ const size = (file: string) => fs.statSync(file).size
 const bin = () =>
   dialogNamed(j.page, 'Remove files').getByRole('button', { name: 'Put in the bin' })
 const openJump = async () => {
-  await place(j.page, /Fresh files/).click()
+  await openFresh(j.page)
   await cardOf(j.page, 'Jump 2').click()
   await j.page.getByRole('button', { name: /Select its 3 files/ }).click()
   await j.page.getByRole('button', { name: /Remove…/ }).click()
@@ -143,7 +143,7 @@ describe('looking into the bin', () => {
     expect(filesUnder(path.join(j.world.trash, folder!))).not.toContain(
       path.join('2026-09-06', PHOTO)
     )
-    await place(j.page, /Fresh files/).click()
+    await openFresh(j.page)
     await see(PHOTO)
     await quiet()
   })

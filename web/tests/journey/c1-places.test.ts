@@ -3,7 +3,7 @@ import * as path from 'node:path'
 import { afterEach, beforeAll, describe, expect, test } from 'vitest'
 import { cardsOf, namesListed } from './c1-helpers'
 import { harness } from './harness'
-import { dialogNamed, eventually, fresh, rowOf, sionLink } from './steps'
+import { dialogNamed, eventually, openFresh, openSion, rowOf, sionLink } from './steps'
 import { originalFile } from './media'
 
 const j = harness({ name: 'c1-places', state: 'processed' })
@@ -16,6 +16,7 @@ describe('a destination', () => {
     await j.open()
     await j.page.getByRole('button', { name: 'Loose files, 1 video · 0 photos' }).waitFor()
     await rowOf(j.page, 'GX010001.MP4').dragTo(sionLink(j.page))
+    await openSion(j.page)
     await j.page.getByRole('heading', { name: '1 file needs processing' }).waitFor()
     await eventually(() => j.page.locator('main [role=button][data-file]').count()).toBe(4)
     await eventually(() => namesListed(j.page)).toContain('GX010001.MP4')
@@ -66,7 +67,7 @@ describe('a destination', () => {
     await dialog.waitFor({ state: 'hidden' })
     await sionLink(j.page).waitFor({ state: 'detached' })
 
-    await fresh(j.page).click()
+    await openFresh(j.page)
     await eventually(() => cardsOf(j.page)).toEqual([
       'Loose files, 1 video · 0 photos',
       'Jump 3, 6 September 2026 09:00, 2 videos · 1 photo',

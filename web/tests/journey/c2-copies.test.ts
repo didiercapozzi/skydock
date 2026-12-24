@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { drag, holds, jumpHolding, pick, recordsOf } from './c2-helpers'
 import { harness } from './harness'
 import { filesUnder, originalsOf } from './media'
-import { cardOf, dialogNamed, place, preview, rowOf } from './steps'
+import { cardOf, dialogNamed, openFresh, place, preview, rowOf } from './steps'
 
 const j = harness({
   name: 'c2-copies',
@@ -92,7 +92,7 @@ describe('trimming a file that has been copied', () => {
 
 describe('taking copies out of a montage', () => {
   test('refuses the bin for a copy alongside others, and says that a copy can only be taken out', async () => {
-    await place(j.page, /Fresh files/).click()
+    await openFresh(j.page)
     await cardOf(j.page, 'Loose files').click()
     await drag(j.page, rowOf(j.page, LOOSE), place(j.page, /Ana Test/))
     await place(j.page, /Ana Test/).click()

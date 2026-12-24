@@ -8,7 +8,15 @@ import { dragPart, openUpload, region, sendAsUsual, uploadDialog } from './i2-he
 import { filesUnder, montageFolder, renderFilm, WHO } from './media'
 import { makeMontage, makeEdit, nameJump } from './i1-helpers'
 import { groupsOf } from './record'
-import { addDestination, connectStorage, details, dialogNamed, folders, PASSWORD } from './steps'
+import {
+  addDestination,
+  connectStorage,
+  details,
+  dialogNamed,
+  folders,
+  openFresh,
+  PASSWORD
+} from './steps'
 
 let storage: FakeStorage
 const j = harness({
@@ -148,7 +156,7 @@ describe('deleting a montage that was uploaded', () => {
     await folders(j.page)
       .getByRole('link', { name: /Montages done/ })
       .waitFor()
-    await j.page.getByRole('link', { name: /^Fresh files/ }).click()
+    await openFresh(j.page)
     await nameJump(j.page, 'Jump 1', ANNA)
     await j.page.getByText('Edit the film').first().waitFor({ timeout: 60_000 })
     await makeEdit(j, ANNA, '20260905')

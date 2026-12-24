@@ -33,7 +33,7 @@ describe('the language of the app', () => {
       .getByRole('link', { name: /Nouveaux fichiers/ })
       .waitFor()
     await places().getByRole('link', { name: 'Corbeille' }).waitFor()
-    const card = j.page.getByRole('button', { name: /^Jump 2, / })
+    const card = j.page.getByRole('button', { name: /^Saut 2, / })
     expect(await card.innerText()).toMatch(/dim\. 6 sept\./)
     expect(await card.getAttribute('aria-label')).toMatch(/6 septembre 2026/)
     expect(await j.page.locator('body').innerText()).not.toContain('waiting for a home')

@@ -89,9 +89,6 @@ const covers: Record<string, string[]> = {
     'keeps them after the app is stopped and started again',
     'forgets one transfer with its cross and the whole list with Clear, touching nothing that was sent'
   ],
-  'The small copies, made in view': [
-    'are made in view in a window of their own, which goes when every clip has its copy'
-  ],
   'Everything with a bar is in Transfers too': [
     'lists an upload going now at the head of the transfers, with a window of its own in the corner',
     frees

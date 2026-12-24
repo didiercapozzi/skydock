@@ -1,12 +1,12 @@
 const covers: Record<string, string[]> = {
   Filing: [
-    'files a whole jump by dragging its card onto a place in the menu, and the destination opens with it',
+    'files a whole jump by dragging its card onto a place in the menu, and the page it was dragged from stays',
     'moves a loose file onto another jump by dragging it onto the jump',
     'copies a file into a montage when alt is held while it is dragged onto the montage in the menu',
     'moves a file into a montage when it is dragged onto it with no key held',
     'lists Fresh files, every destination, every named montage and a new montage for picked files, leaving out where they are',
     'asks for the name before anything moves when a new montage is chosen, and Escape leaves the files where they were',
-    'files picked files under a destination chosen in the menu, and that destination opens with them',
+    'files picked files under a destination chosen in the menu, and the page they were picked on stays',
     'moves one file from its own panel with Move to…, and the montage keeps the rest',
     'goes to Fresh files with the last files of a montage taken back there, and the montage is gone'
   ],

@@ -3,7 +3,7 @@ import * as path from 'node:path'
 import { afterEach, beforeAll, describe, expect, test } from 'vitest'
 import { harness } from './harness'
 import { makeClip } from './media'
-import { addDestination, eventually, folders, fresh, rowOf, sionLink } from './steps'
+import { addDestination, eventually, folders, openFresh, openPlace, rowOf, sionLink } from './steps'
 
 const j = harness({ name: 'c1-disk', state: 'processed' })
 const { see, quiet } = j
@@ -90,13 +90,14 @@ describe('the names of what is handed over', () => {
       '2026-09-05T14:30:00',
       3
     )
-    await fresh(j.page).click()
+    await openFresh(j.page)
     await j.page.getByRole('button', { name: 'Rescan cameras' }).click()
     await see('Scan: +1 new', 60_000)
     await addDestination(j.page, 'Chloé Perret')
     await j.page
       .getByRole('button', { name: /^Jump 1, / })
       .dragTo(folders(j.page).getByRole('link', { name: /Chloé Perret/ }))
+    await openPlace(j.page, 'Chloé Perret')
     await j.page
       .getByRole('heading', { name: '3 files need processing' })
       .waitFor({ timeout: 30_000 })
