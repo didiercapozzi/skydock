@@ -1,5 +1,11 @@
 import { fileStatus, hasCompletePassenger, isMontage, passengerOf } from '@skydock/scripts/client'
-import type { StatusContext, MontageProgress } from '@skydock/scripts'
+import type {
+  Destination,
+  ManifestFile,
+  ManifestGroup,
+  MontageProgress,
+  StatusContext
+} from '@skydock/scripts'
 import { t } from '@lingui/core/macro'
 import { useState } from 'react'
 import { groupsIn, hereIn, looseIn, placeKey, placeLabel } from '../helpers/places'
@@ -10,7 +16,6 @@ import { Icon, Mark } from './icons'
 import type { IconName } from './icons'
 import { PlaceLink } from './place-link'
 import { StepMeter, todoOf } from './montage-steps'
-import type { Destination, ManifestFile, ManifestGroup } from './types'
 
 type Props = {
   destinations: Destination[]
@@ -28,18 +33,16 @@ type Props = {
   flashPlace?: string | null
 }
 
-const iconOf = (place: Place): IconName =>
-  place.kind === 'sort'
-    ? 'fresh'
-    : place.kind === 'dz'
-      ? 'place'
-      : place.kind === 'camera'
-        ? 'camera'
-        : place.kind === 'delivered'
-          ? 'check'
-          : place.kind === 'bin'
-            ? 'bin'
-            : 'montage'
+const ICONS: Record<Place['kind'], IconName> = {
+  sort: 'fresh',
+  dz: 'place',
+  montages: 'montage',
+  pax: 'montage',
+  unnamed: 'montage',
+  camera: 'camera',
+  delivered: 'check',
+  bin: 'bin'
+}
 
 const Row = ({
   place,
@@ -91,7 +94,7 @@ const Row = ({
               lit ? 'bg-accent text-on-accent shadow-glow' : 'bg-pane/70 text-accent'
             }`}>
             <Icon
-              name={iconOf(place)}
+              name={ICONS[place.kind]}
               size={16}
             />
           </span>
@@ -173,18 +176,12 @@ const MontagesHeading = ({
 )
 
 const AddPlace = ({ onAdd }: { onAdd: (name: string) => void }) => {
-  const [open, setOpen] = useState(false)
-  const [adding, setAdding] = useState('')
-  const add = () => {
-    onAdd(adding)
-    setAdding('')
-    setOpen(false)
-  }
-  if (!open)
+  const [name, setName] = useState<string | null>(null)
+  if (name === null)
     return (
       <button
         type='button'
-        onClick={() => setOpen(true)}
+        onClick={() => setName('')}
         className='mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-corner border-[1.5px] border-dashed border-white bg-white/25 text-lead font-semibold text-accent-ink hover:bg-white/45 max-desk:hidden dark:border-line-strong dark:bg-transparent dark:hover:bg-well'>
         <Icon
           name='plus'
@@ -193,21 +190,25 @@ const AddPlace = ({ onAdd }: { onAdd: (name: string) => void }) => {
         {t`Add a destination…`}
       </button>
     )
+  const add = () => {
+    onAdd(name)
+    setName(null)
+  }
   return (
     <span className='mx-2 my-1 flex gap-1 max-desk:hidden'>
       <input
         type='text'
         autoFocus
-        value={adding}
+        value={name}
         placeholder={t`New destination`}
         aria-label={t`New destination`}
-        onChange={(e) => setAdding(e.target.value)}
+        onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') add()
-          if (e.key === 'Escape') setOpen(false)
+          if (e.key === 'Escape') setName(null)
         }}
         onBlur={() => {
-          if (!adding.trim()) setOpen(false)
+          if (!name.trim()) setName(null)
         }}
         className='h-8 min-w-0 flex-1 rounded-corner border border-line-strong bg-well px-2.5 text-body outline-none placeholder:text-ink-3 focus:border-accent'
       />
@@ -215,8 +216,6 @@ const AddPlace = ({ onAdd }: { onAdd: (name: string) => void }) => {
     </span>
   )
 }
-
-const counted = (n: number, said: (n: number) => string) => (n > 0 ? said(n) : null)
 
 const PlacesTree = ({
   destinations,
@@ -234,21 +233,14 @@ const PlacesTree = ({
   flashPlace
 }: Props) => {
   const files = (p: Place) => hereIn(p, groups, looseFiles)
-  const toFile = (p: Place) =>
-    counted(
-      groupsIn(p, groups).length + (looseIn(p, looseFiles).length > 0 ? 1 : 0),
-      (count) => t`${count} to file`
-    )
-  const toDo = (p: Place) =>
-    counted(
-      files(p).filter((f) => fileStatus(f, statusContext(f)) !== 'uploaded').length,
-      (count) => t`${count} to do`
-    )
-  const openMontages = (p: Place) =>
-    counted(
-      groupsIn(p, groups).filter((g) => !g.freed && montageOpen(g)).length,
-      (count) => t`${count} to do`
-    )
+  const fresh: Place = { kind: 'sort' }
+  const toFile = groupsIn(fresh, groups).length + (looseIn(fresh, looseFiles).length > 0 ? 1 : 0)
+  const toDo = (p: Place) => {
+    const count = files(p).filter((f) => fileStatus(f, statusContext(f)) !== 'uploaded').length
+    return count > 0 ? t`${count} to do` : null
+  }
+  const montages: Place = { kind: 'montages' }
+  const openMontages = groupsIn(montages, groups).filter((g) => !g.freed && montageOpen(g)).length
   const passengers = [
     ...new Set(
       groups
@@ -274,27 +266,27 @@ const PlacesTree = ({
       </div>
       <Heading first>{t`Work`}</Heading>
       <Row
-        {...folder({ kind: 'sort' })}
-        owed={toFile({ kind: 'sort' })}
+        {...folder(fresh)}
+        owed={toFile > 0 ? t`${toFile} to file` : null}
       />
       <Heading>{t`Destinations`}</Heading>
       {destinations.map((d) => {
         const p: Place = { kind: 'dz', name: d.name }
-        const held = files(p)
+        const owed = toDo(p)
         return (
           <Row
             key={placeKey(p)}
             {...folder(p)}
-            owed={toDo(p) ?? (held.length > 0 ? t`all up` : undefined)}
-            tone={toDo(p) ? 'solid' : 'white'}
+            owed={owed ?? (files(p).length > 0 ? t`all up` : undefined)}
+            tone={owed ? 'solid' : 'white'}
           />
         )
       })}
       <AddPlace onAdd={onAddPlace} />
       <MontagesHeading
-        todo={openMontages({ kind: 'montages' })}
-        over={overTarget === placeKey({ kind: 'montages' })}
-        dropTarget={dropTarget({ kind: 'montages' })}
+        todo={openMontages > 0 ? t`${openMontages} to do` : null}
+        over={overTarget === placeKey(montages)}
+        dropTarget={dropTarget(montages)}
       />
       {passengers.map((name) => {
         const p: Place = { kind: 'pax', name }
@@ -328,7 +320,7 @@ const PlacesTree = ({
         <Row
           {...folder({ kind: 'unnamed' })}
           quiet
-          owed={counted(unnamed, (count) => t`${count} to name`)}
+          owed={t`${unnamed} to name`}
         />
       )}
       <Heading>{t`Elsewhere`}</Heading>

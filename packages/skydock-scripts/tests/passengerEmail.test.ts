@@ -144,6 +144,14 @@ describe('the email template', () => {
     expect(email.body).toBe('<p>Luc Favre — Luc Favre, Ta vidéo est prête, 2 clips, 3 min 20</p>')
   })
 
+  it('names the montage, and nobody, when it is to greet nobody', () => {
+    const email = fillEmailTemplate(
+      { subject: 's', body: '<p>Bonjour {prénom} {nom},</p><p>Voici {montage}</p>' },
+      { ...luc, greets: false }
+    )
+    expect(email.body).toBe('<p>Voici Luc Favre</p>')
+  })
+
   it('leaves out a line whose variables are all empty for this montage', () => {
     const email = fillEmailTemplate(
       {

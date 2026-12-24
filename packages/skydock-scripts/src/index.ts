@@ -83,7 +83,7 @@ import {
   mailtoUrl,
   renderPassengerEmail
 } from './passengerEmail'
-import type { EmailFacts, EmailLanguage, EmailTemplate } from './passengerEmail'
+import type { EmailFacts, EmailLanguage, EmailTemplate, EmailVariable } from './passengerEmail'
 import { inJob, job, liveEventSchema, mergeRow, publish, subscribe, workUnderWay } from './live'
 import type { JobRow, LiveEvent } from './live'
 import { lastSegment, parentOf } from './paths'
@@ -352,6 +352,7 @@ export type {
   EmailFacts,
   EmailLanguage,
   EmailTemplate,
+  EmailVariable,
   JobRow,
   LiveEvent,
   MontageProgress,

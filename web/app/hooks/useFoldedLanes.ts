@@ -32,4 +32,4 @@ const setFoldedLanes = folded.set
 const foldLane = (lane: Lane, on: boolean) => setFoldedLanes({ ...folded.read(), [lane]: on })
 
 export { foldLane, NONE as NO_FOLDED_LANES, setFoldedLanes, useFoldedLanes }
-export type { FoldedLanes, Lane }
+export type { Lane }

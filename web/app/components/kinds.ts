@@ -1,6 +1,6 @@
 import { plural } from '@lingui/core/macro'
 import { isVideoFile } from '@skydock/scripts/client'
-import type { ManifestFile } from './types'
+import type { ManifestFile } from '@skydock/scripts'
 
 const kindsSaid = (files: ManifestFile[], joiner = ' · ') => {
   const videos = files.filter((f) => isVideoFile(f.path)).length

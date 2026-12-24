@@ -1,9 +1,8 @@
 import { i18n } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
 import { isVideoFile, lastSegment, parentOf, stemOf } from '@skydock/scripts/client'
-import type { SendPart } from '@skydock/scripts'
+import type { ManifestGroup, SendPart } from '@skydock/scripts'
 import type { StorageFile } from '../../../packages/skydock-scripts/src/storageEntry'
-import type { ManifestGroup } from '../components/types'
 import { dateLabel, hhmm } from '../components/utils'
 
 type Inside = { kind: 'folder'; name: string; files: string[] } | { kind: 'file'; name: string }

@@ -176,6 +176,27 @@ describe('uploading a montage — the zips', () => {
       .toBeInTheDocument()
   })
 
+  test('says when two zips end the same way, and the zip keeps the ending it had', async () => {
+    setSendPlan({
+      zips: [
+        { ending: 'full', parts: ['videos'] },
+        { ending: 'photos', parts: ['photos'] }
+      ],
+      placed: { 'zip:full': ['Backup'] }
+    })
+    await renderBoard()
+
+    await userEvent.fill(zip('photos').getByLabelText('Name ends with'), 'full')
+
+    await expect.element(dialog().getByText(/^Two zips end the same way/)).toBeVisible()
+    await expect.element(dialog().getByRole('button', { name: 'Upload', exact: true })).toBeDisabled()
+
+    await userEvent.click(dialog().getByLabelText('Project folder'))
+
+    await expect.element(zip('photos')).toBeInTheDocument()
+    await expect.element(dialog().getByRole('button', { name: 'Upload', exact: true })).toBeEnabled()
+  })
+
   test('takes a part out of a zip, and a zip can be removed', async () => {
     setSendPlan(DEFAULT_PLAN)
     await renderBoard()
@@ -252,6 +273,32 @@ describe('uploading a montage — where it goes', () => {
     await expect
       .element(place('Passengers').getByText('luc-favre/', { exact: true }))
       .not.toBeInTheDocument()
+  })
+
+  test('leaves a zip where it goes when its ending is changed, even through the ending of another', async () => {
+    setSendPlan({
+      zips: [
+        { ending: 'full', parts: ['videos'] },
+        { ending: 'photos', parts: ['photos'] }
+      ],
+      placed: { 'zip:full': ['Backup'], 'zip:photos': ['Passengers'] }
+    })
+    await renderBoard()
+
+    const ending = zip('photos').getByLabelText('Name ends with')
+    await userEvent.clear(ending)
+    await userEvent.type(dialog().getByLabelText('Name ends with').nth(1), 'full-size')
+
+    await expect.element(place('Passengers').getByText(`${STEM}.full-size.zip`)).toBeInTheDocument()
+    await expect.element(place('Backup').getByText(`${STEM}.full.zip`)).toBeInTheDocument()
+    await expect.element(place('Backup').getByText(`${STEM}.full-size.zip`)).not.toBeInTheDocument()
+  })
+
+  test('counts as staying on this machine what goes up neither as it is nor inside a zip', async () => {
+    setSendPlan({ ...DEFAULT_PLAN, placed: { 'zip:full': ['Backup'] } })
+    await renderBoard()
+
+    await expect.element(dialog().getByText(/1 item stays on this machine/)).toBeVisible()
   })
 
   test('leaves out a remembered destination that no longer exists', async () => {

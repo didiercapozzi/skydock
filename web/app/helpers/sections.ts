@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { passengerOf, startOfFiles } from '@skydock/scripts/client'
-import type { ManifestFile, ManifestGroup } from '../components/types'
+import type { ManifestFile, ManifestGroup } from '@skydock/scripts'
 import { dayOf, dayOfFile } from './jumps'
 
 type DayOfFiles = { key: string; files: ManifestFile[] }

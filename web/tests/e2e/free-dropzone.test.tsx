@@ -4,7 +4,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { FreePlaceDialog } from '../../app/components/free-place-dialog'
-import type { ManifestFile, ManifestGroup } from '../../app/components/types'
+import type { ManifestFile, ManifestGroup } from '@skydock/scripts'
 
 
 const file = (id: string, extra: Partial<ManifestFile> = {}): ManifestFile => ({

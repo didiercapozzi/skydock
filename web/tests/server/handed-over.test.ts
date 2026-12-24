@@ -2,7 +2,7 @@
 import { i18n } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import { stemOf } from '@skydock/scripts'
-import type { ManifestGroup } from '../../app/components/types'
+import type { ManifestGroup } from '@skydock/scripts'
 import { parcelsOfGroup } from '../../app/helpers/parcels'
 
 i18n.loadAndActivate({ locale: 'en', messages: {} })

@@ -1,7 +1,7 @@
 import { cameraWith, wrapped } from '@skydock/scripts/client'
 import type { ReframeKey } from '@skydock/scripts/client'
 import { useEffect, useEffectEvent } from 'react'
-import type { ManifestFile } from '../components/types'
+import type { ManifestFile } from '@skydock/scripts'
 import type { Look } from '../components/reframe-view'
 import { typingInField, withModifier } from '../helpers/keys'
 import { useStateOf } from './useStateOf'

@@ -128,7 +128,7 @@ const ProgressPanel = ({
   summary,
   action,
   counted,
-  overall
+  through
 }: {
   label: string
   title: string
@@ -139,28 +139,12 @@ const ProgressPanel = ({
   doing: string
   summary?: React.ReactNode
   action?: React.ReactNode
-  counted?: { at: number; of: number; part?: number }
-  overall?: number
+  counted: string
+  through: number
 }) => {
   const [folded, setFolded] = useState(false)
   const [opened, setOpened] = useState(false)
-  const finished = rows.filter((r) => r.at === 'done' || r.at === 'skipped' || r.at === 'failed')
-  const current = rows.findIndex((r) => r.at === 'now')
-  const through =
-    overall !== undefined
-      ? Math.min(1, Math.max(0, overall))
-      : rows.length > 0
-        ? Math.min(1, (finished.length + (rows[current]?.part ?? 0)) / rows.length)
-        : counted && counted.of > 0
-          ? Math.min(1, (counted.at + (counted.part ?? 0)) / counted.of)
-          : 0
-  const percent = Math.round(through * 100)
-  const count =
-    rows.length > 0
-      ? `${Math.min((current === -1 ? finished.length : current) + 1, rows.length)}/${rows.length}`
-      : counted
-        ? `${counted.at}/${counted.of}`
-        : null
+  const percent = Math.round(Math.min(1, Math.max(0, through)) * 100)
   return (
     <aside
       aria-label={label}
@@ -180,8 +164,8 @@ const ProgressPanel = ({
           className='min-w-0 flex-1 truncate font-display text-title font-bold tracking-title'>
           {title}
         </b>
-        {folded && count && (
-          <span className='flex-none font-mono text-micro text-ink-3 tabular-nums'>{count}</span>
+        {folded && (
+          <span className='flex-none font-mono text-micro text-ink-3 tabular-nums'>{counted}</span>
         )}
         {action}
         <button
@@ -206,17 +190,12 @@ const ProgressPanel = ({
           title={folded ? t`Show the list` : t`Hide the list`}
           onClick={() => setFolded(!folded)}
           className='tool-button'>
-          <svg
-            aria-hidden='true'
-            viewBox='0 0 16 16'
-            className={`h-3.5 w-3.5 transition-transform duration-150 ${folded ? 'rotate-180' : ''}`}
-            fill='none'
-            stroke='currentColor'
-            strokeWidth='1.8'
-            strokeLinecap='round'
-            strokeLinejoin='round'>
-            <path d='M4 6l4 4 4-4' />
-          </svg>
+          <Icon
+            name='chevron'
+            size={14}
+            weight={2.7}
+            className={`transition-transform duration-150 ${folded ? 'rotate-180' : ''}`}
+          />
         </button>
       </div>
       {!folded && (

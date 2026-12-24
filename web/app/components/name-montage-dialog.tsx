@@ -2,7 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { NameMontage } from './montage-card'
 import type { Passenger } from './montage-card'
 import { Modal } from './modal'
-import type { ManifestGroup } from './types'
+import type { ManifestGroup } from '@skydock/scripts'
 
 const NameMontageDialog = ({
   jump,

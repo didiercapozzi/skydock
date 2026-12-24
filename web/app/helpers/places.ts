@@ -7,7 +7,7 @@ import {
   passengerOf
 } from '@skydock/scripts/client'
 import { z } from 'zod'
-import type { ManifestFile, ManifestGroup } from '../components/types'
+import type { ManifestFile, ManifestGroup } from '@skydock/scripts'
 import { routingEngine } from './routing'
 import type { BoardView } from './view'
 

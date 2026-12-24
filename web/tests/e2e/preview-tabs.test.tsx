@@ -1,11 +1,10 @@
 import type { ReframeKey } from '@skydock/scripts/client'
-import type { FrameCrop, Rotation } from '@skydock/scripts'
+import type { FrameCrop, ManifestFile, Rotation } from '@skydock/scripts'
 import { createElement, useState } from 'react'
 import { describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { PreviewDrawer } from '../../app/components/preview-drawer'
-import type { ManifestFile } from '../../app/components/types'
 
 
 const GB = 1024 ** 3

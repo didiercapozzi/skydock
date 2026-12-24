@@ -1,6 +1,13 @@
 import { t } from '@lingui/core/macro'
 import { cropToPixels, isQuarterTurn, isWholeFrame, MOMENTS } from '@skydock/scripts/client'
-import type { FrameCrop, JumpMoments, JumpTrack, Moment, Rotation } from '@skydock/scripts'
+import type {
+  FrameCrop,
+  JumpMoments,
+  JumpTrack,
+  ManifestFile,
+  Moment,
+  Rotation
+} from '@skydock/scripts'
 import { momentName } from '../helpers/moments'
 import { estimatedSize, percent } from '../helpers/sizes'
 import { isUncut, WHOLE_PICTURE } from '../helpers/shapes'
@@ -10,7 +17,6 @@ import { statusName } from './file-status'
 import type { ShownStatus } from './file-status'
 import { ShapeChoices, TurnChoices } from './framing-choices'
 import { Icon } from './icons'
-import type { ManifestFile } from './types'
 import { clock, dateLabel, formatSize, hhmm } from './utils'
 
 const DOT: Record<Moment, string> = {

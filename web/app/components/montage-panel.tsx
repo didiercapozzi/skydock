@@ -9,7 +9,7 @@ import { kindsSaid } from './kinds'
 import { PassengerName } from './montage-card'
 import { WaysBack } from './montage-view'
 import { LinkButtons } from './share-link'
-import type { ManifestGroup } from './types'
+import type { ManifestGroup } from '@skydock/scripts'
 import { dayShort, shortDate } from './utils'
 
 const Line = ({ label, children }: { label: string; children: React.ReactNode }) => (

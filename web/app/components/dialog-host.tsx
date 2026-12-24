@@ -30,7 +30,7 @@ import { ShortcutsDialog } from './shortcuts-dialog'
 import { StartAgainDialog } from './start-again-dialog'
 import { TakeBackDialog } from './take-back-dialog'
 import type { TakeBackMode } from './take-back-dialog'
-import type { ManifestGroup } from './types'
+import type { ManifestGroup } from '@skydock/scripts'
 import { UploadDialog } from './upload-dialog'
 import { WorkFolderDialog } from './work-folder-dialog'
 

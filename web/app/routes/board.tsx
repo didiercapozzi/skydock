@@ -115,14 +115,14 @@ const Board = ({ loaderData }: Route.ComponentProps) => {
     ? [
         {
           label: nas.checking ? t`Checking the storage…` : t`Check the storage again`,
-          mark: '⟳',
+          icon: 'scan',
           title: checkedAt ? `${askAgain} ${t`Last checked ${checkedAt}.`}` : askAgain,
           disabled: nas.checking,
           onClick: () => void nas.checkRemote()
         },
         {
           label: t`Disconnect the storage`,
-          mark: '⏻',
+          icon: 'eject',
           onClick: () => setDialog({ kind: 'disconnect' })
         }
       ]
@@ -131,7 +131,9 @@ const Board = ({ loaderData }: Route.ComponentProps) => {
       : [{ label: t`Checking the storage…`, disabled: true, onClick: () => {} }]
 
   const newCamera = cameras.mounted.find(({ mount }) => cameras.prompts.includes(mount))
-  const stoppedByLeaving = jobs.filter(({ type }) => type !== 'proxy' && type !== 'moments')
+  const stoppedByLeaving = jobs.filter(
+    ({ stage, type }) => stage !== 'failed' && type !== 'proxy' && type !== 'moments'
+  )
 
   return (
     <main

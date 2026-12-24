@@ -1,6 +1,6 @@
 import { plural, t } from '@lingui/core/macro'
 import { groupableCount, hasCompletePassenger, idsOf } from '@skydock/scripts/client'
-import type { FileStatus } from '@skydock/scripts'
+import type { FileStatus, ManifestFile, ManifestGroup } from '@skydock/scripts'
 import { heldNote } from '../helpers/notes'
 import { placeLabel } from '../helpers/places'
 import type { Place } from '../helpers/places'
@@ -14,7 +14,6 @@ import { Icon } from './icons'
 import { MontageMenu, WayDone, montageSub } from './montage-view'
 import { PageHead, StatusCard } from './page-head'
 import { MenuItem } from './settings-menu'
-import type { ManifestFile, ManifestGroup } from './types'
 import { dateLabel, formatSize, hhmm } from './utils'
 
 const searchOf = ({ look, query }: Folder) => ({

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { JobsPanel } from '../../app/components/jobs-panel'
+import { RunningNow } from '../../app/components/running-now'
 import { liveJobs } from '../../app/hooks/liveStore'
 import type { Job } from '../../app/hooks/liveStore'
 
@@ -199,6 +200,56 @@ describe('an upload going', () => {
 
     await expect.poll(() => intents).toContain('cancel-upload')
     await expect.element(panel().getByRole('button', { name: 'Cancelling…' })).toBeDisabled()
+  })
+})
+
+describe('a panel in the corner', () => {
+  const upload: Parameters<typeof put>[0] = {
+    type: 'upload',
+    label: 'Luc Favre',
+    phase: 'uploading',
+    done: 1,
+    total: 2,
+    rows: [
+      { key: 'photo', name: 'a.jpg', size: GB, at: 'done', phase: 'sent' },
+      { key: 'film', name: 'luc.mp4', size: 9 * GB, at: 'now', part: 1 / 3, phase: 'sending' }
+    ]
+  }
+
+  test('fills the whole bar of an upload by the bytes sent, as Transfers does', async () => {
+    put(upload)
+    await render(createElement(JobsPanel))
+    await render(createElement(RunningNow))
+
+    await expect
+      .element(page.getByRole('progressbar', { name: 'Uploaded of Luc Favre' }))
+      .toHaveAttribute('aria-valuenow', '40')
+    await expect
+      .element(page.getByRole('progressbar', { name: 'Uploading Luc Favre' }))
+      .toHaveAttribute('aria-valuenow', '40')
+  })
+
+  test('folded, says how far it has got even when it lists no file', async () => {
+    put({ type: 'free', label: 'Luc Favre', stage: 'working', name: 'luc.mp4', done: 3, total: 12 })
+    await render(createElement(JobsPanel))
+
+    await userEvent.click(page.getByRole('button', { name: 'Hide the list' }))
+
+    await expect.element(page.getByText('3/12')).toBeVisible()
+  })
+
+  test('offers to cancel again when it could not be cancelled', async () => {
+    put(upload)
+    vi.stubGlobal('fetch', async (url: string | URL | Request, init?: RequestInit) =>
+      String(url instanceof Request ? url.url : url).includes('/api/manifest')
+        ? new Response('gone', { status: 502 })
+        : realFetch(url, init)
+    )
+    await render(createElement(JobsPanel))
+
+    await userEvent.click(page.getByRole('button', { name: 'Cancel' }))
+
+    await expect.element(page.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled()
   })
 })
 

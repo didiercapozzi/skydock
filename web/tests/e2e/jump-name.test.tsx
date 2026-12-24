@@ -5,9 +5,8 @@ import { describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import type { FileStatus } from '@skydock/scripts'
+import type { FileStatus, ManifestFile, ManifestGroup } from '@skydock/scripts'
 import { JumpPanel, ManyPanel } from '../../app/components/inspector'
-import type { ManifestFile, ManifestGroup } from '../../app/components/types'
 
 
 const AT = Math.floor(new Date(2026, 7, 1, 10, 0, 5).getTime() / 1000)

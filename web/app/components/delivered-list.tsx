@@ -8,7 +8,7 @@ import { useBoard } from '../hooks/useBoardModel'
 import { Mini } from './buttons'
 import { ParcelCards } from './montage-card'
 import { kindsSaid } from './kinds'
-import type { ManifestGroup } from './types'
+import type { ManifestGroup } from '@skydock/scripts'
 import { dayShort, formatSize } from './utils'
 
 const AVATARS = [
@@ -45,9 +45,7 @@ const DeliveredList = ({ groups, query = '' }: { groups: ManifestGroup[]; query?
         <ul className='m-0 flex list-none flex-col overflow-hidden rounded-corner bg-pane p-0 shadow-hairline'>
           {rows.map(([name, jumps]) => {
             const files = jumps.flatMap((g) => g.files)
-            const emailed = jumps
-              .map((g) => model.emailedOn(g)?.at ?? 0)
-              .reduce((a, b) => Math.max(a, b), 0)
+            const emailed = Math.max(0, ...jumps.map((g) => model.emailedOn(g)?.at ?? 0))
             const parcels = jumps.flatMap((g) => parcelsOfGroup(g, model.board.destinations))
             const size = parcels
               .flatMap((p) => p.items)

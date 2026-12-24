@@ -3,14 +3,13 @@ import { i18n } from '@lingui/core'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
 import { isWholeFrame } from '@skydock/scripts/client'
-import type { ProxyFact, StatusContext } from '@skydock/scripts'
+import type { ManifestFile, ProxyFact, StatusContext } from '@skydock/scripts'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { pictureWidthFor, stepTileSize, useTileSize } from '../hooks/useTileSize'
 import { lockReason, shownStatus, StatusChip, statusName } from './file-status'
 import type { ShownStatus } from './file-status'
 import { useLiveFile } from '../hooks/liveStore'
 import type { LiveFile } from '../hooks/liveStore'
-import type { ManifestFile } from './types'
 import { Mini } from './buttons'
 import { FileRow, Thumb } from './file-row'
 import { Icon } from './icons'
@@ -663,4 +662,4 @@ const FileList = ({ files, kind, sortKey, ...rest }: Props) => {
 }
 
 export { FileList, kindOf, lanesOf, newestFirst }
-export type { FileShape, Kind, Modifiers }
+export type { Kind, Modifiers }

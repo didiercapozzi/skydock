@@ -48,4 +48,3 @@ const useStorageFolder = (
 }
 
 export { useStorageFolder }
-export type { StorageWhere }

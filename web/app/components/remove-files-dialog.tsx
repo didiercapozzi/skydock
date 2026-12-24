@@ -3,7 +3,7 @@ import { plural, t } from '@lingui/core/macro'
 import { Go, Mini, ToBin } from './buttons'
 import { Modal, Spacer } from './modal'
 import { formatSize } from './utils'
-import type { ManifestFile } from './types'
+import type { ManifestFile } from '@skydock/scripts'
 
 const RemoveFilesDialog = ({
   from,

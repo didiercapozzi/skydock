@@ -1,7 +1,7 @@
 import { plural, t } from '@lingui/core/macro'
 import { startOfFiles } from '@skydock/scripts/client'
 import { useEffect, useRef, useState } from 'react'
-import type { FileStatus } from '@skydock/scripts'
+import type { FileStatus, ManifestFile, ManifestGroup } from '@skydock/scripts'
 import { WHOLE } from '../helpers/trim'
 import { Go, Mini } from './buttons'
 import { FileRow, FileThumb } from './file-row'
@@ -9,16 +9,7 @@ import { Icon } from './icons'
 import type { IconName } from './icons'
 import { fromLocalInput, toLocalInput } from './jump-time'
 import { INPUT, Modal, Spacer } from './modal'
-import type { ManifestFile, ManifestGroup } from './types'
-import {
-  dateLabel,
-  formatSize,
-  getGroupDate,
-  getPlaybackUrl,
-  getThumbUrl,
-  hhmm,
-  isVideoFile
-} from './utils'
+import { dateLabel, formatSize, getPlaybackUrl, getThumbUrl, hhmm, isVideoFile } from './utils'
 import { VideoCropper } from './video-cropper'
 
 type Side = 'left' | 'right'
@@ -265,7 +256,7 @@ const MergeDate = ({
       <p className='m-0 text-body text-ink-2'>
         {t`When did the merged jump start? Every file moves by the same amount.`}
       </p>
-      {sides.map(({ side, label, jump }) => row(side, `${label} — ${getGroupDate(jump)}`))}
+      {sides.map(({ side, label, jump }) => row(side, `${label} — ${jump.day}`))}
       {row('custom', t`Custom`)}
       {choice === 'custom' && (
         <div className='flex gap-2 pl-7'>

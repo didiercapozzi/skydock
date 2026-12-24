@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { useJobs } from '../hooks/liveStore'
-import { bytesPartOf, looksOf, partOf } from './jobs-panel'
+import { looksOf, partOf } from './jobs-panel'
 import { Icon } from './icons'
 import type { IconName } from './icons'
 
@@ -28,11 +28,12 @@ const RunningNow = () => {
   const going: Going[] = useJobs()
     .filter((job) => job.stage !== 'failed')
     .map((job) => {
-      const part = job.type === 'upload' ? bytesPartOf(job) : partOf(job)
+      const part = partOf(job)
+      const { icon, title } = looksOf(job)
       return {
         key: job.id,
-        icon: looksOf(job).icon,
-        label: looksOf(job).title,
+        icon,
+        label: title,
         detail: job.type === 'upload' ? `${Math.round(part * 100)}%` : `${job.done}/${job.total}`,
         part
       }

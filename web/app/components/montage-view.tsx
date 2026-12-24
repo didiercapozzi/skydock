@@ -1,7 +1,6 @@
 import { i18n } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
 import {
-  FREED_LOCKED,
   goneSent,
   hasCompletePassenger,
   isVideoFile,
@@ -23,8 +22,9 @@ import { Lock } from './inspector'
 import { FilmStrip, GoneFromStorage, MontageCardActions, ParcelCards } from './montage-card'
 import type { ItemActions } from './montage-card'
 import { NextStep } from './montage-steps'
-import type { ManifestGroup } from './types'
+import type { ManifestGroup } from '@skydock/scripts'
 import { kindsSaid } from './kinds'
+import { whyFrozen } from './file-status'
 import { dayShort, formatSize, getPictureUrl, shortDate } from './utils'
 
 const filmPicture = (group: ManifestGroup) => {
@@ -127,7 +127,7 @@ const MontageAbove = ({ group, tabbed }: { group: ManifestGroup; tabbed: boolean
   return (
     <div className='mb-2 flex flex-col gap-3'>
       {!tabbed && <HandedOver group={group} />}
-      {!group.uploaded && frozen.has(group.id) && <Lock>{FREED_LOCKED}</Lock>}
+      {!group.uploaded && frozen.has(group.id) && <Lock>{whyFrozen()}</Lock>}
     </div>
   )
 }

@@ -283,4 +283,4 @@ const droppedIn = (e: React.DragEvent): Dropped[] => {
 }
 
 export { droppedFiles, droppedIn, fromComputer, importFiles, pathOf, whatIsComing }
-export type { Coming, Dropped, ImportOutcome }
+export type { Dropped, ImportOutcome }

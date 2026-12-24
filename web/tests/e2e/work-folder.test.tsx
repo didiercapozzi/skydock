@@ -1,8 +1,11 @@
 import { createElement } from 'react'
+import { createRoutesStub } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { WorkFolderDialog } from '../../app/components/work-folder-dialog'
+import { liveJobs } from '../../app/hooks/liveStore'
+import { boardOf, boardRoute } from './board-route'
 
 
 const FOLDER = '/home/didier/Videos/SkyDock'
@@ -18,6 +21,7 @@ const inTheWindow = (answer: unknown) => {
 
 afterEach(() => {
   delete window.skydock
+  liveJobs.update(() => ({}))
 })
 
 describe('the work folder', () => {
@@ -50,6 +54,21 @@ describe('the work folder', () => {
       .toBeVisible()
     await userEvent.click(page.getByRole('button', { name: 'Choose another folder…' }))
     expect(choose).toHaveBeenCalled()
+  })
+
+  test('does not say that a transfer that failed would be stopped', async () => {
+    inTheWindow({ chosen: null })
+    const Stub = createRoutesStub([boardRoute(() => boardOf({ outputDir: FOLDER }))])
+    await render(createElement(Stub))
+    await userEvent.click(page.getByRole('button', { name: 'Settings' }))
+    liveJobs.update(() => ({
+      one: { id: 'one', type: 'upload', label: 'Luc Favre', stage: 'failed', done: 1, total: 2, rows: [] }
+    }))
+
+    await userEvent.click(page.getByRole('button', { name: 'Work folder…' }))
+
+    await expect.element(page.getByText(FOLDER)).toBeVisible()
+    await expect.element(page.getByText(/choosing another folder now stops it/)).not.toBeInTheDocument()
   })
 
   test('says why, when the window will not change it', async () => {

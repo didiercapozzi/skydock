@@ -11,7 +11,7 @@ import { FilePanel, FolderPanel, JumpPanel, ManyPanel, Part, SettingRow } from '
 import { MontagePanel } from './montage-panel'
 import { MoveTo } from './move-to'
 import { LinkButtons } from './share-link'
-import type { ManifestFile, ManifestGroup } from './types'
+import type { ManifestFile, ManifestGroup } from '@skydock/scripts'
 
 const DropzonePanel = ({ name }: { name: string }) => {
   const { board, nas, placeHeld, setDialog } = useBoard()

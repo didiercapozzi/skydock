@@ -1,7 +1,7 @@
 import { idsOf } from '@skydock/scripts/client'
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { Modifiers } from '../components/file-list'
-import type { ManifestFile } from '../components/types'
+import type { ManifestFile } from '@skydock/scripts'
 import { typingInField } from '../helpers/keys'
 
 type Picks = {

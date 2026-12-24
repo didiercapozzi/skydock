@@ -3,7 +3,7 @@ import { plural, t } from '@lingui/core/macro'
 import { Danger, Mini } from './buttons'
 import { Line, Modal, Section, Spacer } from './modal'
 import { formatFilmSize } from './utils'
-import type { ManifestGroup } from './types'
+import type { ManifestGroup } from '@skydock/scripts'
 import { Note } from './blurbs'
 
 const FreeDialog = ({

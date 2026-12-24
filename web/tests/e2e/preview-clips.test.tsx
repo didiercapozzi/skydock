@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { PreviewDrawer } from '../../app/components/preview-drawer'
-import type { ManifestFile } from '../../app/components/types'
+import type { ManifestFile } from '@skydock/scripts'
 import { speak } from '../../app/i18n'
 import { boardOf, boardRoute } from './board-route'
 

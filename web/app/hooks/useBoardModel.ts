@@ -1,6 +1,5 @@
 import { plural, t } from '@lingui/core/macro'
 import {
-  FREED_LOCKED,
   freeablePlace,
   idsOf,
   isMontage,
@@ -9,13 +8,18 @@ import {
   passengerName,
   passengerOf
 } from '@skydock/scripts/client'
-import type { BusyScope, SendPlan } from '@skydock/scripts'
+import type {
+  BusyScope,
+  Destination,
+  ManifestFile,
+  ManifestGroup,
+  SendPlan
+} from '@skydock/scripts'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useNavigate, useOutletContext, useParams } from 'react-router'
 import type { BoardDialog } from '../components/dialog-host'
-import { lockReason } from '../components/file-status'
+import { lockReason, whyFrozen } from '../components/file-status'
 import type { Passenger } from '../components/montage-card'
-import type { Destination, ManifestFile, ManifestGroup } from '../components/types'
 import { setOutputRoot } from '../components/utils'
 import { boardFacts } from '../helpers/boardFacts'
 import {
@@ -120,7 +124,7 @@ const useBoardModel = ({
     if (!frozen.has(groupId)) void editJumps([groupId], { name: name.trim() || undefined })
   }
   const trimToJump = (group: ManifestGroup) => {
-    if (frozen.has(group.id)) return setProblem(FREED_LOCKED)
+    if (frozen.has(group.id)) return setProblem(whyFrozen())
     const clips = group.files.filter((file) => isVideoFile(file.path))
     const trimmed = clips.flatMap((file) =>
       file.moments && !lockReason(file, statusContext(file))
@@ -171,7 +175,7 @@ const useBoardModel = ({
     const fileIds = idsOf(filesNamed(ids).filter(({ freed }) => !freed))
     if (fileIds.length === 0)
       setProblem(t`Freed from this machine — there is no file here to copy.`)
-    else if (frozen.has(targetGroupId)) setProblem(FREED_LOCKED)
+    else if (frozen.has(targetGroupId)) setProblem(whyFrozen())
     else return send({ intent: 'copy-files', fileIds, targetGroupId })
     return null
   }
@@ -190,10 +194,10 @@ const useBoardModel = ({
       )
     else if (fileIds.length === 0 && targetGroupId)
       setProblem(
-        `${FREED_LOCKED} ${t`Hold alt while dropping to copy it into the other jump instead.`}`
+        `${whyFrozen()} ${t`Hold alt while dropping to copy it into the other jump instead.`}`
       )
     else if (fileIds.length === 0 || (targetGroupId && frozen.has(targetGroupId)))
-      setProblem(FREED_LOCKED)
+      setProblem(whyFrozen())
     else {
       const answer = await send({
         intent: 'move-files',
@@ -204,7 +208,7 @@ const useBoardModel = ({
         anchorEpoch: startsAt
       })
       if (answer && fileIds.length < ids.length)
-        setProblem(`${FREED_LOCKED} ${t`Its files stayed where they were.`}`)
+        setProblem(`${whyFrozen()} ${t`Its files stayed where they were.`}`)
       if (answer && !destination && !targetGroupId) leaveIfEmptied(fileIds)
       return answer
     }

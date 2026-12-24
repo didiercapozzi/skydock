@@ -192,5 +192,5 @@ const noteOf = (answer: BoardAnswer): Note | null => {
   return text ? { text, problem: Boolean(answer.storageProblem) } : null
 }
 
-export { cameraNote, heldNote, importNote, noteOf }
+export { heldNote, importNote, noteOf }
 export type { Note }

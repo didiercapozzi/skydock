@@ -13,7 +13,7 @@ import { usePicked } from '../hooks/usePicked'
 import { refusalOf, whyNot } from '../../../packages/ui/forms'
 import { CameraPreview, previewable } from './camera-preview'
 import { Go, Mini, ToBin } from './buttons'
-import { Empty, Looking, Problem } from './blurbs'
+import { Aside, Empty, Looking, Problem } from './blurbs'
 import { FileRow, FileThumb, pickLabel, State } from './file-row'
 import { Icon } from './icons'
 import { Modal, Spacer } from './modal'
@@ -334,12 +334,7 @@ const CameraFiles = ({
         )}
       </div>
       {listing && (
-        <p className='m-0 flex items-center gap-2.5 rounded-corner bg-well px-3 py-2 text-body font-medium text-ink-2'>
-          <Icon
-            name='lock'
-            size={14}
-            className='text-ink-3'
-          />
+        <Aside icon='lock'>
           {listing.deletable ? (
             <span>
               {t`Pick a file not copied yet to copy just that one. Only a file already copied here, uploaded or not, or one whose copy here went in the bin, can be deleted — deleted files go to the bin, never erased.`}
@@ -350,7 +345,7 @@ const CameraFiles = ({
               {t`copied off and listed here — delete on the camera itself`}
             </span>
           )}
-        </p>
+        </Aside>
       )}
       {problem && <Problem>{problem}</Problem>}
       {!cameras.data ? (

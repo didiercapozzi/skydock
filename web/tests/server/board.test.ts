@@ -2,7 +2,7 @@
 import { i18n } from '@lingui/core'
 import { ORIGINAL_MISSING } from '@skydock/scripts/client'
 import { describe, expect, it } from 'vitest'
-import type { ManifestFile, ManifestGroup } from '../../app/components/types'
+import type { ManifestFile, ManifestGroup } from '@skydock/scripts'
 import {
   jumpProgress,
   lastSent,

@@ -1,6 +1,6 @@
 import { plural } from '@lingui/core/macro'
 import { lanesOf, newestFirst } from '../components/file-list'
-import type { ManifestFile } from '../components/types'
+import type { ManifestFile } from '@skydock/scripts'
 import { formatSize } from '../components/utils'
 import { groupsIn, holdsItsOwn, looseIn, stillHere } from '../helpers/places'
 import type { Place } from '../helpers/places'

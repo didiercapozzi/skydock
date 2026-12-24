@@ -1,14 +1,6 @@
 import { t } from '@lingui/core/macro'
+import { copyText } from '../helpers/clipboard'
 import { Mini } from './buttons'
-
-const copyText = async (text: string) => {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    return false
-  }
-}
 
 const LinkButtons = ({
   shareUrl,
@@ -42,4 +34,4 @@ const LinkButtons = ({
     </Mini>
   )
 
-export { LinkButtons, copyText }
+export { LinkButtons }

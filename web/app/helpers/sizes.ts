@@ -1,6 +1,5 @@
 import { isWholeFrame, sameEdits } from '@skydock/scripts/client'
-import type { FrameCrop } from '@skydock/scripts'
-import type { ManifestFile } from '../components/types'
+import type { FrameCrop, ManifestFile } from '@skydock/scripts'
 import { formatSize } from '../components/utils'
 
 type Plan = { kept?: number; frame?: FrameCrop | null }

@@ -6,7 +6,7 @@ import { page, userEvent } from 'vitest/browser'
 import { FileList } from '../../app/components/file-list'
 import { StorageTwinPart } from '../../app/components/inspector'
 import { FolderCard } from '../../app/components/storage-folder'
-import type { ManifestFile } from '../../app/components/types'
+import type { ManifestFile } from '@skydock/scripts'
 import { StorageTwinsContext } from '../../app/hooks/storageTwins'
 import { openedPath } from './dsm'
 

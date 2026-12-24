@@ -16,11 +16,11 @@ msgstr " — kopiert, {keeps} behält die eigenen"
 msgid " · {0, plural, one {# photo} other {# photos}}"
 msgstr " · {0, plural, one {# Foto} other {# Fotos}}"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid " · empty here"
 msgstr " · hier leer"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid " · here “{here}”"
 msgstr " · hier „{here}“"
 
@@ -71,6 +71,10 @@ msgstr "„{trimmed}“ kann nicht der Name einer Dropzone sein — es ist kein 
 msgid "“{trimmed}” is where the montages are kept — give the dropzone another name."
 msgstr "„{trimmed}“ ist der Ort, an dem die Montagen liegen — gib der Dropzone einen anderen Namen."
 
+#: app/components/email-preview.tsx
+msgid "“est prête” or “sont prêtes”, agreeing with it"
+msgstr "„est prête“ oder „sont prêtes“, passend dazu"
+
 #. placeholder {0}: gone.length
 #: app/components/montage-card.tsx
 msgid "{0, plural, one {— upload again to put it back.} other {— upload again to put them back.}}"
@@ -82,8 +86,7 @@ msgid "{0, plural, one {{names} is on the board already, and stayed in the bin.}
 msgstr "{0, plural, one {{names} ist schon in der Übersicht und bleibt im Papierkorb.} other {{names} sind schon in der Übersicht und bleiben im Papierkorb.}}"
 
 #. placeholder {0}: files.length
-#. placeholder {0}: parts.videos.length
-#: app/components/upload-dialog.tsx
+#: app/components/upload-parts.tsx
 msgid "{0, plural, one {# clip} other {# clips}}"
 msgstr "{0, plural, one {# Clip} other {# Clips}}"
 
@@ -136,6 +139,11 @@ msgstr "{0, plural, one {# Datei} other {# Dateien}}"
 msgid "{0, plural, one {# image} other {# images}}"
 msgstr "{0, plural, one {# Bild} other {# Bilder}}"
 
+#. placeholder {0}: staying.length
+#: app/components/upload-dialog.tsx
+msgid "{0, plural, one {# item stays on this machine} other {# items stay on this machine}}"
+msgstr "{0, plural, one {# Element bleibt auf diesem Rechner} other {# Elemente bleiben auf diesem Rechner}}"
+
 #. placeholder {0}: here.length
 #. placeholder {0}: items.length
 #: app/components/montage-view.tsx
@@ -158,7 +166,7 @@ msgstr "{0, plural, one {# Marke} other {# Marken}}"
 #. placeholder {0}: lane.length
 #: app/components/email-dialog.tsx
 #: app/components/file-list.tsx
-#: app/components/upload-dialog.tsx
+#: app/components/upload-parts.tsx
 msgid "{0, plural, one {# photo} other {# photos}}"
 msgstr "{0, plural, one {# Foto} other {# Fotos}}"
 
@@ -184,6 +192,11 @@ msgstr "{0, plural, one {# Text} other {# Texte}} · {1, plural, one {# Musikst�
 msgid "{0, plural, one {# video} other {# videos}}"
 msgstr "{0, plural, one {# Video} other {# Videos}}"
 
+#. placeholder {0}: zips.length
+#: app/components/upload-dialog.tsx
+msgid "{0, plural, one {# zip to make} other {# zips to make}}"
+msgstr "{0, plural, one {# ZIP zu erstellen} other {# ZIPs zu erstellen}}"
+
 #. placeholder {0}: chosen.length
 #: app/components/film-clip-picker.tsx
 msgid "{0, plural, one {Add # clip} other {Add # clips}}"
@@ -194,15 +207,15 @@ msgstr "{0, plural, one {# Clip hinzufügen} other {# Clips hinzufügen}}"
 msgid "{0, plural, one {each of the # copy that went up is hashed here and by the storage, and both must match what was sent} other {each of the # copies that went up is hashed here and by the storage, and both must match what was sent}}"
 msgstr "{0, plural, one {die # hochgeladene Kopie wird hier und vom Speicher gehasht, und beide Werte müssen zum Gesendeten passen} other {jede der # hochgeladenen Kopien wird hier und vom Speicher gehasht, und beide Werte müssen zum Gesendeten passen}}"
 
-#. placeholder {0}: zipsIn(part)
-#: app/components/upload-dialog.tsx
-msgid "{0, plural, one {in # zip} other {in # zips}}"
-msgstr "{0, plural, one {in # ZIP} other {in # ZIPs}}"
-
 #. placeholder {0}: transfer.passedOver ?? 0
 #: app/components/transfers-panel.tsx
 msgid "{0, plural, one {Nothing was done: # was there already.} other {Nothing was done: # were there already.}}"
 msgstr "{0, plural, one {Nichts wurde getan: # war schon da.} other {Nichts wurde getan: # waren schon da.}}"
+
+#. placeholder {0}: linked.length
+#: app/components/upload-dialog.tsx
+msgid "{0, plural, one {one share link} other {# share links}}"
+msgstr "{0, plural, one {ein Freigabelink} other {# Freigabelinks}}"
 
 #. placeholder {0}: count ?? 0
 #: app/components/name-montage-dialog.tsx
@@ -330,14 +343,6 @@ msgstr "{count} Dateien"
 #: app/components/places-tree.tsx
 msgid "{count} to do"
 msgstr "{count} offen"
-
-#: app/components/places-tree.tsx
-msgid "{count} to file"
-msgstr "{count} einzuordnen"
-
-#: app/components/places-tree.tsx
-msgid "{count} to name"
-msgstr "{count} zu benennen"
 
 #: app/components/reset-fresh-dialog.tsx
 msgid "{decided, plural, one { — # file has one set} other { — # files have one set}}"
@@ -472,10 +477,6 @@ msgstr "{label}, Taste von {tool} ändern"
 msgid "{linked} and everything in it stays on the storage, and so does any link handed out of it"
 msgstr "{linked} und alles darin bleibt auf dem Speicher, ebenso jeder daraus vergebene Link"
 
-#: app/components/upload-dialog.tsx
-msgid "{links, plural, one {one share link} other {# share links}}"
-msgstr "{links, plural, one {ein Freigabelink} other {# Freigabelinks}}"
-
 #: app/components/file-browser.tsx
 msgid "{local} to process"
 msgstr "{local} aufzubereiten"
@@ -540,6 +541,10 @@ msgstr "{onStorage, plural, one {# dieser Dateien liegt auch auf dem Speicher, d
 #: app/components/place-head.tsx
 msgid "{onStorage} of {total} on the storage"
 msgstr "{onStorage} von {total} auf dem Speicher"
+
+#: app/components/places-tree.tsx
+msgid "{openMontages} to do"
+msgstr "{openMontages} offen"
 
 #: app/helpers/notes.ts
 msgid "{passedOver} already there"
@@ -607,10 +612,6 @@ msgstr "{skipped} schon hier"
 msgid "{skipped} already on the storage"
 msgstr "{skipped} schon auf dem Speicher"
 
-#: app/components/upload-dialog.tsx
-msgid "{staying, plural, one {# item stays on this machine} other {# items stay on this machine}}"
-msgstr "{staying, plural, one {# Element bleibt auf diesem Rechner} other {# Elemente bleiben auf diesem Rechner}}"
-
 #: app/components/disconnect-dialog.tsx
 msgid "{storage} is connected."
 msgstr "{storage} ist verbunden."
@@ -644,9 +645,9 @@ msgstr "{title} · {0, plural, one {# Video} other {# Videos}}"
 msgid "{toEdit} to edit"
 msgstr "{toEdit} zu schneiden"
 
-#: app/components/upload-dialog.tsx
-msgid "{toMake, plural, one {# zip to make} other {# zips to make}}"
-msgstr "{toMake, plural, one {# ZIP zu erstellen} other {# ZIPs zu erstellen}}"
+#: app/components/places-tree.tsx
+msgid "{toFile} to file"
+msgstr "{toFile} einzuordnen"
 
 #: app/components/place-head.tsx
 msgid "{toProcess, plural, one {# file needs processing} other {# files need processing}}"
@@ -665,6 +666,7 @@ msgid "{toUpload} to upload"
 msgstr "{toUpload} hochzuladen"
 
 #: app/components/place-head.tsx
+#: app/components/places-tree.tsx
 msgid "{unnamed} to name"
 msgstr "{unnamed} zu benennen"
 
@@ -713,14 +715,17 @@ msgstr "{working} — ein anderer Ordner stoppt es jetzt, deshalb fragt SkyDock 
 msgid "{wrong} not done"
 msgstr "{wrong} nicht erledigt"
 
+#: app/components/upload-zips.tsx
+msgid "{zips, plural, one {in # zip} other {in # zips}}"
+msgstr "{zips, plural, one {in # ZIP} other {in # ZIPs}}"
+
 #: app/components/shortcuts-dialog.tsx
 msgid "↑ ↓"
 msgstr "↑ ↓"
 
-#. placeholder {0}: files.length - SHOWN
-#: app/components/upload-dialog.tsx
-msgid "+ {0} more"
-msgstr "+ {0} weitere"
+#: app/components/upload-parts.tsx
+msgid "+ {more} more"
+msgstr "+ {more} weitere"
 
 #: app/components/montage-card.tsx
 msgid "+ {more} more — show all"
@@ -971,11 +976,11 @@ msgstr "Clip hinzufügen …"
 msgid "Add a crossfade from {0} into {1}"
 msgstr "Überblendung von {0} zu {1} hinzufügen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "Add a destination"
 msgstr "Ziel hinzufügen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "Add a destination, then drag what should go there onto it."
 msgstr "Ein Ziel hinzufügen und dann hineinziehen, was dorthin soll."
 
@@ -1015,7 +1020,7 @@ msgstr "einen Text am Abspielkopf hinzufügen"
 msgid "Add all photos"
 msgstr "Alle Fotos hinzufügen"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Add link"
 msgstr "Link hinzufügen"
 
@@ -1201,7 +1206,7 @@ msgstr "Papierkorb"
 msgid "Black background"
 msgstr "Schwarzer Hintergrund"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 #: app/components/film-editor.tsx
 msgid "Bold"
 msgstr "Fett"
@@ -1453,7 +1458,7 @@ msgstr "Einen Ordner wählen…"
 msgid "Choose another folder…"
 msgstr "Anderen Ordner wählen…"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "choose its folder on the storage"
 msgstr "Ordner auf dem Speicher wählen"
 
@@ -2130,7 +2135,7 @@ msgstr "Zieh Clips von links auf die Zeitleiste, um den Film zu beginnen."
 msgid "Drag one onto a destination in the sidebar — or open it and press Move to…"
 msgstr "Ziehe einen auf ein Ziel in der Seitenleiste — oder öffne ihn und wähle Verschieben nach…"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Drag onto a zip, or press one to make a new zip."
 msgstr "Auf ein Zip ziehen oder eines drücken, um ein neues Zip zu machen."
 
@@ -2174,15 +2179,15 @@ msgstr "Leg hier einen Sprung oder Dateien ab, um eine Montage zu erstellen — 
 msgid "Drop files here"
 msgstr "Dateien hier ablegen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "drop here"
 msgstr "hier ablegen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Drop here to make another zip"
 msgstr "Hier ablegen für ein weiteres ZIP"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Drop here: it makes a zip"
 msgstr "Hier ablegen: daraus wird ein ZIP"
 
@@ -2269,7 +2274,7 @@ msgstr "{0} mailen…"
 msgid "Email {firstname}…"
 msgstr "{firstname} mailen…"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Email preview"
 msgstr "E-Mail-Vorschau"
 
@@ -2310,7 +2315,7 @@ msgstr "Clip an der Abspielposition beenden"
 msgid "End the follow here"
 msgstr "Verfolgung hier beenden"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Ends with"
 msgstr "Endet auf"
 
@@ -2978,6 +2983,18 @@ msgstr "Wie groß das ganze Board gezeichnet wird — oder ⌘/Strg mit + und �
 msgid "How files are shown"
 msgstr "Darstellung der Dateien"
 
+#: app/components/email-preview.tsx
+msgid "how long the film runs, empty with no film"
+msgstr "wie lange der Film dauert, leer ohne Film"
+
+#: app/components/email-preview.tsx
+msgid "how many clips, empty with none"
+msgstr "wie viele Clips, leer ohne Clip"
+
+#: app/components/email-preview.tsx
+msgid "how many photos, empty with none"
+msgstr "wie viele Fotos, leer ohne Foto"
+
 #: app/components/film-editor.tsx
 #: app/components/film-timeline.tsx
 msgid "Images"
@@ -3030,7 +3047,7 @@ msgstr "Im Player des Rechners"
 msgid "in the plane"
 msgstr "im Flugzeug"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "In the project folder"
 msgstr "Im Projektordner"
 
@@ -3043,7 +3060,7 @@ msgid "Inside"
 msgstr "Enthalten"
 
 #. placeholder {0}: item.name
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "Inside {0}"
 msgstr "In {0}"
 
@@ -3085,7 +3102,7 @@ msgstr "Sie wurde vergessen, oder das ist eine Adresse von einem anderen Rechner
 msgid "It was not sent after all"
 msgstr "Sie wurde doch nicht gesendet"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Italic"
 msgstr "Kursiv"
 
@@ -3289,10 +3306,9 @@ msgstr "dauert {lasts}"
 msgid "Leave {0} out — the rest carries on"
 msgstr "{0} auslassen — der Rest läuft weiter"
 
-#. placeholder {0}: p.name
-#: app/components/upload-dialog.tsx
-msgid "Leave {0} out of this upload"
-msgstr "{0} aus diesem Upload nehmen"
+#: app/components/upload-places.tsx
+msgid "Leave {name} out of this upload"
+msgstr "{name} aus diesem Upload nehmen"
 
 #: app/components/preview-stage.tsx
 msgid "Leave full screen (Esc)"
@@ -3344,13 +3360,13 @@ msgid "Light"
 msgstr "Hell"
 
 #: app/components/delivered-list.tsx
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 #: app/components/montage-panel.tsx
 #: app/components/montage-view.tsx
 msgid "Link"
 msgstr "Link"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Link address"
 msgstr "Linkadresse"
 
@@ -3362,7 +3378,7 @@ msgstr "Link gesendet"
 msgid "Linked to Camera sound"
 msgstr "Mit dem Kameraton verbunden"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "List"
 msgstr "Liste"
 
@@ -3429,7 +3445,7 @@ msgstr "Lose in Neue Dateien"
 msgid "Lower third"
 msgstr "Bauchbinde"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "lowercase letters, digits and - only"
 msgstr "nur Kleinbuchstaben, Ziffern und -"
 
@@ -3489,7 +3505,7 @@ msgstr "Das Bild länger oder kürzer machen"
 msgid "Make the text longer or shorter"
 msgstr "Text verlängern oder kürzen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Make the zips"
 msgstr "ZIPs erstellen"
 
@@ -3714,7 +3730,7 @@ msgstr "Kameraton stummschalten"
 msgid "Name"
 msgstr "Name"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Name ends with"
 msgstr "Name endet mit"
 
@@ -3726,7 +3742,7 @@ msgstr "Montage benennen"
 msgid "name@example.com — or type it in Gmail"
 msgstr "name@example.com — oder in Gmail eingeben"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Named {stem}.….zip — you choose the end, or none."
 msgstr "Heißt {stem}.….zip — das Ende wählst du, oder keines."
 
@@ -3777,7 +3793,7 @@ msgstr "Bei keinem Clip dieses Sprungs wurde ein Absprung gefunden — kürze si
 msgid "No clip matches that."
 msgstr "Kein Clip passt dazu."
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "No destination yet."
 msgstr "Noch kein Ziel."
 
@@ -3789,7 +3805,7 @@ msgstr "Kein Absprung gefunden — nichts, woran sich ein Schnitt festmachen lä
 msgid "No files yet"
 msgstr "Noch keine Dateien"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "No film rendered yet — render it first."
 msgstr "Noch kein Film gerendert — rendere ihn zuerst."
 
@@ -4043,7 +4059,7 @@ msgstr "Nichts ausgewählt"
 msgid "Nothing there is a video or a photo SkyDock can show."
 msgstr "Nichts davon ist ein Video oder Foto, das SkyDock zeigen kann."
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "nothing this montage has"
 msgstr "nichts, was diese Montage hat"
 
@@ -4284,11 +4300,11 @@ msgstr "Original"
 msgid "Original"
 msgstr "Original"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-parts.tsx
 msgid "Original photos"
 msgstr "Originalfotos"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-parts.tsx
 msgid "Original videos"
 msgstr "Originalvideos"
 
@@ -4430,7 +4446,7 @@ msgstr "Auswahl"
 msgid "Picture"
 msgstr "Bild"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Plain text"
 msgstr "Nur Text"
 
@@ -4498,7 +4514,7 @@ msgstr "auf ein Zip klicken, um hineinzusehen"
 msgid "Press the new key for {capturing}. Esc cancels."
 msgstr "Drücken Sie die neue Taste für {capturing}. Esc bricht ab."
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "press to put it in a new zip"
 msgstr "drücken, um es in ein neues Zip zu legen"
 
@@ -4561,7 +4577,7 @@ msgstr "Aufbereitung abgebrochen. Was fertig war, bleibt; der Rest muss erneut a
 msgid "Processing…"
 msgstr "Wird aufbereitet…"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "Project folder"
 msgstr "Projektordner"
 
@@ -4619,11 +4635,11 @@ msgstr "Alle Fotos, die noch nicht im Film sind, ans Ende setzen"
 msgid "Put Fresh files back — the times alone, or everything as just scanned. Asks which first."
 msgstr "Neue Dateien zurücksetzen — nur die Zeiten oder alles wie frisch eingelesen. Fragt vorher, was davon."
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Put in a variable"
 msgstr "Variable einfügen"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Put in a variable…"
 msgstr "Variable einfügen…"
 
@@ -4738,7 +4754,7 @@ msgstr "{counted} aus {from} entfernen?"
 msgid "Remove {counted}?"
 msgstr "{counted} entfernen?"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Remove {name}"
 msgstr "{name} entfernen"
 
@@ -5065,7 +5081,7 @@ msgstr "\"Auswählen (das Werkzeug, in dem der Editor immer ist)"
 msgid "Select its {0, plural, one {# file} other {# files}}"
 msgstr "Seine {0, plural, one {# Datei} other {# Dateien}} auswählen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Send {name}"
 msgstr "{name} senden"
 
@@ -5087,12 +5103,12 @@ msgid "Sending"
 msgstr "Hochladen"
 
 #: app/components/email-dialog.tsx
-msgid "Sent {sentOn}"
-msgstr "Gesendet am {sentOn}"
+msgid "Sent {on}"
+msgstr "Gesendet am {on}"
 
 #: app/components/email-dialog.tsx
-msgid "Sent {sentOn} to {sentTo}"
-msgstr "Am {sentOn} an {sentTo} gesendet"
+msgid "Sent {on} to {to}"
+msgstr "Am {on} an {to} gesendet"
 
 #: app/components/email-dialog.tsx
 msgid "Sent it?"
@@ -5114,7 +5130,7 @@ msgstr "Als fertig markieren und unverändert hier behalten — nichts wird hoch
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "share link"
 msgstr "Freigabelink"
 
@@ -5218,7 +5234,7 @@ msgstr "Diesen Ordner im Web-Interface des Speichers anzeigen, in einem neuen Ta
 msgid "Show what is inside"
 msgstr "Den Inhalt anzeigen"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Shown as it will arrive — write in it; the signature stays for every email"
 msgstr "So gezeigt, wie sie ankommt — schreib direkt hinein; die Signatur bleibt für jede E-Mail"
 
@@ -5466,11 +5482,11 @@ msgstr "nur im Speicher"
 msgid "Stored"
 msgstr "Gespeichert"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "Straight in"
 msgstr "Direkt hinein"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Style"
 msgstr "Stil"
 
@@ -5491,13 +5507,9 @@ msgid "Tab moves between the controls"
 msgstr "Tab wechselt zwischen den Bedienelementen"
 
 #. placeholder {0}: item.name
-#. placeholder {1}: p.name
-#: app/components/upload-dialog.tsx
-msgid "Take {0} out of {1}"
-msgstr "{0} aus {1} nehmen"
-
 #. placeholder {0}: partName(part)
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
+#: app/components/upload-zips.tsx
 msgid "Take {0} out of {name}"
 msgstr "{0} aus {name} nehmen"
 
@@ -5642,11 +5654,15 @@ msgstr "Die Überblendung mit dem vorherigen Clip blendet diesen Clip schon ein.
 msgid "The crossfade with the previous piece already fades this piece in."
 msgstr "Die Überblendung mit dem vorherigen Stück blendet dieses Stück schon ein."
 
+#: app/components/email-preview.tsx
+msgid "the day of the jump, in words"
+msgstr "der Tag des Sprungs, ausgeschrieben"
+
 #: app/helpers/parcels.ts
 msgid "the edit"
 msgstr "der Schnitt"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-parts.tsx
 msgid "The edit"
 msgstr "Der Schnitt"
 
@@ -5779,13 +5795,17 @@ msgstr "Die Mail wurde von hier aus im Mailprogramm geöffnet. Sag Bescheid, sob
 msgid "The marks have not been found yet."
 msgstr "Die Marken wurden noch nicht gefunden."
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-parts.tsx
 msgid "The montage"
 msgstr "Die Montage"
 
 #: app/components/start-again-dialog.tsx
 msgid "The montage is no longer held by that edit. The film editor starts again from the clips laid end to end."
 msgstr "Die Montage wird von diesem Schnitt nicht mehr gehalten. Der Filmeditor beginnt wieder mit den aneinandergereihten Clips."
+
+#: app/components/email-preview.tsx
+msgid "the montage’s name"
+msgstr "der Name der Montage"
 
 #: app/components/film-editor.tsx
 msgid "The music could not be brought in."
@@ -5864,7 +5884,7 @@ msgstr "Der Proxy konnte nicht erstellt werden: {reason}. Er wird beim nächsten
 msgid "the rendered film ({filmSize})"
 msgstr "der gerenderte Film ({filmSize})"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "The same one can go into several zips."
 msgstr "Dasselbe kann in mehrere Zips."
 
@@ -5941,6 +5961,14 @@ msgstr "Der Arbeitsordner konnte nicht durchsucht werden"
 #: app/components/film-templates-dialog.tsx
 msgid "The zip of a film template"
 msgstr "Die Zip-Datei einer Filmvorlage"
+
+#: app/components/email-preview.tsx
+msgid "their first name"
+msgstr "der Vorname"
+
+#: app/components/email-preview.tsx
+msgid "their last name"
+msgstr "der Nachname"
 
 #: app/components/board-header.tsx
 msgid "Theme"
@@ -6049,6 +6077,10 @@ msgstr "Dieser Rechner"
 #: app/components/disconnect-dialog.tsx
 msgid "this machine forgets the connection"
 msgstr "dieser Rechner vergisst die Verbindung"
+
+#: app/components/file-status.tsx
+msgid "This montage was freed from this machine — nothing of it is here to change."
+msgstr "Diese Montage wurde auf diesem Rechner freigegeben — nichts davon ist mehr hier, um es zu ändern."
 
 #: app/components/board-header.tsx
 msgid "Thumbnail size"
@@ -6513,6 +6545,10 @@ msgstr "Der Inhalt des Papierkorbs konnte nicht gelesen werden."
 msgid "What is on the camera could not be read."
 msgstr "Der Inhalt der Kamera konnte nicht gelesen werden."
 
+#: app/components/email-preview.tsx
+msgid "what is ready, “Ta vidéo et tes photos”, as there are"
+msgstr "was bereit ist, „Ta vidéo et tes photos“, je nachdem, was es gibt"
+
 #: app/components/disconnect-dialog.tsx
 msgid "what is up there stops being listed here, so nothing can be uploaded, freed or played from the storage until it is connected again"
 msgstr "was oben liegt, wird hier nicht mehr aufgeführt, also kann nichts hochgeladen, freigegeben oder vom Speicher abgespielt werden, bis er wieder verbunden ist"
@@ -6554,12 +6590,11 @@ msgstr "Wann hat der zusammengeführte Sprung begonnen? Jede Datei verschiebt si
 msgid "When it is connected again, SkyDock checks it for new files. What was copied from it stays on this machine either way."
 msgstr "Sobald sie wieder verbunden ist, sucht SkyDock nach neuen Dateien. Was davon kopiert wurde, bleibt in jedem Fall auf diesem Rechner."
 
-#. placeholder {0}: p.name
-#: app/components/upload-dialog.tsx
-msgid "Where in {0}"
-msgstr "Wo in {0}"
+#: app/components/upload-places.tsx
+msgid "Where in {name}"
+msgstr "Wo in {name}"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "Where it goes"
 msgstr "Wohin es geht"
 
@@ -6677,7 +6712,7 @@ msgstr "wird gezippt"
 msgid "Zipping"
 msgstr "Zippen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Zips"
 msgstr "ZIPs"
 

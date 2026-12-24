@@ -1,5 +1,4 @@
-import type { ProxyFact } from '@skydock/scripts'
-import type { ManifestFile } from './types'
+import type { ManifestFile, ProxyFact } from '@skydock/scripts'
 import { getPictureUrl } from './utils'
 
 const MOST = 5

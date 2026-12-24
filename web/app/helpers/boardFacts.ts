@@ -12,7 +12,7 @@ import {
   startOfFiles
 } from '@skydock/scripts/client'
 import type { Passenger } from '../components/montage-card'
-import type { ManifestFile, ManifestGroup } from '../components/types'
+import type { ManifestFile, ManifestGroup } from '@skydock/scripts'
 import { shortDate } from '../components/utils'
 import { filesOf } from './board'
 import type { Board } from './board'
@@ -25,6 +25,7 @@ import { fileFacts } from './status'
 type Found = { key: string; label: string; where: string; at: Place; fileId?: string }
 
 const FOUND_AT_MOST = 12
+const SHORTEST_SEARCH = 2
 
 const boardFacts = (board: Board) => {
   const { groups, destinations, montages, outputs, storage } = board
@@ -101,7 +102,7 @@ const boardFacts = (board: Board) => {
 
   const find = (query: string): Found[] => {
     const q = query.trim().toLowerCase()
-    if (q.length < 2) return []
+    if (q.length < SHORTEST_SEARCH) return []
     const known: Found[] = [
       ...passengers.map(passengerName).map((name) => ({
         key: `pax:${name}`,
@@ -151,5 +152,5 @@ const boardFacts = (board: Board) => {
   }
 }
 
-export { boardFacts }
+export { SHORTEST_SEARCH, boardFacts }
 export type { Found }

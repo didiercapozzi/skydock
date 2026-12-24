@@ -124,17 +124,12 @@ const Entry = ({
             </span>
           </span>
           <span className={`flex-none text-micro font-semibold ${tone}`}>{word}</span>
-          <svg
-            aria-hidden='true'
-            viewBox='0 0 16 16'
-            className={`h-3.5 w-3.5 flex-none text-ink-3 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
-            fill='none'
-            stroke='currentColor'
-            strokeWidth='1.8'
-            strokeLinecap='round'
-            strokeLinejoin='round'>
-            <path d='M4 6l4 4 4-4' />
-          </svg>
+          <Icon
+            name='chevron'
+            size={14}
+            weight={2.7}
+            className={`text-ink-3 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+          />
         </button>
         <button
           type='button'

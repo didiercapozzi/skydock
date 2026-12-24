@@ -161,6 +161,7 @@ const INK_2 = '#545e6b'
 type EmailFacts = {
   firstname: string
   lastname: string
+  greets?: boolean
   day: string
   videos: number
   photos: number
@@ -179,18 +180,18 @@ const lengthInFrench = (seconds: number) => {
 }
 
 const EMAIL_VARIABLES = [
-  { name: 'prénom', about: 'their first name' },
-  { name: 'nom', about: 'their last name' },
-  { name: 'montage', about: 'the montage’s name' },
-  { name: 'date', about: 'the day of the jump, in words' },
-  { name: 'contenu', about: '“Ta vidéo et tes photos”, as there are' },
-  { name: 'prêt', about: '“est prête” or “sont prêtes”, agreeing with it' },
-  { name: 'vidéos', about: 'how many clips, empty with none' },
-  { name: 'photos', about: 'how many photos, empty with none' },
-  { name: 'durée', about: 'how long the film runs, empty with no film' }
+  'prénom',
+  'nom',
+  'montage',
+  'date',
+  'contenu',
+  'prêt',
+  'vidéos',
+  'photos',
+  'durée'
 ] as const
 
-type EmailVariable = (typeof EMAIL_VARIABLES)[number]['name']
+type EmailVariable = (typeof EMAIL_VARIABLES)[number]
 
 const variablesOf = (
   facts: EmailFacts,
@@ -198,6 +199,9 @@ const variablesOf = (
 ): Record<EmailVariable, string> => {
   const film = facts.videos > 0
   const words = WORDS[lang]
+  const greets = facts.greets ?? true
+  const firstname = facts.firstname.trim()
+  const lastname = facts.lastname.trim()
   const what = film
     ? facts.photos > 0
       ? words.what.both
@@ -206,9 +210,9 @@ const variablesOf = (
       ? words.what.photos
       : words.what.none
   return {
-    prénom: facts.firstname.trim(),
-    nom: facts.lastname.trim(),
-    montage: `${facts.firstname.trim()} ${facts.lastname.trim()}`.trim(),
+    prénom: greets ? firstname : '',
+    nom: greets ? lastname : '',
+    montage: `${firstname} ${lastname}`.trim(),
     date: dayInWords(facts.day, lang),
     contenu: what,
     prêt: film && facts.photos === 0 ? words.ready.one : words.ready.many,
@@ -285,7 +289,7 @@ const fillEmailTemplate = (
 ) => {
   const values = variablesOf(facts, lang)
   const body = template.body
-    .replace(/<(p|li)>(.*?)<\/\1>/g, (line: string) => (saysNothing(line, values) ? '' : line))
+    .replace(/<(p|li)>(.*?)<\/\1>/gs, (line: string) => (saysNothing(line, values) ? '' : line))
     .replace(/<(ul|ol)><\/\1>/g, '')
   const oneLine = (text: string) =>
     fill(text, values, (v) => v)
@@ -297,8 +301,6 @@ const fillEmailTemplate = (
     body: fill(body, values, escapeHtml)
   }
 }
-
-const defaultPassengerEmail = (facts: EmailFacts) => fillEmailTemplate(DEFAULT_TEMPLATE, facts)
 
 const markVariables = (html: string) =>
   html.replace(
@@ -381,7 +383,6 @@ export {
   asEmailHtml,
   DEFAULT_TEMPLATE,
   DEFAULT_TEMPLATES,
-  defaultPassengerEmail,
   EMAIL_VARIABLES,
   fillEmailTemplate,
   kickerOf,
@@ -393,4 +394,4 @@ export {
   renderPassengerEmail,
   textOfEmailHtml
 }
-export type { EmailFacts, EmailLanguage, EmailTemplate }
+export type { EmailFacts, EmailLanguage, EmailTemplate, EmailVariable }

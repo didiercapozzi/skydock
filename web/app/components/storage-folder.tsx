@@ -4,7 +4,9 @@ import type {
   StorageFile,
   StorageFolder as StorageListing
 } from '../../../packages/skydock-scripts/src/storageEntry'
+import { copyText } from '../helpers/clipboard'
 import { parcelOfFolder } from '../helpers/parcels'
+import { useCopied } from '../hooks/useCopied'
 import { Empty, Problem } from './blurbs'
 import { Mini } from './buttons'
 import { Icon } from './icons'
@@ -12,12 +14,9 @@ import { Modal } from './modal'
 import { ParcelCards } from './montage-card'
 import type { ItemActions } from './montage-card'
 import { Menu, MenuItem } from './settings-menu'
-import { copyText } from './share-link'
 
 type OnLink = (path: string, make: boolean) => unknown
 type OnBringBack = (file: StorageFile) => void
-
-const COPIED_MS = 1500
 
 const storageFileUrl = (filePath: string) =>
   `/api/storage-file${filePath.split('/').map(encodeURIComponent).join('/')}`
@@ -49,18 +48,13 @@ const StoragePlayer = ({ file, onClose }: { file: StorageFile; onClose: () => vo
 )
 
 const LinkMark = ({ shareUrl }: { shareUrl: string }) => {
-  const [copied, setCopied] = useState(false)
-  const copy = async () => {
-    if (!(await copyText(shareUrl))) return
-    setCopied(true)
-    setTimeout(() => setCopied(false), COPIED_MS)
-  }
+  const { copied, copy } = useCopied()
   return (
     <button
       type='button'
       aria-label={t`Copy the link`}
       title={shareUrl}
-      onClick={() => void copy()}
+      onClick={() => void copy(shareUrl, copyText(shareUrl))}
       className='inline-flex size-control-sm cursor-pointer items-center justify-center rounded-corner border-0 bg-transparent p-0 hover:bg-well'>
       <Icon
         name={copied ? 'check' : 'link'}

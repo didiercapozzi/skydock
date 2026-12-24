@@ -7,7 +7,7 @@ import {
   passengerName,
   montageUploadKey
 } from '@skydock/scripts/client'
-import type { Busy, MontageFact } from '@skydock/scripts'
+import type { Busy, ManifestFile, ManifestGroup, MontageFact } from '@skydock/scripts'
 import { useState } from 'react'
 import { Go, Mini } from './buttons'
 import { kindOf } from './file-list'
@@ -16,8 +16,7 @@ import { dsmFolderUrl } from '../helpers/dsm'
 import { heldNote } from '../helpers/notes'
 import type { Inside, Parcel, ParcelItem } from '../helpers/parcels'
 import { LinkButtons } from './share-link'
-import { formatFilmSize, getFileUrl, getPictureUrl, hhmm, pad } from './utils'
-import type { ManifestFile, ManifestGroup } from './types'
+import { formatFilmSize, getFileUrl, getPictureUrl, hhmm, localeDate, pad } from './utils'
 
 type Passenger = NonNullable<ManifestGroup['passenger']>
 
@@ -646,7 +645,7 @@ const ParcelCards = ({
 
 const GoneFromStorage = ({ gone, at }: { gone: { remotePath: string }[]; at?: number }) => {
   if (gone.length === 0) return null
-  const uploadedOn = at ? new Date(at * 1000).toLocaleDateString('de-CH') : ''
+  const uploadedOn = at ? localeDate(at) : ''
   return (
     <p className='mt-2.5 mb-0 rounded-corner bg-changed-soft px-3.5 py-2.5 text-body text-changed'>
       {at ? t`Uploaded ${uploadedOn}, but ` : ''}

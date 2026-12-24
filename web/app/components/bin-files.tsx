@@ -6,9 +6,8 @@ import { routingEngine } from '../helpers/routing'
 import { usePicked } from '../hooks/usePicked'
 import { useLoaded } from '../hooks/useLoaded'
 import { Go } from './buttons'
-import { Empty, Looking, Problem } from './blurbs'
+import { Aside, Empty, Looking, Problem } from './blurbs'
 import { FileGroup, FileRow, FileThumb, pickLabel } from './file-row'
-import { Icon } from './icons'
 import { Spacer } from './modal'
 import { dateLabel, formatSize, hhmm } from './utils'
 
@@ -101,17 +100,12 @@ const BinFiles = ({
         </Go>
       </div>
       {answered && (
-        <p className='m-0 flex items-center gap-2.5 rounded-corner bg-well px-3 py-2 text-body font-medium text-ink-2'>
-          <Icon
-            name='bin'
-            size={14}
-            className='text-ink-3'
-          />
+        <Aside icon='bin'>
           <span className='min-w-0'>
             {t`SkyDock never empties the bin. To delete these files for good, remove them yourself from`}{' '}
             <code className='font-mono text-small break-all text-ink'>{answered.dir}</code>
           </span>
-        </p>
+        </Aside>
       )}
       {problem && <Problem>{problem}</Problem>}
       {answered === null && !problem ? (

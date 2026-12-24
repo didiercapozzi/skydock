@@ -9,6 +9,7 @@ import type { Found } from './find-anything'
 import { WindowControls } from './window-bar'
 import { Spinner } from './pending'
 import { Icon } from './icons'
+import type { IconName } from './icons'
 import { MenuItem, SettingsMenu, SettingsRow, TOOL } from './settings-menu'
 import { setFileView, useFileView } from '../hooks/useFileView'
 import { useJobs } from '../hooks/liveStore'
@@ -46,7 +47,7 @@ const said = <T extends string>(options: readonly (readonly [T, MessageDescripto
 
 type NasLink = {
   label: string
-  mark?: string
+  icon?: IconName
   title?: string
   disabled?: boolean
   onClick: () => void
@@ -259,29 +260,23 @@ const StatusBar = ({
           <button
             key={link.label}
             type='button'
-            aria-label={link.mark ? link.label : undefined}
+            aria-label={link.icon && link.label}
             title={link.title ?? link.label}
             disabled={link.disabled}
             onClick={link.onClick}
             className={
-              link.mark
+              link.icon
                 ? 'grid size-mark place-items-center rounded-corner text-ink-2 hover:bg-line hover:text-ink disabled:opacity-40'
                 : 'text-accent-ink hover:underline disabled:opacity-60 disabled:no-underline'
             }>
-            {link.mark === '⟳' ? (
+            {link.icon ? (
               <Icon
-                name='scan'
-                size={12}
-                weight={2}
-              />
-            ) : link.mark === '⏻' ? (
-              <Icon
-                name='eject'
+                name={link.icon}
                 size={12}
                 weight={2}
               />
             ) : (
-              (link.mark ?? link.label)
+              link.label
             )}
           </button>
         ))}

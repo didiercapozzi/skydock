@@ -1,6 +1,8 @@
 import { leftWords, useTimeLeft } from '../hooks/useTimeLeft'
 import { plural, t } from '@lingui/core/macro'
 import { useState } from 'react'
+import type { JobRow } from '@skydock/scripts'
+import { refusalOf } from '../../../packages/ui/forms'
 import { dsmFolderUrl } from '../helpers/dsm'
 import { routingEngine } from '../helpers/routing'
 import { liveJobs, useJobs } from '../hooks/liveStore'
@@ -247,7 +249,7 @@ const rowsOf = (job: Job, looks: Looks, dsmHost?: string | null): ProgressRow[] 
           ...(job.type === 'import' &&
           job.stage === 'working' &&
           (row.at === 'later' || row.at === 'now')
-            ? { cancel: () => stopImport(job.id, row.key) }
+            ? { cancel: () => void stopImport(job.id, row.key) }
             : {}),
           tint: looks.doneFirst ? row.at === 'done' : undefined
         }))
@@ -259,87 +261,108 @@ const rowsOf = (job: Job, looks: Looks, dsmHost?: string | null): ProgressRow[] 
     : made
 }
 
-const partOf = (job: Job) =>
-  job.rows.length > 0
-    ? job.rows.reduce(
-        (n, row) => n + (row.at === 'now' ? (row.part ?? 0) : row.at === 'later' ? 0 : 1),
-        0
-      ) / job.rows.length
-    : job.total > 0
-      ? job.done / job.total
-      : 0
+const partOf = ({ rows, done, total }: Job) => {
+  if (rows.length === 0) return total > 0 ? done / total : 0
+  const sized = rows.some(({ size }) => size > 0)
+  const weightOf = ({ size }: JobRow) => (sized ? size : 1)
+  const whole = rows.reduce((sum, row) => sum + weightOf(row), 0)
+  const through = rows.reduce(
+    (sum, row) =>
+      sum + weightOf(row) * (row.at === 'now' ? (row.part ?? 0) : row.at === 'later' ? 0 : 1),
+    0
+  )
+  return through / whole
+}
 
-type Stop = { run: () => void; word: string; busy: string; title: string }
+const countOf = ({ done, total, rows: known }: Job, rows: ProgressRow[]) => {
+  if (known.length === 0) return `${done}/${total}`
+  const now = rows.findIndex(({ at }) => at === 'now')
+  const at = now === -1 ? rows.filter((row) => row.at !== 'later').length : now
+  return `${Math.min(at + 1, rows.length)}/${rows.length}`
+}
 
-const StopButton = ({ stop }: { stop: Stop }) => {
+type Stop = { ask: () => Promise<boolean>; word: string; busy: string; title: string }
+
+const StopButton = ({ stop: { ask, word, busy, title } }: { stop: Stop }) => {
   const [stopping, setStopping] = useState(false)
+  const stop = async () => {
+    setStopping(true)
+    if (!(await ask())) setStopping(false)
+  }
   return (
     <Mini
       disabled={stopping}
-      title={stop.title}
-      onClick={() => {
-        setStopping(true)
-        stop.run()
-      }}>
-      {stopping ? stop.busy : stop.word}
+      title={title}
+      onClick={() => void stop()}>
+      {stopping ? busy : word}
     </Mini>
   )
 }
 
-const cancelling = (actionArgs: ActionData, title: string): Stop => ({
-  run: () => void routingEngine.action({ url: '/api/manifest', actionArgs }).catch(() => null),
-  word: t`Cancel`,
-  busy: t`Cancelling…`,
-  title
-})
+const accepted = (asked: Promise<unknown>) =>
+  asked.then(
+    (answer) => refusalOf(answer, '') === null,
+    () => false
+  )
+
+const cancel = (actionArgs: ActionData) =>
+  accepted(routingEngine.action({ url: '/api/manifest', actionArgs }))
 
 const stopImport = (job: string, key?: string) =>
-  void fetch(`/api/import?${new URLSearchParams({ cancel: '1', job, ...(key ? { key } : {}) })}`, {
+  fetch(`/api/import?${new URLSearchParams({ cancel: '1', job, ...(key ? { key } : {}) })}`, {
     method: 'POST'
-  }).catch(() => null)
+  }).then(
+    ({ ok }) => ok,
+    () => false
+  )
 
-const stopOf = ({ type, id, groupIds }: Job): Stop | null =>
-  type === 'import'
-    ? {
-        run: () => stopImport(id),
-        word: t`Cancel`,
-        busy: t`Cancelling…`,
+const stopOf = ({ type, id, groupIds }: Job): Stop | null => {
+  const words = { word: t`Cancel`, busy: t`Cancelling…` }
+  switch (type) {
+    case 'import':
+      return {
+        ...words,
+        ask: () => stopImport(id),
         title: t`Cancel the whole list — what is already copied stays, the rest is left out`
       }
-    : type === 'camera-copy'
-      ? {
-          run: () =>
-            void routingEngine
-              .action({ url: '/api/camera', actionArgs: { stop: true } })
-              .catch(() => null),
-          word: t`Stop`,
-          busy: t`Stopping…`,
-          title: t`Stop after the file under way — what came across stays, the rest stays on the card`
-        }
-      : type === 'upload'
-        ? cancelling(
-            { intent: 'cancel-upload' },
-            t`Stop it now — nothing of it is recorded, and what already went up is found there next time`
-          )
-        : type === 'render'
-          ? cancelling(
-              { intent: 'cancel-render', groupId: groupIds?.[0] },
-              t`Stop this film’s render now — the film as it was before stays as it is`
-            )
-          : type === 'process'
-            ? cancelling(
-                { intent: 'cancel-process', jobId: id },
-                t`Stop it now — the copies already finished stay, and nothing of it counts as processed`
-              )
-            : null
+    case 'camera-copy':
+      return {
+        word: t`Stop`,
+        busy: t`Stopping…`,
+        ask: () =>
+          accepted(routingEngine.action({ url: '/api/camera', actionArgs: { stop: true } })),
+        title: t`Stop after the file under way — what came across stays, the rest stays on the card`
+      }
+    case 'upload':
+      return {
+        ...words,
+        ask: () => cancel({ intent: 'cancel-upload' }),
+        title: t`Stop it now — nothing of it is recorded, and what already went up is found there next time`
+      }
+    case 'render':
+      return {
+        ...words,
+        ask: () => cancel({ intent: 'cancel-render', groupId: groupIds?.[0] }),
+        title: t`Stop this film’s render now — the film as it was before stays as it is`
+      }
+    case 'process':
+      return {
+        ...words,
+        ask: () => cancel({ intent: 'cancel-process', jobId: id }),
+        title: t`Stop it now — the copies already finished stay, and nothing of it counts as processed`
+      }
+    default:
+      return null
+  }
+}
 
 const JobPanel = ({ job, dsmHost }: { job: Job; dsmHost?: string | null }) => {
   const looks = looksOf(job)
   const rows = rowsOf(job, looks, dsmHost)
   const failed = job.stage === 'failed'
   const stop = stopOf(job)
-  const finished = rows.filter((r) => r.at === 'done').length
-  const left = useTimeLeft(job.id, partOf(job), job.stage === 'working')
+  const through = partOf(job)
+  const left = useTimeLeft(job.id, through, job.stage === 'working')
   return (
     <ProgressPanel
       label={looks.aria ?? looks.title}
@@ -349,11 +372,8 @@ const JobPanel = ({ job, dsmHost }: { job: Job; dsmHost?: string | null }) => {
       barTitle={t`${job.done} of ${job.total} steps`}
       doing={looks.doing}
       rows={rows}
-      overall={partOf(job)}
-      counted={{
-        at: rows.length > 0 ? finished : job.done,
-        of: rows.length > 0 ? rows.length : job.total
-      }}
+      through={through}
+      counted={countOf(job, rows)}
       summary={
         failed ? (
           <span className='text-local'>{job.reason}</span>
@@ -368,9 +388,9 @@ const JobPanel = ({ job, dsmHost }: { job: Job; dsmHost?: string | null }) => {
           <Mini onClick={() => liveJobs.update(({ [job.id]: _put, ...rest }) => rest)}>
             {t`Dismiss`}
           </Mini>
-        ) : stop ? (
-          <StopButton stop={stop} />
-        ) : undefined
+        ) : (
+          stop && <StopButton stop={stop} />
+        )
       }
     />
   )
@@ -388,29 +408,14 @@ const JobsPanel = ({ dsmHost }: { dsmHost?: string | null }) => (
   </>
 )
 
-const bytesPartOf = (job: Job) => {
-  const total = job.rows.reduce((sum, row) => sum + row.size, 0)
-  return total > 0
-    ? job.rows.reduce(
-        (sum, row) =>
-          sum + row.size * (row.at === 'now' ? (row.part ?? 0) : row.at === 'later' ? 0 : 1),
-        0
-      ) / total
-    : partOf(job)
+const headlineOf = (job: Job) => {
+  const { icon, title } = looksOf(job)
+  return {
+    icon,
+    what:
+      job.type === 'camera-copy' ? t`${job.label} · copying ${job.done} of ${job.total}` : title,
+    part: partOf(job)
+  }
 }
 
-const headlineOf = (job: Job) => ({
-  icon: looksOf(job).icon,
-  what:
-    job.type === 'camera-copy'
-      ? t`${job.label} · copying ${job.done} of ${job.total}`
-      : looksOf(job).title,
-  part:
-    job.type === 'upload'
-      ? bytesPartOf(job)
-      : job.total > 0 && job.type === 'camera-copy'
-        ? job.done / job.total
-        : partOf(job)
-})
-
-export { bytesPartOf, headlineOf, JobsPanel, looksOf, partOf, StopButton, stopOf }
+export { headlineOf, JobsPanel, looksOf, partOf, StopButton, stopOf }

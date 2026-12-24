@@ -1,19 +1,15 @@
 import { t } from '@lingui/core/macro'
-import { useEffect, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useRef, useState } from 'react'
+import { SHORTEST_SEARCH } from '../helpers/boardFacts'
 import { Icon } from './icons'
 
 type Found = { key: string; label: string; where: string; go: () => void }
 
 const FindAnything = ({ find }: { find: (query: string) => Found[] }) => {
   const [query, setQuery] = useState('')
-  const [asked, setAsked] = useState('')
-  const typed = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const ask = (next: string) => {
-    setQuery(next)
-    if (typed.current) clearTimeout(typed.current)
-    typed.current = setTimeout(() => setAsked(next), next.trim().length < 2 ? 0 : 120)
-  }
-  const found = asked.trim().length >= 2 ? find(asked) : []
+  const asked = useDeferredValue(query)
+  const found = find(asked)
+  const looking = asked.trim().length >= SHORTEST_SEARCH
   const box = useRef<HTMLInputElement | null>(null)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -27,7 +23,7 @@ const FindAnything = ({ find }: { find: (query: string) => Found[] }) => {
   }, [])
   const go = (one: Found | undefined) => {
     if (!one) return
-    ask('')
+    setQuery('')
     one.go()
   }
   return (
@@ -40,10 +36,10 @@ const FindAnything = ({ find }: { find: (query: string) => Found[] }) => {
           value={query}
           aria-label={t`Find anything`}
           placeholder={t`Find anything`}
-          onChange={(e) => ask(e.target.value)}
+          onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') go(found[0] ?? find(query)[0])
-            if (e.key === 'Escape') ask('')
+            if (e.key === 'Enter') go(find(query)[0])
+            if (e.key === 'Escape') setQuery('')
           }}
           className='bare-input'
         />
@@ -51,7 +47,7 @@ const FindAnything = ({ find }: { find: (query: string) => Found[] }) => {
           Ctrl F
         </kbd>
       </label>
-      {asked.trim().length >= 2 && query.trim().length >= 2 && (
+      {looking && (
         <ul
           aria-label={t`Found`}
           className='absolute top-full right-0 z-50 m-0 mt-1.5 flex max-h-[60vh] w-[min(340px,calc(100vw-2rem))] list-none flex-col overflow-y-auto rounded-corner bg-pane p-1.5 shadow-float'>

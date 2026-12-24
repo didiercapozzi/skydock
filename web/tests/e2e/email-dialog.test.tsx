@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { EmailDialog } from '../../app/components/email-dialog'
+import { speak } from '../../app/i18n'
 import { cleanEmailHtml } from '../../app/helpers/emailHtml'
 import { setEmailTemplate } from '../../app/hooks/useEmailTemplate'
 import { setSignature } from '../../app/hooks/useSignature'
@@ -40,6 +41,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  speak('en')
 })
 
 const open = () =>
@@ -180,6 +182,32 @@ describe('the greeting of the email', () => {
   })
 })
 
+describe('an email drafted again', () => {
+  test('is shown as it would be copied, even when it says what it first said', async () => {
+    catchClipboard()
+    setEmailTemplate('fr', { subject: 's', body: '<p>Merci</p>' })
+    await open()
+    await userEvent.click(part('body'))
+    await userEvent.keyboard('{Control>}{End}{/Control} beaucoup')
+    await expect.element(preview().getByText('Merci beaucoup')).toBeVisible()
+
+    await userEvent.click(page.getByRole('checkbox', { name: 'Greet by first name' }))
+
+    await expect.poll(() => part('body').textContent).toBe('Merci')
+    expect(await copyEmail()).not.toContain('beaucoup')
+  })
+
+  test('names the montage even when it greets nobody', async () => {
+    setEmailTemplate('fr', { subject: 's', body: '<p>Bonjour {prénom},</p><p>Voici {montage}</p>' })
+    await open()
+    await expect.element(preview().getByText('Bonjour Luc,')).toBeVisible()
+
+    await userEvent.click(page.getByRole('checkbox', { name: 'Greet by first name' }))
+
+    await expect.poll(() => part('body').textContent).toBe('Voici Luc Favre')
+  })
+})
+
 describe('the link as a QR code', () => {
   test('is shown when asked for, and is a picture of the link', async () => {
     await open()
@@ -215,6 +243,15 @@ describe('the email template', () => {
     await userEvent.click(page.getByRole('button', { name: 'Done — back to this email' }))
 
     await expect.element(preview().getByText('Merci Luc')).toBeVisible()
+  })
+
+  test('says what each variable is, in the language SkyDock speaks', async () => {
+    speak('fr')
+    await open()
+    await userEvent.click(page.getByRole('button', { name: 'Modifier le modèle…' }))
+
+    const names = [...document.querySelectorAll('option')].map((option) => option.textContent)
+    expect(names).toContain('{prénom} — le prénom · ici « Luc »')
   })
 
   test('goes back to the first template when asked', async () => {

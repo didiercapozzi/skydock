@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { afterNote, estimatedSize } from '../../app/helpers/sizes'
-import type { ManifestFile } from '../../app/components/types'
+import type { ManifestFile } from '@skydock/scripts'
 
 const MB = 1024 * 1024
 const file = (extra: Partial<ManifestFile> = {}): ManifestFile => ({

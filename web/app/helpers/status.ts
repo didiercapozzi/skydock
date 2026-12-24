@@ -1,6 +1,5 @@
 import { fileStatus, lastSegment } from '@skydock/scripts/client'
-import type { OutputFact, RemoteListing } from '@skydock/scripts'
-import type { ManifestFile } from '../components/types'
+import type { ManifestFile, OutputFact, RemoteListing } from '@skydock/scripts'
 
 const fileFacts = ({
   outputs,

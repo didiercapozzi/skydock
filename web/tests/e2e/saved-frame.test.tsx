@@ -1,10 +1,9 @@
-import type { FrameCrop } from '@skydock/scripts'
+import type { FrameCrop, ManifestFile } from '@skydock/scripts'
 import { createElement, useState } from 'react'
 import { describe, expect, test } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { PreviewDrawer } from '../../app/components/preview-drawer'
-import type { ManifestFile } from '../../app/components/types'
 
 
 const UPRIGHT: FrameCrop = { x: 0.34, y: 0, width: 81 / 256, height: 1 }

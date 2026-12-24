@@ -5,7 +5,7 @@ import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
 import { PassengerName } from '../../app/components/montage-card'
-import type { ManifestGroup } from '../../app/components/types'
+import type { ManifestGroup } from '@skydock/scripts'
 import { boardOf, boardRoute } from './board-route'
 
 

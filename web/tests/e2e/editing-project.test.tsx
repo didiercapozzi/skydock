@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { MontageCardActions } from '../../app/components/montage-card'
-import type { ManifestGroup } from '../../app/components/types'
+import type { ManifestGroup } from '@skydock/scripts'
 
 
 const montage: ManifestGroup = {
