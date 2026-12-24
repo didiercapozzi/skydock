@@ -6,7 +6,8 @@ import { FileRow, Thumb } from './file-row'
 import { Icon } from './icons'
 import { INPUT, Modal, Spacer } from './modal'
 import type { VideoRef } from './preview-drawer'
-import type { ManifestGroup } from './types'
+import type { FileStatus } from '@skydock/scripts'
+import type { ManifestFile, ManifestGroup } from './types'
 import { VideoCropper } from './video-cropper'
 import {
   dateLabel,
@@ -33,11 +34,13 @@ const ComparisonDialog = ({
   labels,
   leftGroupId,
   rightGroupId,
+  statusOf,
   onClose,
   onMerge
 }: {
   groups: ManifestGroup[]
   labels: Map<string, string>
+  statusOf: (file: ManifestFile) => FileStatus
   leftGroupId: string
   rightGroupId: string
   onClose: () => void
@@ -193,7 +196,9 @@ const ComparisonDialog = ({
           <Spacer />
           <Mini onClick={onClose}>{t`Close`}</Mini>
           <Go
-            disabled={leftGroup.processed === true || rightGroup.processed === true}
+            disabled={[...leftGroup.files, ...rightGroup.files].some(
+              (file) => statusOf(file) !== 'local'
+            )}
             onClick={handleMergeClick}>
             {t`Merge`}
           </Go>

@@ -1,14 +1,14 @@
-import { editsOf } from './boardChange'
 import { createWriteStream } from 'node:fs'
 import { mkdir, rename, rm, stat } from 'node:fs/promises'
 import * as path from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as NodeWebStream } from 'node:stream/web'
+import { NO_EDITS } from './boardChange'
 import { computeFileId } from './fileId'
 import { dsmRequestUrl, normalizeNasPath } from './nas'
 import type { NasSession } from './nas'
-import type { Manifest, ManifestFile } from './types'
+import type { Manifest } from './types'
 
 const fetchNasFile = async (
   host: string,
@@ -51,39 +51,23 @@ const fetchNasFile = async (
   return localPath
 }
 
-const sameFileBack = (entry: ManifestFile, id: string, size: number): ManifestFile => ({
-  ...entry,
-  freed: undefined,
-  id,
-  size
-})
-
-const copyBack = (entry: ManifestFile, id: string, size: number): ManifestFile => ({
-  ...entry,
-  freed: undefined,
-  id,
-  size,
-  ...editsOf<Partial<ManifestFile>>({}),
-  processed: undefined
-})
-
 const restored = (
   board: Manifest,
   fileId: string,
-  id: string,
-  size: number,
-  original: boolean,
+  found: { id: string; size: number },
   reviving = true
 ) => {
-  const put = (file: ManifestFile) =>
-    file.id === fileId ? (original ? sameFileBack : copyBack)(file, id, size) : file
-  board.files = board.files.map(put)
-  board.groups = board.groups.map((group) => {
-    const files = group.files.map(put)
-    return reviving && group.freed && files.some((f) => f.id === id)
-      ? { ...group, files, freedBefore: group.freed, freed: undefined }
-      : { ...group, files }
-  })
+  const file = board.files.find((f) => f.id === fileId)
+  if (!file) return board
+  const original = found.id === file.id
+  Object.assign(
+    file,
+    found,
+    { freed: undefined },
+    original ? {} : { ...NO_EDITS, processed: undefined }
+  )
+  if (reviving)
+    for (const group of board.groups) if (group.files.includes(file)) group.freed = undefined
   return board
 }
 
@@ -102,9 +86,7 @@ const bringBack = async ({
   onStart?: (name: string, size: number) => void
   onBytes?: (landed: number, total: number) => void
 }) => {
-  const entry = [...manifest.files, ...manifest.groups.flatMap((g) => g.files)].find(
-    (f) => f.id === fileId
-  )
+  const entry = manifest.files.find((f) => f.id === fileId)
   if (!entry) throw new Error('That file is no longer on the board.')
   const sent = entry.uploaded
   if (!sent) throw new Error(`${entry.filename} was never uploaded, so there is nothing to fetch.`)
@@ -115,9 +97,8 @@ const bringBack = async ({
   await fetchNasFile(session.hostname, session.sessionId, sent.remotePath, entry.path, onBytes)
   const id = await computeFileId(entry.path)
   const { size } = await stat(entry.path)
-  const original = id === entry.id
-  const board = restored(await latest(), fileId, id, size, original)
-  return { filename: entry.filename, original, size, board }
+  const board = restored(await latest(), fileId, { id, size })
+  return { filename: entry.filename, original: id === fileId, size, board }
 }
 
 export { bringBack, restored }

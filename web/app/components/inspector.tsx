@@ -577,7 +577,7 @@ const JumpPanel = ({
                   ? t`The name is the folder, the file names and the film.`
                   : t`Give it a name — a person, an event. It becomes the montage’s folder.`}
               </Hint>
-              {named && (group.processed || group.uploaded) && (
+              {named && (group.uploaded || group.files.some((f) => statusOf(f) !== 'local')) && (
                 <p className='m-0 text-micro text-changed'>
                   {edited
                     ? t`Its film is edited here — a new name renames its folder, its copies, its edit and its film, with nothing to process again.`

@@ -52,7 +52,7 @@ const DeliveredList = ({ groups, query = '' }: { groups: ManifestGroup[]; query?
             const size = parcels
               .flatMap((p) => p.items)
               .reduce((n, item) => n + (item.size ?? 0), 0)
-            const linked = jumps.some((g) => g.uploaded?.shareUrl ?? g.publish?.shareUrl)
+            const linked = jumps.some((g) => g.uploaded?.shareUrl)
             const first = jumps[0]
             const kept = jumps.every((g) => !g.freed)
             return (

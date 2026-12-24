@@ -5,10 +5,10 @@ import {
   getGroupProcessedDir,
   getManifestPath,
   getOutputDir,
+  idsOf,
   isNamedMontage,
   jumpsOfMontage,
   messageOf,
-  outputKeyOf,
   passengerOf,
   readRecordAsync
 } from '@skydock/scripts'
@@ -84,7 +84,7 @@ const loader = async ({ request }: Route.LoaderArgs) => {
     setAside,
     sources,
     waiting: waiting.map((one) => ({ key: one.source.key ?? '', name: one.filename })),
-    members: group.files.map(outputKeyOf),
+    members: idsOf(group.files),
     music,
     images,
     rendering: isRendering(group.id),

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { loadManifestAsync, saveManifest, subscribe } from '@skydock/scripts'
+import { copiesOwed, loadManifestAsync, saveManifest, subscribe } from '@skydock/scripts'
 import type { LiveEvent } from '@skydock/scripts'
 import { computeFileId } from '../../../packages/skydock-scripts/src/fileId'
 import { action } from '../../app/routes/api.import'
@@ -408,7 +408,6 @@ describe('a file added from the computer to a montage that is prepared', () => {
           day: '01.08.2026',
           montageJump: true,
           passenger: { firstname: 'Luc', lastname: 'Favre' },
-          processed: true,
           files: []
         }
       ],
@@ -417,14 +416,14 @@ describe('a file added from the computer to a montage that is prepared', () => {
     processing.mockClear()
 
     const said = await dropped({
-      target: 'montage:g1',
+      target: 'group:g1',
       filename: 'late.mp4',
       lastModified: String(SHOT.getTime())
     })
 
     expect(said.ok).toBe(true)
     const after = (await loadManifestAsync(manifestPath))!
-    expect(after.groups[0]?.processed).toBe(true)
+    expect(copiesOwed(after.files)).toEqual([])
     expect(after.groups[0]?.files.map((f) => f.filename)).toEqual(['late.mp4'])
     expect(processing).not.toHaveBeenCalled()
   })

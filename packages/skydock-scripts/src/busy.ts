@@ -1,8 +1,10 @@
+import { filesAmong } from './boardFiles'
 import { busyAmong } from './busyScope'
 import type { Busy, BusyScope, Work } from './busyScope'
 import { renderingNow } from './filmRender'
 import { getGroupProcessedDir, isFlatGroup, processingAll } from './process'
-import type { Manifest } from './types'
+import { idsOf } from './lib/words'
+import type { Manifest, ManifestFile } from './types'
 import { uploadingNow } from './uploading'
 
 const workNow = (): Work[] => {
@@ -50,14 +52,13 @@ const jumpsOfMontage = (manifest: Manifest, outputDir: string, groupId: string) 
 }
 
 const scopeOfFiles = (manifest: Manifest, ids: Set<string>) => {
-  const going = manifest.files.filter((f) => f.id && ids.has(f.id))
-  const copies = new Set(
-    manifest.files.flatMap((f) => (f.copyOf && ids.has(f.copyOf) && f.id ? [f.id] : []))
-  )
-  const touched = (id: string | undefined) => !!id && (ids.has(id) || copies.has(id))
+  const touched = ({ id, copyOf }: ManifestFile) =>
+    ids.has(id) || (copyOf !== undefined && ids.has(copyOf))
   return {
-    groupIds: manifest.groups.filter((g) => g.files.some((f) => touched(f.id))).map((g) => g.id),
-    destinations: [...new Set(going.flatMap((f) => (f.destination ? [f.destination] : [])))]
+    groupIds: idsOf(manifest.groups.filter((g) => g.files.some(touched))),
+    destinations: [
+      ...new Set(filesAmong(manifest, ids).flatMap((f) => (f.destination ? [f.destination] : [])))
+    ]
   }
 }
 

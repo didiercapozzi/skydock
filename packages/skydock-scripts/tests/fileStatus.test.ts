@@ -46,9 +46,7 @@ describe('a file’s state', () => {
   })
 
   it('drops back to local when the file is cropped after processing', () => {
-    expect(fileStatus(processed(), { crop: { cropStart: 2, cropEnd: 9 }, output: onDisk })).toBe(
-      'local'
-    )
+    expect(fileStatus(processed({ cropStart: 2, cropEnd: 9 }), { output: onDisk })).toBe('local')
   })
 
   it('drops back to local when the time is shifted after processing', () => {
@@ -127,10 +125,7 @@ describe('a turned file', () => {
 
   it('reads as changed when it is turned on screen and not yet saved', () => {
     expect(
-      fileStatus(processed(), {
-        output: onDisk,
-        crop: { cropStart: null, cropEnd: null, rotation: 180 }
-      })
+      fileStatus(processed({ cropStart: null, cropEnd: null, rotation: 180 }), { output: onDisk })
     ).toBe('local')
   })
 })

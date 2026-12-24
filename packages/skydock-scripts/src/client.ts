@@ -5,14 +5,7 @@ export { groupableCount, offGap, startOfFiles } from './clustering'
 export { MOMENTS, nameOfMoment } from './moments'
 export { springStep } from './recentre'
 export { lookingAt, seenAt } from './sphere'
-export {
-  UPLOADED_LOCKED,
-  copiesOwed,
-  fileChanged,
-  fileStatus,
-  outputKeyOf,
-  uploadGate
-} from './fileStatus'
+export { UPLOADED_LOCKED, copiesOwed, fileChanged, fileStatus, uploadGate } from './fileStatus'
 export { isFiled, isMontage } from './filed'
 export {
   containCrop,

@@ -1,5 +1,6 @@
 import { dayOfFiles } from './clustering'
 import { isMontage } from './filed'
+import { sortFilesByMtime } from './plain'
 import type { ManifestGroup, ManifestPassenger } from './types'
 
 const MONTAGES_FOLDER = 'Montages'
@@ -53,27 +54,15 @@ const toFileStem = (raw: string, fallback: string) =>
     .replace(/^_+|_+$/g, '') || fallback
 
 const mergeGroups = (groups: ManifestGroup[], leftId: string, rightId: string) => {
-  if (leftId === rightId) return groups
   const left = groups.find((g) => g.id === leftId)
   const right = groups.find((g) => g.id === rightId)
-  if (!left || !right) return groups
-  const seen = new Set(left.files.map((f) => f.path))
-  const additions = right.files.filter((f) => !seen.has(f.path))
-  const files = [...left.files, ...additions].sort((a, b) => a.mtime - b.mtime)
-  return groups
-    .filter((g) => g.id !== rightId)
-    .map((g) =>
-      g.id === leftId
-        ? {
-            ...g,
-            files,
-            day: dayOfFiles(files),
-            processed: false,
-            passenger: left.passenger ?? right.passenger ?? undefined,
-            publish: undefined
-          }
-        : g
-    )
+  if (!left || !right || left === right) return groups
+  const both = [...right.files, ...left.files]
+  const lastWins = [...both.filter((f) => f.copyOf), ...both.filter((f) => !f.copyOf)]
+  const files = sortFilesByMtime([...new Map(lastWins.map((f) => [f.path, f])).values()])
+  const passenger = left.passenger ?? right.passenger
+  const merged = { ...left, files, day: dayOfFiles(files), passenger }
+  return groups.filter((g) => g !== right).map((g) => (g === left ? merged : g))
 }
 
 const makeFileName = (baseName: string, mtime: number, ext: string, usedNames: Set<string>) => {

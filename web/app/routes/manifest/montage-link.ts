@@ -42,13 +42,8 @@ const montageLink: Intent = async ({ data, manifest, manifestPath, latest, refus
   const board = await latest()
   for (const group of board.groups) {
     if (!group.uploaded || folderOfUpload(group.uploaded) !== folder) continue
-    if (shareUrl) {
-      group.uploaded.shareUrl = shareUrl
-      group.publish = { shareUrl }
-    } else {
-      delete group.uploaded.shareUrl
-      delete group.publish
-    }
+    if (shareUrl) group.uploaded.shareUrl = shareUrl
+    else delete group.uploaded.shareUrl
   }
   await saveManifest(manifestPath, board)
   let known = true

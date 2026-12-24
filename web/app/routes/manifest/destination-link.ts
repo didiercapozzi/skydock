@@ -38,7 +38,6 @@ const destinationLink: Intent = async ({ data, manifestPath, latest, refuse }) =
           return refuse('The storage would not take that link away.')
       }
       delete place.shareUrl
-      for (const group of board.groups) if (group.destination === place.name) delete group.publish
     }
   } catch (e) {
     return refuse(messageOf(e))

@@ -41,7 +41,6 @@ const montage = (extra: Record<string, unknown> = {}) =>
         day: '28.07.2026',
         montageJump: true,
         passenger: { firstname: 'Ana', lastname: 'Roth' },
-        processed: true,
         files: [clip(1), clip(2)],
         uploaded: { at: 1_785_000_000, shareUrl: LINK, sent },
         ...extra

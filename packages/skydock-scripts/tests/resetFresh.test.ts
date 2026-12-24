@@ -36,7 +36,7 @@ const board = (): Manifest => {
   return {
     version: 1,
     createdAt: 'x',
-    files: [a, b, far, y1, y2].map((f) => ({ ...f })),
+    files: [a, b, far, y1, y2],
     groups: [
       {
         id: 'group_1',

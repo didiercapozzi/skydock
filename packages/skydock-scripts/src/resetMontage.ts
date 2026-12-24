@@ -1,12 +1,13 @@
-import { editsOf } from './boardChange'
 import { rm } from 'node:fs/promises'
 import * as path from 'node:path'
+import { NO_EDITS } from './boardChange'
+import { dropFiles, filesAmong } from './boardFiles'
 import { getGroupProcessedDir, isFlatGroup } from './process'
 import { getCutProxyDir } from './proxy'
 import { shotTimes } from './scan'
 import { keepEdit } from './projectHistory'
 import { isNamedMontage, montageArtifacts } from './montageArtifacts'
-import type { Manifest, ManifestFile, ManifestGroup } from './types'
+import type { Manifest, ManifestGroup } from './types'
 import { idsOf } from './lib/words'
 
 const sharingFolder = (manifest: Manifest, outputDir: string, group: ManifestGroup) => {
@@ -37,42 +38,24 @@ const takeBack = async (
   const { dir, baseName } = getGroupProcessedDir(outputDir, group)
   if (!removable(outputDir, dir)) throw new Error(`Refusing to delete ${dir}.`)
 
-  const ids = new Set(jumps.flatMap((j) => idsOf(j.files)))
-  const times = forget
-    ? await shotTimes(manifest.files.filter((f) => f.id && ids.has(f.id)).map((f) => f.path))
-    : new Map<string, number>()
+  const files = filesAmong(manifest, new Set(jumps.flatMap((j) => idsOf(j.files))))
+  const times = forget ? await shotTimes(files.map((f) => f.path)) : null
 
   await keepEdit(outputDir, dir, baseName)
   await rm(dir, { recursive: true, force: true })
   await Promise.all(
     jumps.map((jump) => rm(getCutProxyDir(outputDir, jump.id), { recursive: true, force: true }))
   )
-  const undo = <T extends { path: string; mtime: number }>(file: T): T =>
-    forget
-      ? {
-          ...file,
-          mtime: times.get(file.path) ?? file.mtime,
-          ...editsOf<Partial<ManifestFile>>({})
-        }
-      : file
-
-  manifest.files = manifest.files.map((file) => {
-    if (!file.id || !ids.has(file.id)) return file
-    const { processed: _processed, uploaded: _uploaded, ...rest } = undo(file)
-    return rest
-  })
-  const taken = new Set(jumps.map((j) => j.id))
-  if (forget) {
-    manifest.files = manifest.files.filter((f) => !(f.copyOf && f.id && ids.has(f.id)))
-    manifest.groups = manifest.groups.filter((g) => !taken.has(g.id))
-  } else {
-    manifest.groups = manifest.groups.map((g) => {
-      if (!taken.has(g.id)) return g
-      const { processed: _processed, publish: _publish, uploaded: _delivered, ...rest } = g
-      return rest
-    })
+  for (const file of files) {
+    delete file.processed
+    delete file.uploaded
+    if (times) Object.assign(file, NO_EDITS, { mtime: times.get(file.path) ?? file.mtime })
   }
-  return { groupIds: [...taken] }
+  if (forget) {
+    manifest.groups = manifest.groups.filter((g) => !jumps.includes(g))
+    dropFiles(manifest, new Set(idsOf(files.filter((f) => f.copyOf))))
+  } else for (const jump of jumps) delete jump.uploaded
+  return { groupIds: idsOf(jumps) }
 }
 
 const startEditAgain = async (manifest: Manifest, outputDir: string, groupId: string) => {

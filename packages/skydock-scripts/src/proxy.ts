@@ -2,7 +2,6 @@ import { mkdir, readdir, rename, rm } from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import type { ProxyFact } from './boardAnswer'
-import { outputKeyOf } from './fileStatus'
 import { flushBoardChanges, loadManifestAsync, recordPass } from './manifest'
 import type { Manifest, ManifestFile } from './types'
 import { following, job } from './live'
@@ -130,10 +129,8 @@ const getProxyDir = (outputDir?: string) => path.join(outputDir || getOutputDir(
 const getCutProxyDir = (outputDir: string, groupId: string) =>
   path.join(getProxyDir(outputDir), 'cut', groupId)
 
-const getProxyPath = (file: ManifestFile, outputDir?: string) => {
-  const clip = file.copyOf ?? file.id
-  return clip ? path.join(getProxyDir(outputDir), `${clip}.mp4`) : null
-}
+const getProxyPath = (file: ManifestFile, outputDir?: string) =>
+  path.join(getProxyDir(outputDir), `${file.copyOf ?? file.id}.mp4`)
 
 const videoShape = async (src: string) => {
   if (!(await hasCommand('ffprobe'))) return null
@@ -286,7 +283,7 @@ const stopProxiesOf = (paths: string[]) => {
   }
 }
 
-const needsProxy = (file: ManifestFile) => isVideoFile(file.path) && !!file.id && !file.freed
+const needsProxy = (file: ManifestFile) => isVideoFile(file.path) && !file.freed
 
 type ProxyReport = { built: number; skipped: number; failed: string[]; reason?: string }
 
@@ -301,25 +298,25 @@ const ensureProxies = async (
   if (candidates.length === 0) return report
   if (!(await hasCommand('ffmpeg'))) {
     for (const file of candidates)
-      if (!(await pathExists(getProxyPath(file, outputDir) ?? '')) && file.proxy !== file.path)
+      if (!(await pathExists(getProxyPath(file, outputDir))) && file.proxy !== file.path)
         proxyFailures().set(file.path, 'ffmpeg is not installed, so no small copy can be made')
     return report
   }
 
-  const missing = await mapWithLimit(candidates, 16, async (file) => {
-    const proxyPath = getProxyPath(file, outputDir)
-    return proxyPath !== null && !(await pathExists(proxyPath))
-  })
+  const missing = await mapWithLimit(
+    candidates,
+    16,
+    async (file) => !(await pathExists(getProxyPath(file, outputDir)))
+  )
   const toMake = candidates.filter((_, index) => missing[index])
   const making = toMake.length > 0 ? job({ type: 'proxy', label: '', total: toMake.length }) : null
-  making?.rows(toMake.map((file) => ({ key: outputKeyOf(file), name: file.filename, size: 0 })))
+  making?.rows(toMake.map((file) => ({ key: file.id, name: file.filename, size: 0 })))
   try {
     for (const [index, file] of candidates.entries()) {
       onProgress?.(index, candidates.length, file.filename)
       const proxyPath = getProxyPath(file, outputDir)
-      if (!proxyPath) continue
       if (proxiesLeft().has(file.path)) {
-        making?.row({ key: outputKeyOf(file), at: 'skipped' })
+        making?.row({ key: file.id, at: 'skipped' })
         making?.step()
         continue
       }
@@ -333,7 +330,7 @@ const ensureProxies = async (
       }
       if (!(await pathExists(file.path))) {
         proxyFailures().set(file.path, ORIGINAL_MISSING)
-        making?.row({ key: outputKeyOf(file), at: 'failed', note: ORIGINAL_MISSING })
+        making?.row({ key: file.id, at: 'failed', note: ORIGINAL_MISSING })
         making?.step()
         continue
       }
@@ -345,7 +342,7 @@ const ensureProxies = async (
           onBuilt?.()
         }
         report.skipped++
-        making?.row({ key: outputKeyOf(file), at: 'skipped' })
+        making?.row({ key: file.id, at: 'skipped' })
         making?.step()
         following('proxy', file.id).done(true, {
           proxy: { path: file.path, fact: { state: 'own', play: file.path } }
@@ -353,27 +350,25 @@ const ensureProxies = async (
         continue
       }
       const live = following('proxy', file.id)
-      making?.row({ key: outputKeyOf(file), at: 'now', part: 0 })
+      making?.row({ key: file.id, at: 'now', part: 0 })
       const stopper = new AbortController()
       proxyBuilds().set(file.path, stopper)
       const built = await stoppable()
         .run(stopper.signal, () =>
           buildProxy(file.path, proxyPath, shape, (percent) => {
             live.at(percent)
-            making?.row({ key: outputKeyOf(file), at: 'now', part: percent / 100 })
+            making?.row({ key: file.id, at: 'now', part: percent / 100 })
           })
         )
         .finally(() => proxyBuilds().delete(file.path))
       if (stopper.signal.aborted) {
         await rm(proxyPath, { force: true })
-        making?.row({ key: outputKeyOf(file), at: 'skipped' })
+        making?.row({ key: file.id, at: 'skipped' })
         making?.step()
         continue
       }
       making?.row(
-        built.ok
-          ? { key: outputKeyOf(file), at: 'done' }
-          : { key: outputKeyOf(file), at: 'failed', note: built.reason }
+        built.ok ? { key: file.id, at: 'done' } : { key: file.id, at: 'failed', note: built.reason }
       )
       making?.step()
       if (built.ok) {
@@ -494,7 +489,7 @@ const statProxies = async (manifest: Manifest, outputDir?: string) => {
   const facts = await mapWithLimit(files, 16, async (file): Promise<ProxyFact> => {
     const proxyPath = getProxyPath(file, outputDir)
     if (file.proxy === file.path) return { state: 'own', play: file.path }
-    if (proxyPath && (await pathExists(proxyPath))) return { state: 'ready', play: proxyPath }
+    if (await pathExists(proxyPath)) return { state: 'ready', play: proxyPath }
     const reason =
       proxyFailures().get(file.path) ??
       ((await pathExists(file.path)) ? undefined : ORIGINAL_MISSING)

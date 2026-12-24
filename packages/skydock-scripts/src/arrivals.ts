@@ -1,9 +1,10 @@
+import { filesAmong } from './boardFiles'
 import { groupNewFiles, looseFiles } from './clustering'
 import type { Copied } from './copy'
 import { stat } from 'node:fs/promises'
 import { originalEntry } from './fileId'
-import { changeBoardSoon, flushBoardChanges, loadManifestAsync, saveManifest } from './manifest'
-import { getManifestPath, sortFilesByMtime } from './utils'
+import { changeBoard, changeBoardSoon } from './manifest'
+import { getManifestPath } from './utils'
 
 const putOnBoard = async (outputDir: string, { dest, id, shot }: Copied) => {
   const { size } = await stat(dest)
@@ -14,22 +15,13 @@ const putOnBoard = async (outputDir: string, { dest, id, shot }: Copied) => {
 }
 
 const gatherArrivals = async (outputDir: string, ids: string[]) => {
-  const manifestPath = getManifestPath(outputDir)
-  await flushBoardChanges(manifestPath)
-  if (ids.length === 0) return 0
-  try {
-    const manifest = await loadManifestAsync(manifestPath)
-    if (!manifest) return 0
-    const here = new Set(manifest.files.flatMap((f) => (f.id ? [f.id] : [])))
-    const loose = looseFiles(manifest).filter((f) => f.id && ids.includes(f.id))
-    if (loose.length > 0) {
-      groupNewFiles(manifest, sortFilesByMtime(loose))
-      await saveManifest(manifestPath, manifest)
-    }
-    return ids.filter((id) => here.has(id)).length
-  } catch {
-    return 0
-  }
+  const arrived = new Set(ids)
+  const { answer } = await changeBoard(getManifestPath(outputDir), (board) => {
+    const loose = looseFiles(board).filter((f) => arrived.has(f.id))
+    groupNewFiles(board, loose)
+    return filesAmong(board, arrived).length
+  }).catch(() => ({ answer: 0 }))
+  return answer
 }
 
 export { gatherArrivals, putOnBoard }

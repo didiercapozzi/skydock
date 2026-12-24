@@ -40,7 +40,6 @@ const group = (over: Partial<ManifestGroup>): ManifestGroup => ({
   label: 'yverdon',
   day: '29.08.2026',
   files: [{ path: '/src/a.mp4', size: 5, mtime: 1_700_000_000, filename: 'a.mp4', id: 'f1' }],
-  processed: true,
   ...over
 })
 

@@ -202,7 +202,7 @@ const DialogHost = ({
           const shareUrl =
             folder && lostOf(storage?.lost, folder)
               ? undefined
-              : (group?.uploaded?.shareUrl ?? group?.publish?.shareUrl ?? entry?.shareUrl)
+              : (group?.uploaded?.shareUrl ?? entry?.shareUrl)
           const about = group
             ? {
                 firstname: group.passenger?.firstname ?? '',

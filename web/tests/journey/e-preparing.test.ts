@@ -1,10 +1,10 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { z } from 'zod'
 import { identities, lookAtPages, seenSince } from './e-helpers'
 import { harness } from './harness'
 import { dayFolder, makeBigClip, probe } from './media'
+import { groupsOf } from './record'
 import { place, preview } from './steps'
 
 const CLIPS = [
@@ -26,16 +26,11 @@ const j = harness({
 })
 const { see, quiet, open } = j
 
-const turnedClips = (output: string) => {
-  const record = z
-    .object({
-      groups: z.array(z.object({ files: z.array(z.object({ rotation: z.number().nullish() })) }))
-    })
-    .safeParse(JSON.parse(fs.readFileSync(path.join(output, 'groups.json'), 'utf8')))
-  return record.success
-    ? record.data.groups.flatMap((g) => g.files).filter((f) => f.rotation === 180).length
-    : -1
-}
+const turnedClips = () =>
+  groupsOf(j.world)
+    .flatMap((g) => g.files)
+    .filter((f) => f.rotation === 180).length
+
 const copies = () => path.join(j.world.output, 'processed', 'Sion')
 const sion = () => place(j.page, /Sion/)
 const processButton = () => j.page.getByRole('button', { name: /^Process \d+ files?$/ })
@@ -100,7 +95,7 @@ describe('preparing a destination whose clips are large', () => {
       .click()
     await dialog.getByRole('button', { name: '↻ +180°' }).click()
     await dialog.getByRole('button', { name: 'Give to every clip in the jump' }).click()
-    await expect.poll(() => turnedClips(j.world.output), { timeout: 15_000 }).toBe(3)
+    await expect.poll(turnedClips, { timeout: 15_000 }).toBe(3)
     await j.page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'detached' })
     await see('3 files need processing')

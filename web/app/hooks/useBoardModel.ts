@@ -78,11 +78,7 @@ const useBoardModel = (loaded: Loaded & { outputDir: string }) => {
   const lockOf = (group: ManifestGroup) => montageLockOf(group, board.montageFacts[group.id])
   const frozen = new Set(groups.filter((g) => lockOf(g) === 'freed').map((g) => g.id))
   const edited = new Set(groups.filter((g) => lockOf(g) === 'edit').map((g) => g.id))
-  const frozenFiles = new Set(
-    groups
-      .filter((g) => frozen.has(g.id))
-      .flatMap((g) => g.files.flatMap((f) => (f.id ? [f.id] : [])))
-  )
+  const frozenFiles = new Set(groups.filter((g) => frozen.has(g.id)).flatMap((g) => idsOf(g.files)))
   const facts = fileFacts({ outputs: board.outputs, remote: nas.remote })
   const { statusContext } = facts
 
@@ -90,11 +86,11 @@ const useBoardModel = (loaded: Loaded & { outputDir: string }) => {
   const byId = new Map<string, ManifestFile>()
   for (const g of groups)
     for (const f of g.files) {
-      jumpOf.set(f.id ?? f.path, g)
-      if (f.id) byId.set(f.id, f)
+      jumpOf.set(f.id, g)
+      byId.set(f.id, f)
     }
-  for (const f of loose) if (f.id && !byId.has(f.id)) byId.set(f.id, f)
-  const groupOfFile = (file: ManifestFile) => jumpOf.get(file.id ?? file.path)
+  for (const f of loose) byId.set(f.id, f)
+  const groupOfFile = (file: ManifestFile) => jumpOf.get(file.id)
   const fileById = (id: string) => byId.get(id)
   const inUnsorted = (file: ManifestFile) => {
     const group = groupOfFile(file)
@@ -195,14 +191,14 @@ const useBoardModel = (loaded: Loaded & { outputDir: string }) => {
       ...groups.flatMap((g) => g.files.map((f) => ({ f, at: placeOfGroup(g) }))),
       ...loose.map((f) => ({ f, at: placeOfLoose(f) }))
     ]
-      .filter(({ f }) => f.id && has(f.filename))
+      .filter(({ f }) => has(f.filename))
       .map(({ f, at }) => ({
         key: `file:${f.id}`,
         label: f.filename,
         where: placeLabel(at),
         go: () => {
           clearSelection()
-          openFile(goTo, at, f.id ?? '', { kind: looking.kind })
+          openFile(goTo, at, f.id, { kind: looking.kind })
         }
       }))
     return [...montages, ...destinations, ...files].slice(0, 12)
@@ -330,7 +326,7 @@ const useBoardModel = (loaded: Loaded & { outputDir: string }) => {
   const leaveEmptied = (gone: string[]) => {
     if (place.kind !== 'pax') return
     const theirs = groups.filter((g) => isMontage(g) && passengerOf(g) === place.name)
-    const left = theirs.flatMap((g) => g.files).filter((f) => !gone.includes(f.id ?? ''))
+    const left = theirs.flatMap((g) => g.files).filter((f) => !gone.includes(f.id))
     if (theirs.length > 0 && left.length === 0) pickPlace({ kind: 'sort' })
   }
 
@@ -510,13 +506,12 @@ const useBoardModel = (loaded: Loaded & { outputDir: string }) => {
   ) => {
     const who = passengerName(passenger)
     if (editedMontage(who)) return
-    const fileIds = files.flatMap((f) => (f.id ? [f.id] : []))
-    if (fileIds.length === 0) return
+    if (files.length === 0) return
     const joining = montageExists(who)
     clearSelection()
     send('make-montage', {
       intent: 'make-montage',
-      fileIds,
+      fileIds: idsOf(files),
       name: who,
       ...(startsAt !== undefined ? { anchorEpoch: startsAt } : {})
     })

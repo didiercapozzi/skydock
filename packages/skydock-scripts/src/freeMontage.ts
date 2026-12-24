@@ -2,7 +2,8 @@ import { readdir, rm } from 'node:fs/promises'
 import * as path from 'node:path'
 import { isArchiveFresh, readContents, sameContents } from './archive'
 import { handedOver } from './boardChange'
-import { copiesOwed, outputKeyOf } from './fileStatus'
+import { filesAmong } from './boardFiles'
+import { copiesOwed } from './fileStatus'
 import { computeFileId } from './fileId'
 import { hashFile, moveFile, pathExists, statOrNull } from './lib/fs'
 import { statProcessedOutputs } from './manifest'
@@ -13,16 +14,18 @@ import { getCutProxyDir } from './proxy'
 import { sendItems, slugOf } from './sending'
 import { isNamedMontage } from './montageArtifacts'
 import { EDIT_ENDING } from './montageNames'
-import type { Manifest, ManifestFile, SendPart } from './types'
+import type { Manifest, ManifestFile, ManifestGroup, SendPart } from './types'
 import { uploadedFiles } from './upload'
 import { getTrashDir, isVideoFile, mapWithLimit } from './utils'
 import { lastSegment } from './paths'
+import { nowSeconds } from './lib/clock'
+import { idsOf } from './lib/words'
 import { inJob } from './live'
 import { passengerName } from './workspace'
 
 type StoredRecord = NonNullable<ManifestFile['uploaded']>
 
-type FreeResult = { groupId: string; fileIds: string[]; bytes: number; at: number }
+type Freed = { groupIds: string[]; fileIds: string[]; freed: NonNullable<ManifestGroup['freed']> }
 
 const inside = (root: string, target: string) => {
   const base = path.resolve(root)
@@ -83,6 +86,16 @@ const changedSince = async <T>(
   return items.filter((_, i) => !stats[i] || stats[i].mtimeMs > zipped)
 }
 
+const wasFreed = async ({ files, uploaded }: ManifestGroup) => {
+  const originals = new Set(files.map((f) => f.path))
+  const made = [
+    ...uploadedFiles(uploaded).map((f) => f.localPath),
+    ...files.flatMap((f) => (f.processed ? [f.processed.path] : []))
+  ].filter((where) => !originals.has(where))
+  if (made.length === 0) return files.some((f) => f.freed)
+  return !(await Promise.all(made.map(pathExists))).includes(true)
+}
+
 const proveOnStorage = async (
   manifest: Manifest,
   outputDir: string,
@@ -106,18 +119,7 @@ const proveOnStorage = async (
       'This montage has more than one jump in the same folder — only a single-jump montage can be freed.'
     )
 
-  const wasFreed =
-    group.freedBefore !== undefined ||
-    (uploadedFiles(record).length > 0 &&
-      (await Promise.all(uploadedFiles(record).map((file) => pathExists(file.localPath)))).every(
-        (exists) => !exists
-      ) &&
-      (
-        await Promise.all(
-          group.files.map((f) => (f.processed ? pathExists(f.processed.path) : false))
-        )
-      ).every((exists) => !exists))
-  if (wasFreed) {
+  if (await wasFreed(group)) {
     const present = await Promise.all(group.files.map((f) => pathExists(f.path)))
     const here = group.files.filter((f, i) => !f.freed && present[i])
     const problems: string[] = []
@@ -161,7 +163,7 @@ const proveOnStorage = async (
   }
 
   const outputs = await statProcessedOutputs(manifest)
-  const owed = copiesOwed(group.files, (file) => ({ output: outputs[outputKeyOf(file)] }))
+  const owed = copiesOwed(group.files, (file) => ({ output: outputs[file.id] }))
   if (owed.length > 0)
     throw new Error(
       `${owed.length} file${owed.length === 1 ? '' : 's'} changed since it was uploaded.`
@@ -278,9 +280,8 @@ const freeMontage = async ({
       const stayed = new Set<string>()
       for (const file of group.files) {
         freeing.working(file.filename)
-        if (heldElsewhere(file)) {
-          if (file.id) stayed.add(file.id)
-        } else {
+        if (heldElsewhere(file)) stayed.add(file.id)
+        else {
           bytes += await removeFile(originals, file.path)
           if (file.proxy && file.proxy !== file.path) bytes += await removeFile(proxies, file.proxy)
         }
@@ -296,10 +297,10 @@ const freeMontage = async ({
       bytes += await removeTree(path.join(outputDir, 'processed'), dir)
 
       const result = {
-        groupId: group.id,
-        fileIds: group.files.flatMap((f) => (f.id && !stayed.has(f.id) ? [f.id] : [])),
+        groupIds: [group.id],
+        fileIds: idsOf(group.files).filter((id) => !stayed.has(id)),
         bytes,
-        at: Math.floor(Date.now() / 1000)
+        freed: { at: nowSeconds(), bytes }
       }
       markFreed(manifest, result)
       return result
@@ -307,22 +308,9 @@ const freeMontage = async ({
   )
 }
 
-const freedAmong = (ids: Set<string>) => (f: ManifestFile) =>
-  f.id && ids.has(f.id) ? { ...f, freed: true } : f
-
-const markFreed = (manifest: Manifest, result: FreeResult) => {
-  const ids = new Set(result.fileIds)
-  manifest.files = manifest.files.map(freedAmong(ids))
-  manifest.groups = manifest.groups.map((g) =>
-    g.id === result.groupId
-      ? {
-          ...g,
-          files: g.files.map((f) => (f.id && !ids.has(f.id) ? f : { ...f, freed: true })),
-          freed: { at: result.at, bytes: result.bytes },
-          freedBefore: undefined
-        }
-      : g
-  )
+const markFreed = (manifest: Manifest, { groupIds, fileIds, freed }: Freed) => {
+  for (const file of filesAmong(manifest, new Set(fileIds))) file.freed = true
+  for (const group of manifest.groups) if (groupIds.includes(group.id)) group.freed = freed
 }
 
-export { freeMontage, freedAmong, markFreed, proofOf, removeFile, removeTree }
+export { freeMontage, markFreed, proofOf, removeFile, removeTree }

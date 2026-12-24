@@ -16,6 +16,15 @@ const frameCropSchema = z.object({
 
 const rotationSchema = z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])
 
+const fileEditsSchema = z.object({
+  cropStart: z.number().nullable().optional(),
+  cropEnd: z.number().nullable().optional(),
+  frame: frameCropSchema.nullable().optional(),
+  rotation: rotationSchema.nullable().optional(),
+  reframe: reframeSchema.nullable().optional(),
+  follow: followSchema.nullable().optional()
+})
+
 const jumpMomentsSchema = z.object({
   exit: z.number(),
   opening: z.number().optional(),
@@ -39,12 +48,7 @@ const processedRecordSchema = z.object({
     id: z.string().optional(),
     size: z.number(),
     mtime: z.number(),
-    cropStart: z.number().nullable().optional(),
-    cropEnd: z.number().nullable().optional(),
-    frame: frameCropSchema.nullable().optional(),
-    rotation: rotationSchema.nullable().optional(),
-    reframe: reframeSchema.nullable().optional(),
-    follow: followSchema.nullable().optional()
+    ...fileEditsSchema.shape
   })
 })
 
@@ -64,14 +68,9 @@ const manifestFileSchema = z.object({
   size: z.number(),
   mtime: z.number(),
   filename: z.string(),
-  id: z.string().optional(),
+  id: z.string(),
   copyOf: z.string().optional(),
-  cropStart: z.number().nullable().optional(),
-  cropEnd: z.number().nullable().optional(),
-  frame: frameCropSchema.nullable().optional(),
-  rotation: rotationSchema.nullable().optional(),
-  reframe: reframeSchema.nullable().optional(),
-  follow: followSchema.nullable().optional(),
+  ...fileEditsSchema.shape,
   destination: z.string().optional(),
   processed: processedRecordSchema.optional(),
   uploaded: uploadedRecordSchema.optional(),
@@ -81,23 +80,9 @@ const manifestFileSchema = z.object({
   freed: z.boolean().optional()
 })
 
-const groupFileRefSchema = z.object({
-  id: z.string(),
-  cropStart: z.number().nullable().optional(),
-  cropEnd: z.number().nullable().optional(),
-  frame: frameCropSchema.nullable().optional(),
-  rotation: rotationSchema.nullable().optional(),
-  reframe: reframeSchema.nullable().optional(),
-  follow: followSchema.nullable().optional()
-})
-
 const passengerSchema = z.object({
   firstname: z.string(),
   lastname: z.string()
-})
-
-const publishSchema = z.object({
-  shareUrl: z.string()
 })
 
 const montageUploadSchema = z.object({
@@ -127,21 +112,20 @@ const manifestGroupSchema = z.object({
   label: z.string(),
   name: z.string().optional(),
   files: z.array(manifestFileSchema),
-  processed: z.boolean().nullable().optional(),
   passenger: passengerSchema.optional(),
-  publish: publishSchema.optional(),
   uploaded: montageUploadSchema.optional(),
   emailed: z.object({ at: z.number(), to: z.string().optional() }).optional(),
   done: z.number().optional(),
   freed: z.object({ at: z.number(), bytes: z.number() }).optional(),
-  freedBefore: z.object({ at: z.number(), bytes: z.number() }).optional(),
   day: z.string(),
   destination: z.string().optional(),
   montageJump: z.boolean().optional()
 })
 
 const groupsFileSchema = z.object({
-  groups: z.array(manifestGroupSchema.extend({ files: z.array(groupFileRefSchema) }))
+  groups: z.array(
+    manifestGroupSchema.extend({ files: z.array(fileEditsSchema.extend({ id: z.string() })) })
+  )
 })
 
 const slugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
@@ -176,6 +160,7 @@ const manifestSchema = z.object({
 type SendPart = z.infer<typeof sendPartSchema>
 type SendPlan = z.infer<typeof sendPlanSchema>
 type FrameCrop = z.infer<typeof frameCropSchema>
+type FileEdits = z.infer<typeof fileEditsSchema>
 type JumpMoments = z.infer<typeof jumpMomentsSchema>
 type JumpTrack = z.infer<typeof jumpTrackSchema>
 type Rotation = z.infer<typeof rotationSchema>
@@ -188,6 +173,7 @@ type Destination = z.infer<typeof destinationSchema>
 
 export type {
   Destination,
+  FileEdits,
   FrameCrop,
   JumpMoments,
   JumpTrack,

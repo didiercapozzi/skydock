@@ -116,7 +116,7 @@ const parcelsFrom = (
 const parcelsOfGroup = (group: ManifestGroup, places?: Places): Parcel[] => {
   const record = group.uploaded
   if (!record) return []
-  const shareUrl = record.shareUrl ?? group.publish?.shareUrl
+  const shareUrl = record.shareUrl
   if (record.sent && record.sent.length > 0)
     return parcelsFrom(
       record.sent.flatMap((sent) =>

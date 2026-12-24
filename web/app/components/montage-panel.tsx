@@ -54,7 +54,7 @@ const MontagePanel = ({
   const originals = parcels.find((p) =>
     p.items.some((item) => item.what.includes(t`the originals`))
   )
-  const shareUrl = group.uploaded?.shareUrl ?? group.publish?.shareUrl
+  const shareUrl = group.uploaded?.shareUrl
   const link = (make: boolean) =>
     handed &&
     board.send(`link:${handed.dir}`, {

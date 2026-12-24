@@ -149,6 +149,8 @@ const scene = (options: SceneOptions = {}) => {
     })
   }
 
+  if (!processed) for (const file of files) delete file.processed
+
   fs.writeFileSync(path.join(groupDir, 'luc_favre_20260802.edit.json'), '{"version":1}')
   if (film) fs.writeFileSync(path.join(groupDir, film), Buffer.alloc(128, 7))
 
@@ -158,7 +160,6 @@ const scene = (options: SceneOptions = {}) => {
     day: '02.08.2026',
     montageJump: true,
     passenger,
-    processed,
     files
   }
   const manifest: Manifest = {

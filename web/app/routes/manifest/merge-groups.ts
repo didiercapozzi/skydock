@@ -1,5 +1,6 @@
-import { mergeGroups, saveManifest, shiftGroupTo } from '@skydock/scripts'
+import { saveManifest, shiftGroupTo } from '@skydock/scripts'
 import { editsFollow } from '../../../../packages/skydock-scripts/src/editFollows'
+import { mergeJumps } from '../../../../packages/skydock-scripts/src/moveFiles'
 import { boardAnswer } from '../../helpers/manifest'
 import type { Intent } from './change'
 
@@ -16,7 +17,7 @@ const mergeGroupsIntent: Intent = async ({
   if ([data.leftId, data.rightId].some((id) => frozen.has(id ?? ''))) return refuseFrozen()
   if (!data.leftId || !data.rightId) return refuse('Merge needs two group ids.')
   const were = structuredClone(manifest.groups)
-  manifest.groups = mergeGroups(manifest.groups, data.leftId, data.rightId)
+  mergeJumps(manifest, data.leftId, data.rightId)
   const merged = manifest.groups.find((g) => g.id === data.leftId)
   if (merged && data.anchorEpoch !== undefined && Number.isFinite(data.anchorEpoch))
     shiftGroupTo(manifest, merged, data.anchorEpoch)

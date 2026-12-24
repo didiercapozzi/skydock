@@ -20,7 +20,7 @@ const gatherFilesTime: Intent = async ({
   if (data.anchorEpoch === undefined || !Number.isFinite(data.anchorEpoch))
     return refuse('That is not a time.')
   if (ids.some((id) => frozenFiles.has(id))) return refuseFrozen()
-  if (manifest.files.some((f) => f.id && ids.includes(f.id) && f.uploaded))
+  if (manifest.files.some((f) => ids.includes(f.id) && f.uploaded))
     return refuse('A file is on the storage — uploaded is the end of editing.')
   const were = structuredClone(manifest.groups)
   if (!gatherFilesAt(manifest, new Set(ids), data.anchorEpoch))

@@ -14,18 +14,12 @@ const file = (id: string, extra: Partial<ManifestFile> = {}): ManifestFile => ({
 
 describe('moving files', () => {
   it('keeps the crop a file had in its jump when it is taken out to stand alone', async () => {
+    const files = [file('a', { cropStart: 2, cropEnd: 5, rotation: 90 }), file('b')]
     const manifest: Manifest = {
       version: 1,
       createdAt: 'x',
-      files: [file('a'), file('b')],
-      groups: [
-        {
-          id: 'g1',
-          label: 'jump',
-          day: '01.08.2026',
-          files: [file('a', { cropStart: 2, cropEnd: 5, rotation: 90 }), file('b')]
-        }
-      ]
+      files: [...files],
+      groups: [{ id: 'g1', label: 'jump', day: '01.08.2026', files }]
     }
     await moveFiles(manifest, new Set(['a']), { destination: null })
     expect(manifest.groups[0]?.files.map((f) => f.id)).toEqual(['b'])
@@ -48,18 +42,15 @@ describe('moving files', () => {
   })
 
   it('keeps the crop a file had in its jump when it moves to another', async () => {
+    const a = file('a', { cropStart: 2, cropEnd: 5 })
+    const b = file('b')
     const manifest: Manifest = {
       version: 1,
       createdAt: 'x',
-      files: [file('a'), file('b')],
+      files: [a, b],
       groups: [
-        {
-          id: 'g1',
-          label: 'jump',
-          day: '01.08.2026',
-          files: [file('a', { cropStart: 2, cropEnd: 5 })]
-        },
-        { id: 'g2', label: 'jump', day: '01.08.2026', files: [file('b')] }
+        { id: 'g1', label: 'jump', day: '01.08.2026', files: [a] },
+        { id: 'g2', label: 'jump', day: '01.08.2026', files: [b] }
       ]
     }
     await moveFiles(manifest, new Set(['a']), { targetGroupId: 'g2' })
@@ -70,6 +61,28 @@ describe('moving files', () => {
       cropEnd: 5
     })
     expect(manifest.groups.map((g) => g.id)).toEqual(['g2'])
+  })
+
+  it('leaves a montage that has no files left, its film being on the storage, when another file moves', async () => {
+    const [a, b] = [file('a'), file('b')]
+    const manifest: Manifest = {
+      version: 1,
+      createdAt: 'x',
+      files: [a, b],
+      groups: [
+        { id: 'g1', label: 'jump', day: '01.08.2026', files: [a] },
+        {
+          id: 'film',
+          label: 'film',
+          day: '01.08.2026',
+          montageJump: true,
+          uploaded: { at: 1 },
+          files: []
+        }
+      ]
+    }
+    await moveFiles(manifest, new Set(['b']), { targetGroupId: 'g1' })
+    expect(manifest.groups.map((g) => g.id)).toEqual(['g1', 'film'])
   })
 
   it('refuses a jump that is not there', async () => {

@@ -10,6 +10,7 @@ import {
   mkdir,
   open,
   readdir,
+  readFile,
   rename,
   rm,
   rmdir,
@@ -138,12 +139,12 @@ const openToHost = async (dir: string, like: string) => {
   await walk(dir)
 }
 
-const writeJsonAtomic = async (target: string, value: unknown) => {
+const writeTextAtomic = async (target: string, text: string) => {
   const tmp = `${target}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`
   try {
     const handle = await open(tmp, 'w')
     try {
-      await handle.writeFile(JSON.stringify(value, null, 2))
+      await handle.writeFile(text)
       await handle.sync()
     } finally {
       await handle.close()
@@ -153,6 +154,16 @@ const writeJsonAtomic = async (target: string, value: unknown) => {
     await rm(tmp, { force: true })
     throw e
   }
+}
+
+const asJson = (value: unknown) => JSON.stringify(value, null, 2)
+
+const writeJsonAtomic = (target: string, value: unknown) => writeTextAtomic(target, asJson(value))
+
+const writeJsonIfChanged = async (target: string, value: unknown) => {
+  const text = asJson(value)
+  if ((await readFile(target, 'utf-8').catch(() => null)) !== text)
+    await writeTextAtomic(target, text)
 }
 
 const moveFile = async (
@@ -207,5 +218,6 @@ export {
   saveUploadedFiles,
   statOrNull,
   walkFiles,
-  writeJsonAtomic
+  writeJsonAtomic,
+  writeJsonIfChanged
 }

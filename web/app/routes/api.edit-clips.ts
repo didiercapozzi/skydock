@@ -2,9 +2,9 @@ import {
   flushBoardChanges,
   getManifestPath,
   getOutputDir,
+  idsOf,
   isNamedMontage,
   messageOf,
-  outputKeyOf,
   readRecordAsync,
   saveManifest
 } from '@skydock/scripts'
@@ -44,7 +44,7 @@ const loader = async ({ request }: Route.LoaderArgs) => {
   return Response.json({
     ok: true,
     clips: clipCandidates(found.manifest, groupId),
-    members: found.group.files.map(outputKeyOf)
+    members: idsOf(found.group.files)
   })
 }
 

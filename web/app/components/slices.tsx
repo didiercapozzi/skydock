@@ -39,7 +39,7 @@ const Slices = ({
       )}
       {shown.map((file, n) => (
         <i
-          key={file.id ?? file.path}
+          key={file.id}
           style={{
             left:
               n === 0 ? '-30px' : `calc(${shares.slice(0, n).reduce((a, b) => a + b, 0)}% - 14px)`,

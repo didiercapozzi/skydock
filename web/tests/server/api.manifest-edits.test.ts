@@ -2,6 +2,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  fileStatus,
   getGroupProcessedDir,
   loadManifestAsync,
   saveManifest,
@@ -139,18 +140,18 @@ describe('what a save answers', () => {
     expect(said.groups[0]!.files[0]!.processed).toBeUndefined()
   })
 
-  it('says a jump is processed from its files, whatever was kept about the jump', async () => {
+  it('says a jump is processed from its files, once one is changed no longer so', async () => {
     const one = processed(file('a'))
     await write([one], [jump([one])])
 
     const current = await send({ intent: 'save-groups', groups: [jump([one])] })
     const aimed = await send({
       intent: 'save-groups',
-      groups: [jump([{ ...one, reframe }], { processed: true })]
+      groups: [jump([{ ...one, reframe }])]
     })
 
-    expect(current.groups[0]!.processed).toBe(true)
-    expect(aimed.groups[0]!.processed).toBeFalsy()
+    expect(current.groups[0]!.files.map((f) => fileStatus(f))).toEqual(['processed'])
+    expect(aimed.groups[0]!.files.map((f) => fileStatus(f))).toEqual(['local'])
   })
 })
 

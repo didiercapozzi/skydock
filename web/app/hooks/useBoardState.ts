@@ -56,7 +56,7 @@ type Storage = {
 const withoutDeadLink = (group: ManifestGroup, storage: Storage) => {
   const folder = folderOnStorage(group)
   return folder && group.uploaded && lostOf(storage?.lost, folder) === 'link'
-    ? { ...group, uploaded: { ...group.uploaded, shareUrl: undefined }, publish: undefined }
+    ? { ...group, uploaded: { ...group.uploaded, shareUrl: undefined } }
     : group
 }
 
@@ -351,11 +351,10 @@ const useBoardState = (loaded: Loaded, onFreed: (groupId: string) => void) => {
 
   const proxyFacts = Object.values(proxies)
   const clips = [...groups.flatMap((g) => g.files), ...loose].filter(
-    (f) => isVideoFile(f.path) && f.id && !f.freed && proxies[f.path]?.reason !== ORIGINAL_MISSING
+    (f) => isVideoFile(f.path) && !f.freed && proxies[f.path]?.reason !== ORIGINAL_MISSING
   )
   const jumpProgress = {
-    read: clips.filter((f) => f.moments !== undefined || (f.id && live.unreadable.has(f.id)))
-      .length,
+    read: clips.filter((f) => f.moments !== undefined || live.unreadable.has(f.id)).length,
     total: clips.length
   }
   const proxyProgress = {

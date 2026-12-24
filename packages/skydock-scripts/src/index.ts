@@ -18,18 +18,11 @@ import {
   shiftGroupTo,
   startOfFiles
 } from './clustering'
-import {
-  copiesOwed,
-  fileChanged,
-  fileStatus,
-  outputKeyOf,
-  uploadGate,
-  UPLOADED_LOCKED,
-  withProcessed
-} from './fileStatus'
+import { copiesOwed, fileChanged, fileStatus, uploadGate, UPLOADED_LOCKED } from './fileStatus'
 import type { FileStatus, RemoteListing, StatusContext } from './fileStatus'
 import { forgetLostFiles } from './forgetLost'
-import { editsOf } from './boardChange'
+import { editsOf, sameEdits } from './boardChange'
+import { idsInJumps } from './boardFiles'
 import { busySaid, busyWith, busyWithFiles, jumpsOfMontage } from './busy'
 import type { Busy, BusyScope } from './busyScope'
 import { learnStorage, settleListsDir } from './originIndex'
@@ -192,7 +185,8 @@ import {
 import { isFiled, isMontage } from './filed'
 
 export {
-  withProcessed,
+  idsInJumps,
+  sameEdits,
   editsOf,
   clearTransfers,
   removeTransfer,
@@ -230,7 +224,6 @@ export {
   idsOf,
   messageOf,
   startOfFiles,
-  outputKeyOf,
   watchMontages,
   watchBoard,
   inJob,

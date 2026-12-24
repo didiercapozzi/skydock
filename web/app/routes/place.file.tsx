@@ -15,7 +15,7 @@ const searchParamsArgs = boardViewSchema
 type Send = ReturnType<typeof useBoard>['board']['send']
 
 const setMoment = (send: Send, file: ManifestFile, which: Moment, seconds: number) =>
-  send('moment', { intent: 'set-moment', fileIds: [file.id ?? ''], moment: { which, seconds } })
+  send('moment', { intent: 'set-moment', fileIds: [file.id], moment: { which, seconds } })
 
 const PreviewedFile = () => {
   const model = useBoard()
@@ -52,16 +52,14 @@ const PreviewedFile = () => {
         if (momentBusy) waiting.current = { file, which, seconds }
         else setMoment(board.send, file, which, seconds)
       }}
-      onMomentsRedo={(file) =>
-        board.send('moment', { intent: 'redo-moments', fileIds: [file.id ?? ''] })
-      }
+      onMomentsRedo={(file) => board.send('moment', { intent: 'redo-moments', fileIds: [file.id] })}
       onMomentsReset={(file) =>
-        board.send('moment', { intent: 'reset-moments', fileIds: [file.id ?? ''] })
+        board.send('moment', { intent: 'reset-moments', fileIds: [file.id] })
       }
       onPlayOutside={(file) =>
-        board.send(`play:${file.id ?? file.path}`, {
+        board.send(`play:${file.id}`, {
           intent: 'play-file',
-          fileIds: [file.id ?? '']
+          fileIds: [file.id]
         })
       }
     />

@@ -13,7 +13,7 @@ import {
 import { alreadyAnywhere, copiesIndex, folderIndex, freedOnItsDay, givenBack } from './copy'
 import { computeFileId } from './fileId'
 import { listBin } from './bin'
-import { findMediaFilesAsync, moveFile, statOrNull } from './lib/fs'
+import { findMediaFilesAsync, moveFile, mtimeSeconds, statOrNull } from './lib/fs'
 import { inJob, job } from './live'
 import { loadManifestAsync } from './manifest'
 import { messageOf } from './lib/words'
@@ -72,25 +72,20 @@ const claimsOf = (file: ManifestFile, group: ManifestGroup | undefined): Claim[]
     : []
 }
 
-const entriesOf = (manifest: Manifest) => {
-  const grouped = new Set(manifest.groups.flatMap((group) => group.files.map((file) => file.id)))
-  return [
-    ...manifest.groups.flatMap((group) => group.files.map((file) => ({ file, group }))),
-    ...manifest.files.filter((f) => !grouped.has(f.id)).map((file) => ({ file, group: undefined }))
-  ]
-}
-
-const boardOf = (manifest: Manifest | null) => {
-  const entries = manifest ? entriesOf(manifest) : []
+const boardOf = ({ files, groups }: Pick<Manifest, 'files' | 'groups'>) => {
+  const jumps = new Map(groups.flatMap((group) => group.files.map((f) => [f.id, group] as const)))
+  const entries = files.map((file) => ({ file, group: jumps.get(file.id) }))
   const byPath = new Map<string, typeof entries>()
   for (const entry of entries) {
     const held = byPath.get(entry.file.path) ?? []
     held.push(entry)
     byPath.set(entry.file.path, held)
   }
-  const files = entries.map(({ file }) => file)
   return { files, byPath, inFolder: folderIndex(files) }
 }
+
+const boardIn = async (outputDir: string) =>
+  boardOf((await loadManifestAsync(getManifestPath(outputDir))) ?? { files: [], groups: [] })
 
 const binnedCopies = async (trashDir: string) =>
   (await listBin(trashDir))
@@ -143,8 +138,6 @@ const LISTING_PARALLEL = 16
 const DELETING_PARALLEL = 4
 const CHUNK = 50
 
-const secondsOf = (stat: { mtimeMs: number }) => Math.floor(stat.mtimeMs / 1000)
-
 const readCard = async (
   mount: string,
   outputDir: string,
@@ -158,8 +151,8 @@ const readCard = async (
   )
   const newestFirst = found
     .flatMap(({ file, stat }) => (stat ? [{ file, stat }] : []))
-    .sort((a, b) => secondsOf(b.stat) - secondsOf(a.stat))
-  const board = boardOf(await loadManifestAsync(getManifestPath(outputDir)))
+    .sort((a, b) => mtimeSeconds(b.stat) - mtimeSeconds(a.stat))
+  const board = await boardIn(outputDir)
   const binned = binnedBy(await binnedCopies(trashDir), contentOf)
   const index = await copiesIndex(outputDir)
   for (let at = 0; at < newestFirst.length; at += CHUNK) {
@@ -174,7 +167,7 @@ const readCard = async (
           path: file,
           name: path.relative(dcimOf(mount), file),
           size: stat.size,
-          mtime: secondsOf(stat),
+          mtime: mtimeSeconds(stat),
           state:
             state === 'missing' && (await binned(file, stat.size)) ? ('binned' as const) : state
         }
@@ -264,7 +257,7 @@ const listCameraProgressively = async (
 
 const listCameraThroughKde = async (camera: string, outputDir: string) => {
   const seen = seenOnCamera(camera)
-  const board = boardOf(await loadManifestAsync(getManifestPath(outputDir)))
+  const board = await boardIn(outputDir)
   const listed: CameraFile[] = await mapWithLimit(seen.clips, LISTING_PARALLEL, async (clip) => {
     const stat =
       typeof clip.mtime !== 'number' && clip.original ? await statOrNull(clip.original) : null
@@ -272,7 +265,7 @@ const listCameraThroughKde = async (camera: string, outputDir: string) => {
       path: clip.url,
       name: clip.url.slice(`${camera}/DCIM/`.length),
       size: clip.size,
-      mtime: clip.mtime ?? (stat ? secondsOf(stat) : 0),
+      mtime: clip.mtime ?? (stat ? mtimeSeconds(stat) : 0),
       state: standingOf(board, clip.original, (files) => givenBack(files, clip.name, clip.size))
     }
   })
@@ -360,7 +353,7 @@ const deleteNow = async ({
     throw new Error(
       `Nothing was deleted: the camera is mounted read-only here, so nothing can be taken off it from this app. Delete on the camera itself, or run SkyDock where the card can be written to.`
     )
-  const entries = entriesOf(manifest)
+  const onBoard = new Set(manifest.files.map((f) => f.copyOf ?? f.id))
   const lastSaid = new Map<string, { at: number; part: number; stage: string }>()
   const said = (
     file: string,
@@ -418,10 +411,7 @@ const deleteNow = async ({
       const camera = await computeFileId(file, (read) =>
         said(file, 'checking', size > 0 ? (read / size) * 0.5 : 0)
       )
-      const mine = entries.filter(
-        ({ file: f }) => f.id === camera || (f.copyOf !== undefined && f.copyOf === camera)
-      )
-      if (mine.length === 0 && !(await binned(file, size)))
+      if (!onBoard.has(camera) && !(await binned(file, size)))
         return refused(`${name} is neither on the board nor in the bin — copy it and scan first`)
       said(file, 'checked', 0.5)
       return await afterTheOthers(async () => {

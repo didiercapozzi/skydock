@@ -41,7 +41,7 @@ const MontageActions = ({ group }: { group: ManifestGroup }) => {
   if (!isMontage(group) || group.freed || !progress || !hasCompletePassenger(group.passenger))
     return null
   const facts = board.montageFacts[group.id]
-  const linked = Boolean(group.uploaded?.shareUrl ?? group.publish?.shareUrl)
+  const linked = Boolean(group.uploaded?.shareUrl)
   const needsLink =
     Boolean(group.uploaded) && !linked && progress.steps[progress.at]?.name === 'Emailed'
   const actions = (compact: boolean) => (
@@ -250,7 +250,7 @@ const MontageBody = ({
   const parcels = parcelsOfGroup(group, board.places)
   const items = parcels.flatMap((p) => p.items)
   const stored = items.reduce((n, item) => n + (item.size ?? 0), 0)
-  const shareUrl = group.uploaded.shareUrl ?? group.publish?.shareUrl
+  const shareUrl = group.uploaded.shareUrl
   const storage = (
     <StorageCards
       where={{ groupId: group.id }}
@@ -385,7 +385,7 @@ const MontageMenu = ({
   const heldSaid = held ? heldNote(held) : undefined
   const firstname = group.passenger?.firstname ?? ''
   const emailed = model.emailedOn(group)
-  const linked = Boolean(group.uploaded?.shareUrl ?? group.publish?.shareUrl)
+  const linked = Boolean(group.uploaded?.shareUrl)
   const act = (run: () => void) => () => {
     run()
     close()

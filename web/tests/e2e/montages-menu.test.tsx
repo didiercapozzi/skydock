@@ -143,7 +143,7 @@ describe('processing a dropzone', () => {
 
 describe('starting the edit again', () => {
   const edited = boardOf({
-    groups: [{ ...montage('g7', { firstname: 'Luc', lastname: 'Favre' }), processed: true }],
+    groups: [montage('g7', { firstname: 'Luc', lastname: 'Favre' })],
     montages: {
       g7: {
         edit: true,

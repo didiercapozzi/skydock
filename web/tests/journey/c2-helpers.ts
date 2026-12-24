@@ -2,20 +2,16 @@ import type { Locator, Page } from 'playwright'
 import type { World } from './app'
 import { groupsOf, manifestOf } from './record'
 
-const recordOf = (world: World) => {
-  const names = new Map(
-    manifestOf(world).files.flatMap((f) => (f.id ? [[f.id, f.filename] as const] : []))
-  )
-  return groupsOf(world).map((g) => ({
+const recordOf = (world: World) =>
+  groupsOf(world).map((g) => ({
     destination: g.destination,
     montage: g.passenger ? `${g.passenger.firstname} ${g.passenger.lastname}` : undefined,
     files: g.files.map((f) => ({
-      name: names.get(f.id) ?? names.get(f.id.replace(/~\d+$/, '')) ?? f.id,
+      name: f.filename,
       copy: f.id.includes('~'),
       trimmed: (f.cropStart ?? 0) > 0 || (f.cropEnd ?? 0) > 0
     }))
   }))
-}
 
 const jumpsOf = (world: World) =>
   recordOf(world).map((g) => ({
@@ -34,7 +30,7 @@ const recordsOf = (world: World, filename: string) =>
   )
 
 const timeOf = (world: World, filename: string) =>
-  manifestOf(world).files.find((f) => f.filename === filename && f.id && !f.id.includes('~'))?.mtime
+  manifestOf(world).files.find((f) => f.filename === filename && !f.id.includes('~'))?.mtime
 
 const holds = (world: World, destination: string) =>
   [

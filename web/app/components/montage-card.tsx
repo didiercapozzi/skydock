@@ -96,7 +96,7 @@ const PassengerFrames = ({
       <span className='flex gap-0.75'>
         {shown.map((file) => (
           <img
-            key={file.id ?? file.path}
+            key={file.id}
             src={getPictureUrl(file, undefined, 80)}
             alt={alt}
             loading='lazy'
@@ -110,7 +110,7 @@ const PassengerFrames = ({
     <span className='mt-1.5 mb-0.5 grid grid-cols-4 gap-1'>
       {shown.map((file) => (
         <img
-          key={file.id ?? file.path}
+          key={file.id}
           src={getPictureUrl(file, undefined, 160)}
           alt={alt}
           loading='lazy'

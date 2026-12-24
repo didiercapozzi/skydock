@@ -54,10 +54,11 @@ const sendMontage = async (
     })
     const saved = await latest()
     const target = saved.groups.find((g) => g.id === group.id)
-    if (target) {
-      target.uploaded = result.record
-      if (result.record.shareUrl) target.publish = { shareUrl: result.record.shareUrl }
-    }
+    if (target)
+      target.uploaded = {
+        ...result.record,
+        shareUrl: result.record.shareUrl ?? target.uploaded?.shareUrl
+      }
     report.done()
     await saveManifest(manifestPath, saved)
     return pastCancelling(async () => {

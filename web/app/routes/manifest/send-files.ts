@@ -11,13 +11,7 @@ import type { UploadReport } from './progress'
 const sendFilesIntent: Intent = async ({ data, manifest, outputDir, refuse, latest }) => {
   const picked = new Set(data.fileIds ?? [])
   if (picked.size === 0) return refuse('Pick the files to send first.')
-  const files = [
-    ...new Map(
-      [...manifest.files, ...manifest.groups.flatMap((g) => g.files)]
-        .filter((f) => f.id && picked.has(f.id))
-        .map((f) => [f.id, f])
-    ).values()
-  ]
+  const files = manifest.files.filter((f) => picked.has(f.id))
   if (files.length === 0) return refuse('Those files are not on the board any more.')
   const session = await ensureNasSession()
   if (!session) return refuse(connectFirst())

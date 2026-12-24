@@ -4,7 +4,6 @@ import {
   isMontage,
   lastSegment,
   offGap,
-  outputKeyOf,
   passengerName,
   passengerOf,
   idsOf
@@ -177,7 +176,7 @@ const Place = () => {
     s.kind === 'jump' && s.group.freed ? [] : lanesOf(s.files, kind, sortKey).flat()
   )
   const openFile = (file: ManifestFile) =>
-    file.freed ? undefined : openAt(goTo, place, file.id ?? file.path, looking)
+    file.freed ? undefined : openAt(goTo, place, file.id, looking)
 
   const selection = useSelection({
     order,
@@ -257,7 +256,7 @@ const Place = () => {
         : null
   const hereToo = new Set([
     ...folder.files.flatMap((f) =>
-      f.processed && board.outputs[outputKeyOf(f)]?.exists ? [lastSegment(f.processed.path)] : []
+      f.processed && board.outputs[f.id]?.exists ? [lastSegment(f.processed.path)] : []
     ),
     ...folder.groups.flatMap((g) => {
       const film = board.montageFacts[g.id]?.film
@@ -649,7 +648,7 @@ const Place = () => {
               const mine = [...groups.flatMap((g) => g.files), ...board.loose].find(
                 (f) => f.uploaded?.remotePath === file.path
               )
-              if (!mine?.id) {
+              if (!mine) {
                 const name = file.name
                 setProblem(t`${name} was not sent from this machine, so it cannot come back.`)
                 return
@@ -700,6 +699,7 @@ const Place = () => {
           labels={model.labels}
           leftGroupId={selection.comparing[0]}
           rightGroupId={selection.comparing[1]}
+          statusOf={statusOf}
           onClose={() => selection.setComparing(null)}
           onMerge={(leftId, rightId, anchorEpoch) => {
             selection.setComparing(null)
@@ -878,7 +878,7 @@ const DropzoneStep = ({ name }: { name: string }) => {
             send(label, {
               intent: 'process',
               destination: name,
-              fileIds: files.filter(needs).map((f) => f.id ?? f.path)
+              fileIds: idsOf(files.filter(needs))
             })
           }>
           {processing
@@ -970,7 +970,7 @@ const Inspector = ({
             : (epoch) =>
                 board.send('retime', {
                   intent: 'retime-file',
-                  fileIds: [one.id ?? ''],
+                  fileIds: [one.id],
                   anchorEpoch: epoch
                 })
         }

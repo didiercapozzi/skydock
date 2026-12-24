@@ -16,8 +16,9 @@ vi.mock('../src/lib/exif', async (importOriginal) => ({
 }))
 
 import { readExifMap } from '../src/lib/exif'
+import { deleteJump } from '../src/moveFiles'
 import { shotTimes } from '../src/scan'
-import { createTmpDir } from './fixtures'
+import { createTmpDir, manifestFile } from './fixtures'
 
 let dir: string
 const asked = () =>
@@ -66,5 +67,19 @@ describe('when each file was shot', () => {
     expect(first.get(camera)).toBe(NINE)
     expect(again.get(camera)).toBe(NINE)
     expect(again.get(bare)).toBe(epoch(EARLY))
+  })
+
+  it('is the time a file of a deleted jump is put back on, not the date of the file on the disk', async () => {
+    const file = manifestFile('a', epoch(EARLY) + 90_000, { path: clip('CAM_jump.MP4') })
+    const manifest = {
+      version: 1,
+      createdAt: 'x',
+      files: [file],
+      groups: [{ id: 'g1', label: 'g1', day: '02.09.2026', files: [file] }]
+    }
+
+    await deleteJump(manifest, 'g1')
+
+    expect(manifest.files.map((f) => f.mtime)).toEqual([NINE])
   })
 })

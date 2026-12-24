@@ -6,6 +6,7 @@ import { page, userEvent } from 'vitest/browser'
 
 import { JumpPanel } from '../../app/components/inspector'
 import { PassengerName } from '../../app/components/montage-card'
+import type { FileStatus } from '@skydock/scripts'
 import type { ManifestGroup } from '../../app/components/types'
 
 
@@ -115,7 +116,7 @@ describe('the panel a montage is named on', () => {
     ]
   })
 
-  const renderPanel = async (group: ManifestGroup) => {
+  const renderPanel = async (group: ManifestGroup, status: FileStatus = 'local') => {
     const onName = vi.fn()
     const Stub = createRoutesStub([
       {
@@ -125,7 +126,7 @@ describe('the panel a montage is named on', () => {
             group,
             label: 'jump',
             locked: null,
-            statusOf: () => 'local' as const,
+            statusOf: () => status,
             passengers: [],
             onNameMontage: () => {},
             onName,
@@ -162,7 +163,7 @@ describe('the panel a montage is named on', () => {
   })
 
   test('says what changing a processed name costs', async () => {
-    await renderPanel({ ...withFiles({ firstname: 'Luc', lastname: 'Favre' }), processed: true })
+    await renderPanel(withFiles({ firstname: 'Luc', lastname: 'Favre' }), 'processed')
 
     await expect.element(page.getByText(/processing it again/i)).toBeVisible()
   })
@@ -170,7 +171,6 @@ describe('the panel a montage is named on', () => {
   test('says more when it has already been uploaded', async () => {
     await renderPanel({
       ...withFiles({ firstname: 'Luc', lastname: 'Favre' }),
-      processed: true,
       uploaded: { at: 1 }
     })
 

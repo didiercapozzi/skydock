@@ -1,5 +1,5 @@
 import { saveManifest, UPLOADED_LOCKED, messageOf } from '@skydock/scripts'
-import { moveFiles, shotTimesFor } from '../../../../packages/skydock-scripts/src/moveFiles'
+import { moveFiles } from '../../../../packages/skydock-scripts/src/moveFiles'
 import { boardAnswer } from '../../helpers/manifest'
 import type { Intent } from './change'
 
@@ -18,18 +18,17 @@ const moveFilesIntent: Intent = async ({
   if (ids.size === 0) return refuse('Select at least one file to move.')
   if ([...ids].some((id) => frozenFiles.has(id))) return refuseFrozen()
   if (frozen.has(data.targetGroupId ?? '')) return refuseFrozen()
-  if (manifest.files.some((f) => f.id && ids.has(f.id) && (f.uploaded || f.freed)))
+  if (manifest.files.some((f) => ids.has(f.id) && (f.uploaded || f.freed)))
     return refuse(UPLOADED_LOCKED)
   try {
-    const to = {
+    await moveFiles(manifest, ids, {
       targetGroupId: data.targetGroupId,
       newGroup: data.newGroup,
       montage: data.montage,
       destination: data.destination,
       name: data.name,
       startsAt: data.anchorEpoch
-    }
-    await moveFiles(manifest, ids, { ...to, shot: await shotTimesFor(manifest, ids, to) })
+    })
   } catch (e) {
     return refuse(messageOf(e))
   }

@@ -13,11 +13,11 @@ if (!manifest) throw new Error(`No board in ${manifestPath}`)
 
 const wanted = (name: string) => !part || name.toLowerCase().includes(part)
 const cleared = new Set<string>()
-for (const file of [...manifest.files, ...manifest.groups.flatMap((g) => g.files)]) {
+for (const file of manifest.files) {
   if (!wanted(file.filename) || file.moments === undefined) continue
   delete file.moments
   delete file.foundMoments
-  cleared.add(file.id ?? file.path)
+  cleared.add(file.id)
 }
 
 await copyFile(manifestPath, `${manifestPath}.before-moments`)

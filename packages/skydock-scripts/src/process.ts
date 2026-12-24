@@ -1,17 +1,17 @@
-import { editsOf } from './boardChange'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import * as streams from 'node:stream/promises'
+import { editsOf } from './boardChange'
+import { idsInJumps } from './boardFiles'
 import { startOfFiles } from './clustering'
-import { outputKeyOf } from './fileStatus'
 import { DEFAULT_FPS } from './filmEditShape'
 import type { EditClip } from './filmEditShape'
 import { counted } from './lib/counted'
 import { mediaSeconds } from './lib/media'
 import { pathExists } from './lib/fs'
-import { loadManifestAsync, pairStamp, saveManifest } from './manifest'
+import { changeBoard, loadManifestAsync, pairStamp } from './manifest'
 import { isWholeFrame, orientationAfter, pictureFilter } from './frameCrop'
 import { cropProxy, DRI_DEVICE, proxyEncoder, videoShape } from './proxy'
 import { reframeCommands, reframed } from './reframeFilter'
@@ -19,7 +19,7 @@ import type { ProxyEncoder } from './proxy'
 import { following, job, publish } from './live'
 import { keepEdit } from './projectHistory'
 import { lastComplaint, run, runWatched, stoppable } from './tools'
-import type { ManifestFile, ManifestGroup } from './types'
+import type { Manifest, ManifestFile, ManifestGroup } from './types'
 import {
   exiftoolPath,
   ffmpegPath,
@@ -41,7 +41,8 @@ import {
   MONTAGES_FOLDER,
   toFileStem
 } from './workspace'
-import { messageOf } from './lib/words'
+import { nowSeconds } from './lib/clock'
+import { idsOf, messageOf } from './lib/words'
 
 type ProcessOptions = {
   manifestPath?: string
@@ -331,172 +332,117 @@ const copyMedia = async (file: ManifestFile, dest: string, time: Date, onPercent
   await stampCopy(dest, file.copyOf ?? file.id)
 }
 
-let writing: ReturnType<typeof job> | null = null
+class ProcessingCancelled extends Error {
+  constructor() {
+    super('Processing was cancelled. What was not finished is left to process again.')
+  }
+}
+
+const isStopped = () => stoppable().getStore()?.aborted === true
 
 const writeOne = async (
   file: ManifestFile,
   dest: string,
   time: Date,
-  after?: () => Promise<unknown>
+  preparing: ReturnType<typeof job>
 ) => {
   const live = following('process', file.id)
-  const key = outputKeyOf(file)
-  writing?.row({ key, at: 'now', part: 0 })
+  preparing.row({ key: file.id, at: 'now', part: 0 })
   try {
     await copyMedia(file, dest, time, (percent) => {
       live.at(percent)
-      writing?.row({ key, at: 'now', part: percent / 100 })
+      preparing.row({ key: file.id, at: 'now', part: percent / 100 })
     })
-    await after?.()
     live.done(true)
-    writing?.row({ key, at: 'done' })
-    writing?.step()
+    preparing.row({ key: file.id, at: 'done' })
+    preparing.step()
   } catch (e) {
     live.done(false)
-    writing?.row({ key, at: 'failed', note: e instanceof Error ? e.message : String(e) })
-    if (stoppable().getStore()?.aborted) await rm(dest, { force: true })
+    preparing.row({ key: file.id, at: 'failed', note: messageOf(e) })
+    if (isStopped()) await rm(dest, { force: true })
     throw e
   }
 }
 
-class ProcessingCancelled extends Error {}
-
-const stopIfCancelled = () => {
-  if (stoppable().getStore()?.aborted)
-    throw new ProcessingCancelled(
-      'Processing was cancelled. What was not finished is left to process again.'
-    )
+type Place = {
+  dir: string
+  folderOf: (file: ManifestFile) => string
+  stemOf: (file: ManifestFile) => string
+  dayOf: (file: ManifestFile) => number
 }
 
-const writeGroup = async (
-  group: ManifestGroup,
-  outputDir: string,
-  usedNames: Set<string>,
-  record: (source: ManifestFile, destPath: string) => void,
-  only?: Set<string>
-) => {
-  const { dir, baseName, dayEpoch, flat } = getGroupProcessedDir(outputDir, group)
-  await keepEdit(outputDir, dir, baseName)
-  const written: string[] = []
-  for (const file of group.files) {
-    stopIfCancelled()
-    if (only && !only.has(outputKeyOf(file))) continue
-    if (!(await pathExists(file.path))) continue
-    const targetDir = flat ? dir : path.join(dir, isVideoFile(file.path) ? 'videos' : 'photos')
-    await mkdir(targetDir, { recursive: true })
-    const ext = path.extname(file.path).slice(1).toLowerCase()
-    const stem = flat
-      ? `${toFileStem(group.destination!, 'destination')}_${formatGroupDay(file.mtime)}`
-      : baseName
-    const dest = path.join(targetDir, makeFileName(stem, file.mtime, ext, usedNames))
-    await writeOne(file, dest, buildFsTime(flat ? file.mtime : dayEpoch, file.mtime))
-    record(file, dest)
-    written.push(dest)
-  }
-  if (!flat && !only) await pruneStaleMedia(dir, usedNames)
-  group.processed = true
-  delete group.publish
-  console.log(`[Process] ${group.id}: copied ${written.length} file(s) to ${dir}`)
-  return written.length
-}
-
-const writeLooseFiles = async (
-  destination: string,
-  files: ManifestFile[],
-  outputDir: string,
-  usedNames: Set<string>,
-  record: (source: ManifestFile, destPath: string) => void
-) => {
+const dropzonePlace = (outputDir: string, destination: string): Place => {
   const dir = getDestinationDir(outputDir, destination)
   const stem = toFileStem(destination, 'destination')
-  const written: string[] = []
-  for (const file of files) {
-    stopIfCancelled()
-    if (!(await pathExists(file.path))) continue
-    await mkdir(dir, { recursive: true })
-    const ext = path.extname(file.path).slice(1).toLowerCase()
-    const name = makeFileName(`${stem}_${formatGroupDay(file.mtime)}`, file.mtime, ext, usedNames)
-    const dest = path.join(dir, name)
-    await writeOne(file, dest, buildFsTime(file.mtime, file.mtime))
-    record(file, dest)
-    written.push(dest)
+  return {
+    dir,
+    folderOf: () => dir,
+    stemOf: ({ mtime }) => `${stem}_${formatGroupDay(mtime)}`,
+    dayOf: ({ mtime }) => mtime
   }
-  console.log(`[Process] ${destination}: copied ${written.length} loose file(s) to ${dir}`)
-  return written.length
+}
+
+const placeOfGroup = (outputDir: string, group: ManifestGroup): Place => {
+  if (isFlatGroup(group)) return dropzonePlace(outputDir, group.destination!)
+  const { dir, baseName, dayEpoch } = getGroupProcessedDir(outputDir, group)
+  return {
+    dir,
+    folderOf: ({ path: from }) => path.join(dir, isVideoFile(from) ? 'videos' : 'photos'),
+    stemOf: () => baseName,
+    dayOf: () => dayEpoch
+  }
 }
 
 type Running = {
   asked: string
-  groupIds: string[]
-  destinations: string[]
-  done: Promise<Awaited<ReturnType<typeof runProcess>>>
+  done: ReturnType<typeof runProcess>
   stop: AbortController
   live: ReturnType<typeof job>
 }
 
 let queue: Running[] = []
 
-const scopeOf = ({ groupIds, destinations }: Running) => ({ groupIds, destinations })
+const processingAll = () => queue.map(({ live }) => live.scope())
 
-const processingNow = () => (queue[0] ? scopeOf(queue[0]) : null)
-
-const processingAll = () => queue.map(scopeOf)
-
-const copiedAs = (group: ManifestGroup) =>
-  JSON.stringify(group.files.map((f) => [f.path, f.mtime, editsOf(f)]))
-
-const cancelled = () =>
-  new ProcessingCancelled(
-    'Processing was cancelled. What was not finished is left to process again.'
-  )
+const processingNow = () => processingAll()[0] ?? null
 
 /* Processing is a task of its own: the request that started it is long answered when it ends, and the
    board does not hear of the manifest this server wrote itself — so it is told, whatever the end. */
-const tellBoard = async (options?: ProcessOptions) => {
-  const manifestPath =
-    options?.manifestPath || getManifestPath(options?.outputDir || getOutputDir())
+const tellBoard = async ({
+  outputDir,
+  manifestPath = getManifestPath(outputDir)
+}: ProcessOptions) =>
   publish({ kind: 'board', stamp: await pairStamp(manifestPath).catch(() => 'gone') })
-}
 
-const processJumps = async (options?: ProcessOptions) => {
-  const asked = JSON.stringify([
-    options?.manifestPath,
-    options?.groupIds,
-    options?.destination,
-    options?.fileIds
-  ])
+const processJumps = async (options: ProcessOptions = {}) => {
+  const { manifestPath, groupIds = [], destination, fileIds } = options
+  const asked = JSON.stringify([manifestPath, groupIds, destination, fileIds])
   const waiting = queue.slice(1).find((one) => one.asked === asked)
   if (waiting) return waiting.done
-  const groupIds = options?.groupIds ?? []
-  const destinations = options?.destination ? [options.destination] : []
   const before = queue.at(-1)?.done.catch(() => undefined)
-  const entry: Running = {
-    asked,
-    groupIds,
-    destinations,
-    done: Promise.resolve({ copied: 0, processedGroups: 0 }),
-    stop: new AbortController(),
-    live: job({ type: 'process', label: '', total: 0, scope: { groupIds, destinations } })
-  }
-  if (before) entry.live.phase('waiting')
+  const stop = new AbortController()
+  const scope = { groupIds, destinations: destination ? [destination] : [] }
+  const live = job({ type: 'process', label: '', total: 0, scope })
+  if (before) live.phase('waiting')
   const done = (async () => {
     await before
-    if (entry.stop.signal.aborted) throw cancelled()
-    if (before) entry.live.phase('processing')
-    return stoppable().run(entry.stop.signal, () => runProcess(entry, options))
+    if (stop.signal.aborted) throw new ProcessingCancelled()
+    if (before) live.phase('processing')
+    return stoppable().run(stop.signal, () => runProcess(live, options))
   })()
-  entry.done = done
+  const entry: Running = { asked, done, stop, live }
   queue = [...queue, entry]
   try {
     const result = await done
-    entry.live.finish()
+    live.finish()
     return result
   } catch (e) {
-    const stopped = entry.stop.signal.aborted
-    if (stopped) entry.live.finish({ outcome: { state: 'stopped', copied: 0, skipped: 0 } })
-    else entry.live.fail(messageOf(e))
-    if (stopped && !(e instanceof ProcessingCancelled)) throw cancelled()
-    throw e
+    if (!stop.signal.aborted) {
+      live.fail(messageOf(e))
+      throw e
+    }
+    live.finish({ outcome: { state: 'stopped', copied: 0, skipped: 0 } })
+    throw new ProcessingCancelled()
   } finally {
     queue = queue.filter((one) => one !== entry)
     await tellBoard(options)
@@ -509,157 +455,110 @@ const cancelProcessing = (id?: string) => {
   return going.length > 0
 }
 
-const runProcess = async (entry: Running, options?: ProcessOptions) => {
-  const outputDir = options?.outputDir || getOutputDir()
-  const manifestPath = options?.manifestPath || getManifestPath(outputDir)
+type Batch = { place: Place; files: ManifestFile[]; group?: ManifestGroup; whole: boolean }
 
-  const manifest = await loadManifestAsync(manifestPath)
-  if (!manifest) {
-    console.error('[Process] ERROR: Manifest not found')
-    return { copied: 0, processedGroups: 0 }
-  }
-
-  const filesInGroups = new Set(manifest.groups.flatMap((g) => g.files.map((f) => f.path)))
-  const only = options?.fileIds ? new Set(options.fileIds) : undefined
-  const looseByDestination = new Map<string, ManifestFile[]>()
-  for (const file of manifest.files) {
-    if (!file.destination || filesInGroups.has(file.path)) continue
-    if (only && !only.has(outputKeyOf(file))) continue
-    looseByDestination.set(file.destination, [
-      ...(looseByDestination.get(file.destination) ?? []),
-      file
-    ])
-  }
-
-  const groupIds = options?.groupIds ?? []
-  const destinations = options?.destination
-    ? [options.destination]
+const batchesOf = (
+  manifest: Manifest,
+  outputDir: string,
+  { groupIds = [], destination, fileIds }: ProcessOptions
+) => {
+  const only = fileIds && new Set(fileIds)
+  const wanted = (file: ManifestFile) => !only || only.has(file.id)
+  const held = idsInJumps(manifest)
+  const loose = manifest.files.filter((f) => f.destination && !held.has(f.id) && wanted(f))
+  const asked = (group: ManifestGroup) =>
+    groupIds.length > 0
+      ? groupIds.includes(group.id)
+      : !destination || group.destination === destination
+  const destinations = destination
+    ? [destination]
     : groupIds.length > 0
       ? []
-      : [
-          ...new Set([
-            ...manifest.groups.flatMap((g) => (g.destination ? [g.destination] : [])),
-            ...looseByDestination.keys()
-          ])
-        ]
-  const groups = manifest.groups.filter(
-    (g) =>
-      g.files.length > 0 &&
-      !g.freed &&
-      (groupIds.length > 0
-        ? groupIds.includes(g.id)
-        : !options?.destination || g.destination === options.destination) &&
-      (!only || g.files.some((f) => only.has(outputKeyOf(f))))
-  )
-  /* a montage hands over the files the board changed only: given those, nothing else of it is touched */
-  const takenOf = (g: ManifestGroup) =>
-    only && (isFlatGroup(g) || isMontage(g)) ? only : undefined
+      : [...new Set(loose.map((f) => f.destination!))]
+  const batches: Batch[] = [
+    ...manifest.groups
+      .filter((g) => !g.freed && asked(g))
+      .map((group) => ({
+        place: placeOfGroup(outputDir, group),
+        files: group.files.filter(wanted),
+        group,
+        whole: !only
+      })),
+    ...destinations.map((name) => ({
+      place: dropzonePlace(outputDir, name),
+      files: loose.filter((f) => f.destination === name),
+      whole: false
+    }))
+  ]
+  return batches.filter((batch) => batch.files.length > 0)
+}
 
-  const namePools = new Map<string, Set<string>>()
-  const poolFor = (dir: string) => {
-    const pool = namePools.get(dir) ?? new Set<string>()
-    namePools.set(dir, pool)
-    return pool
+const namesTaken = (manifest: Manifest, outputDir: string, batches: Batch[]) => {
+  const writing = new Set(batches.flatMap((batch) => idsOf(batch.files)))
+  const byDir = new Map<string, Set<string>>()
+  const namesIn = (dir: string) => {
+    const names = byDir.get(dir) ?? new Set<string>()
+    byDir.set(dir, names)
+    return names
   }
-  const inRun = new Set([
-    ...groups.flatMap((g) =>
-      g.files.flatMap((f) => {
-        const taken = takenOf(g)
-        return !taken || taken.has(outputKeyOf(f)) ? [outputKeyOf(f)] : []
-      })
-    ),
-    ...destinations.flatMap((d) => (looseByDestination.get(d) ?? []).map(outputKeyOf))
-  ])
-  const hold = (file: ManifestFile, dir: string) => {
-    if (file.processed && !inRun.has(outputKeyOf(file)))
-      poolFor(dir).add(path.basename(file.processed.path))
+  const hold = ({ id, processed }: ManifestFile, dir: string) => {
+    if (processed && !writing.has(id)) namesIn(dir).add(path.basename(processed.path))
   }
   for (const group of manifest.groups)
-    for (const file of group.files) hold(file, getGroupProcessedDir(outputDir, group).dir)
+    for (const file of group.files) hold(file, placeOfGroup(outputDir, group).dir)
   for (const file of manifest.files)
     if (file.destination) hold(file, getDestinationDir(outputDir, file.destination))
+  return namesIn
+}
 
-  const processedPaths = new Map<string, { dest: string; source: ManifestFile }>()
-  const record = (source: ManifestFile, destPath: string) => {
-    processedPaths.set(outputKeyOf(source), { dest: destPath, source })
-  }
+const runProcess = async (preparing: ReturnType<typeof job>, options: ProcessOptions) => {
+  const { outputDir = getOutputDir(), manifestPath = getManifestPath(outputDir) } = options
+  const manifest = await loadManifestAsync(manifestPath)
+  if (!manifest) return { copied: 0, processedGroups: 0 }
+  const batches = batchesOf(manifest, outputDir, options)
+  const namesIn = namesTaken(manifest, outputDir, batches)
+  const groupIds = batches.flatMap(({ group }) => (group ? [group.id] : []))
+  if (options.destination) preparing.widen(groupIds)
 
-  const asAsked = new Map(groups.map((g) => [g.id, copiedAs(g)]))
-  let copied = 0
-  const onDisk = async (files: ManifestFile[]) => {
-    const here = await mapWithLimit(files, 16, (f) => pathExists(f.path))
-    return files.filter((_, i) => here[i])
-  }
-  const toWrite = await onDisk([
-    ...groups.flatMap((g) => g.files.filter((f) => !takenOf(g) || takenOf(g)?.has(outputKeyOf(f)))),
-    ...destinations.flatMap((d) => looseByDestination.get(d) ?? [])
-  ])
-  if (groupIds.length > 0 || options?.destination) {
-    entry.groupIds = [...new Set([...entry.groupIds, ...groups.map((g) => g.id)])]
-    entry.destinations = [...new Set([...entry.destinations, ...destinations])]
-    entry.live.widen({ groupIds: entry.groupIds, destinations: entry.destinations })
-  }
-  const preparing = entry.live
+  const files = batches.flatMap((batch) => batch.files)
+  const here = await mapWithLimit(files, 16, (f) => pathExists(f.path))
+  const toWrite = files.filter((_, i) => here[i])
   preparing.expect(toWrite.length)
-  preparing.rows(toWrite.map((f) => ({ key: outputKeyOf(f), name: f.filename, size: f.size })))
-  writing = preparing
-  try {
-    for (const group of groups)
-      copied += await writeGroup(
-        group,
-        outputDir,
-        poolFor(getGroupProcessedDir(outputDir, group).dir),
-        record,
-        takenOf(group)
-      )
-    for (const destination of destinations) {
-      copied += await writeLooseFiles(
-        destination,
-        looseByDestination.get(destination) ?? [],
-        outputDir,
-        poolFor(getDestinationDir(outputDir, destination)),
-        record
-      )
-    }
+  preparing.rows(toWrite.map((f) => ({ key: f.id, name: f.filename, size: f.size })))
 
-    const current = (await loadManifestAsync(manifestPath)) ?? manifest
-    for (const group of current.groups) {
-      const asked = asAsked.get(group.id)
-      if (asked === undefined || asked !== copiedAs(group)) continue
-      group.processed = true
-      delete group.publish
-    }
-    for (const file of current.files) {
-      const written = processedPaths.get(outputKeyOf(file))
-      if (!written) continue
-      const { dest, source } = written
-      file.processed = {
+  const made = new Map<string, ManifestFile['processed']>()
+  for (const { place, files, group, whole } of batches) {
+    const names = namesIn(place.dir)
+    const montage = group && !isFlatGroup(group)
+    if (montage)
+      await keepEdit(outputDir, place.dir, getGroupProcessedDir(outputDir, group).baseName)
+    for (const file of files) {
+      if (isStopped()) throw new ProcessingCancelled()
+      if (!(await pathExists(file.path))) continue
+      const folder = place.folderOf(file)
+      await mkdir(folder, { recursive: true })
+      const ext = path.extname(file.path).slice(1).toLowerCase()
+      const dest = path.join(folder, makeFileName(place.stemOf(file), file.mtime, ext, names))
+      await writeOne(file, dest, buildFsTime(place.dayOf(file), file.mtime), preparing)
+      const { id, size, mtime } = file
+      made.set(id, {
         path: dest,
         size: (await stat(dest)).size,
-        at: Math.floor(Date.now() / 1000),
-        source: {
-          id: source.id,
-          size: source.size,
-          mtime: source.mtime,
-          cropStart: source.cropStart ?? null,
-          cropEnd: source.cropEnd ?? null,
-          frame: source.frame ?? null,
-          rotation: source.rotation ?? null,
-          reframe: source.reframe ?? null,
-          follow: source.follow ?? null
-        }
-      }
-      delete file.uploaded
+        at: nowSeconds(),
+        source: { id, size, mtime, ...editsOf(file) }
+      })
     }
-
-    if (groups.length > 0 || processedPaths.size > 0) await saveManifest(manifestPath, current)
-
-    console.log(`[Process] Done. Copied ${copied} file(s).`)
-
-    return { copied, processedGroups: groups.length }
-  } finally {
-    writing = null
+    if (montage && whole) await pruneStaleMedia(place.dir, names)
   }
+
+  await changeBoard(manifestPath, (board) => {
+    for (const file of board.files) {
+      const processed = made.get(file.id)
+      if (processed) Object.assign(file, { processed, uploaded: undefined })
+    }
+  })
+  console.log(`[Process] Done. Copied ${made.size} file(s).`)
+  return { copied: made.size, processedGroups: groupIds.length }
 }
 
 export {

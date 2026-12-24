@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readdir, rm } from 'node:fs/promises'
 import * as path from 'node:path'
-import { outputKeyOf } from './fileStatus'
 import { changedOnBoard } from './boardChange'
 import { pathExists } from './lib/fs'
 import { singleFlight } from './lib/singleFlight'
@@ -21,7 +20,7 @@ const signatureOf = (file: ManifestFile) =>
   createHash('sha1')
     .update(
       JSON.stringify([
-        file.id ?? file.path,
+        file.id,
         file.cropStart ?? null,
         file.cropEnd ?? null,
         file.frame ?? null,
@@ -58,7 +57,7 @@ const montageClips = (group: ManifestGroup, outputDir: string): MontageClip[] =>
     const needsCut = video ? changed : Boolean(file.rotation)
     const stem = path.parse(name).name
     return {
-      key: outputKeyOf(file),
+      key: file.id,
       name,
       file,
       video,

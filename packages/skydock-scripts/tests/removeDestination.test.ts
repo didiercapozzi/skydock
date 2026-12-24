@@ -81,11 +81,11 @@ describe('a place removed from the board', () => {
       source: { id: 'id-a', size: 100, mtime: 1_700_000_000, cropStart: null, cropEnd: null }
     }
     const manifest = manifestOf({
-      groups: [group({ destination: 'Yverdon', processed: true, files: [file({ processed })] })],
+      groups: [group({ destination: 'Yverdon', files: [file({ processed })] })],
       files: [file({ destination: 'Yverdon', processed })]
     })
     removeDestination(manifest, 'Yverdon')
-    expect(manifest.groups[0].processed).toBeUndefined()
+    expect(manifest.groups[0].files[0].processed).toBeUndefined()
     expect(manifest.files[0].processed).toBeUndefined()
   })
 

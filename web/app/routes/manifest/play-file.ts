@@ -12,9 +12,7 @@ import type { Intent } from './change'
    anywhere this machine can open, and says so rather than opening nothing. */
 const playFile: Intent = async ({ data, manifest, refuse }) => {
   const id = data.fileIds?.[0]
-  const file = [...manifest.files, ...manifest.groups.flatMap((g) => g.files)].find(
-    (f) => f.id === id
-  )
+  const file = manifest.files.find((f) => f.id === id)
   if (!file) return refuse('That file is no longer on the board.')
   if (!(await pathExists(file.path)))
     return refuse(

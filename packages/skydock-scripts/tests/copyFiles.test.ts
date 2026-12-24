@@ -2,7 +2,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { reclusterGroups, shiftGroupTo, startOfFiles } from '../src/clustering'
+import { regroupLooseFiles, shiftGroupTo, startOfFiles } from '../src/clustering'
 import { loadManifestAsync, saveManifest } from '../src/manifest'
 import { copyFiles, moveFiles } from '../src/moveFiles'
 import { getProxyPath } from '../src/proxy'
@@ -33,11 +33,8 @@ const board = (): Manifest => {
   return {
     version: 1,
     createdAt: 'x',
-    files: [manifestFile('plane', AT), luc, ana, ana2],
-    groups: [
-      jump('lucs', [plane, luc], { processed: true }),
-      jump('anas', [ana, ana2], { processed: true })
-    ]
+    files: [plane, luc, ana, ana2],
+    groups: [jump('lucs', [plane, luc]), jump('anas', [ana, ana2])]
   }
 }
 
@@ -74,7 +71,7 @@ describe('copying files into another jump', () => {
     expect(copy).toMatchObject({ cropStart: 2, cropEnd: 9 })
   })
 
-  it('brings nothing made from the file with it, and the jump it lands in is to be processed again', () => {
+  it('brings nothing made from the file with it, and is to be processed in the jump it lands in', () => {
     const manifest = board()
     manifest.files[0]!.processed = {
       path: '/p/x.mp4',
@@ -86,8 +83,7 @@ describe('copying files into another jump', () => {
     copyFiles(manifest, new Set(['plane']), 'anas')
 
     expect(manifest.files.find((f) => f.id === 'plane~1')?.processed).toBeUndefined()
-    expect(manifest.groups.find((g) => g.id === 'anas')?.processed).toBeFalsy()
-    expect(manifest.groups.find((g) => g.id === 'lucs')?.processed).toBe(true)
+    expect(manifest.files.find((f) => f.id === 'plane')?.processed).toBeDefined()
   })
 
   it('passes over a file the jump already holds, as itself or as a copy', () => {
@@ -108,8 +104,7 @@ describe('copying files into another jump', () => {
 
   it('copies nothing of a file freed from this machine, and says it was freed', () => {
     const manifest = board()
-    for (const f of [...manifest.files, ...manifest.groups.flatMap((g) => g.files)])
-      if (f.id === 'plane') f.freed = true
+    manifest.files[0]!.freed = true
 
     expect(copyFiles(manifest, new Set(['plane']), 'anas')).toEqual({
       copied: 0,
@@ -120,10 +115,9 @@ describe('copying files into another jump', () => {
 
   it('copies a copy as a copy of the original, into a third jump', () => {
     const manifest = board()
-    manifest.files.push(manifestFile('third', AT + 20000), manifestFile('third2', AT + 20060))
-    manifest.groups.push(
-      jump('thirds', [manifestFile('third', AT + 20000), manifestFile('third2', AT + 20060)])
-    )
+    const thirds = [manifestFile('third', AT + 20000), manifestFile('third2', AT + 20060)]
+    manifest.files.push(...thirds)
+    manifest.groups.push(jump('thirds', thirds))
     copyFiles(manifest, new Set(['plane']), 'anas')
 
     copyFiles(manifest, new Set(['plane~1']), 'thirds')
@@ -159,11 +153,11 @@ describe('a copy, kept through what happens to a board', () => {
     })
   })
 
-  it('stays in its jump through a scan, and is never put beside its original', () => {
+  it('stays in its jump when the loose files are grouped, and is never put beside its original', () => {
     const manifest = board()
     copyFiles(manifest, new Set(['plane']), 'anas')
 
-    reclusterGroups(manifest)
+    regroupLooseFiles(manifest)
 
     expect(idsIn(manifest, 'lucs')).toEqual(['plane', 'luc'])
     expect(idsIn(manifest, 'anas')).toEqual(['plane~1', 'ana', 'ana2'])

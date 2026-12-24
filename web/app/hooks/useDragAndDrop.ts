@@ -80,7 +80,6 @@ const useDragAndDrop = ({
   }
 
   const startFileDrag = (file: ManifestFile, picked: string[], e?: React.DragEvent) => {
-    if (!file.id) return
     e?.stopPropagation()
     const travelling = picked.includes(file.id) ? picked : [file.id]
     const count = travelling.length

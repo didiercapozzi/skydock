@@ -39,7 +39,6 @@ const board = {
       day: '01.08.2026',
       montageJump: true,
       passenger: { firstname: 'Luc', lastname: 'Favre' },
-      processed: true,
       files
     }
   ],

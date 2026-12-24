@@ -111,7 +111,7 @@ const copyOverKio = async ({
   const clips = await clipsUnder(reader, `${camera}/DCIM`)
   const here = await hereAlready(outputDir)
   const known = manifest === undefined ? await loadBoard(outputDir) : manifest
-  const board = known ? [...known.files, ...known.groups.flatMap((g) => g.files)] : []
+  const board = known?.files ?? []
   const progress: CopyProgress = { done: 0, total: clips.length, copied: 0, skipped: 0 }
   onProgress?.({ ...progress, files: clips.map((clip) => ({ name: clip.name, size: 0 })) })
 

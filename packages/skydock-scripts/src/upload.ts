@@ -20,6 +20,7 @@ import type {
 import { listNasFiles } from './nas'
 import { isNamedMontage } from './montageArtifacts'
 import type { NasSession } from './nas'
+import { nowSeconds } from './lib/clock'
 import { messageOf } from './lib/words'
 import { mapWithLimit } from './utils'
 import type { Manifest, ManifestGroup } from './types'
@@ -61,7 +62,7 @@ const listRemoteFiles = async (manifest: Manifest, session: NasSession) => {
       for (const entry of entries) sizes[`${dir}/${entry.name}`] = entry.size
     } catch {}
   })
-  return { dirs, sizes, at: Math.floor(Date.now() / 1000) }
+  return { dirs, sizes, at: nowSeconds() }
 }
 
 const scopeKey = (scope: UploadScope) => {
@@ -156,7 +157,7 @@ const resolveUploadTargets = async ({
     }
   }
   const sent = new Set(
-    [...manifest.files, ...manifest.groups.flatMap((g) => g.files)].flatMap((file) =>
+    manifest.files.flatMap((file) =>
       file.uploaded &&
       file.processed &&
       file.uploaded.localPath === file.processed.path &&
@@ -270,7 +271,7 @@ const uploadTargets = async ({
   }
   let originsProblem: string | undefined
   if (origins) {
-    const at = Math.floor(Date.now() / 1000)
+    const at = nowSeconds()
     const ours = new Set(files.map((file) => file.remotePath))
     await recordOrigins(
       session,

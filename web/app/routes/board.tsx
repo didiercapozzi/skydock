@@ -12,10 +12,6 @@ import {
   uploadingNow,
   saveManifest,
   settleListsDir,
-  statProcessedOutputs,
-  withProcessed,
-  statProxies,
-  statMontageArtifacts,
   montagesRemoteDir,
   messageOf
 } from '@skydock/scripts'
@@ -26,6 +22,7 @@ import { lostOnStorage, readMontageIndex } from '../../../packages/skydock-scrip
 import { t } from '@lingui/core/macro'
 import { useEffect, useState } from 'react'
 import { Outlet, useNavigation } from 'react-router'
+import { boardAnswer } from '../helpers/manifest'
 import { useSafeSearchParams } from '../helpers/routing'
 import { boardViewSchema } from '../helpers/view'
 import type { ShouldRevalidateFunctionArgs } from 'react-router'
@@ -138,20 +135,10 @@ const loader = async (_args: Route.LoaderArgs) => {
     record = await readRecordAsync(manifestPath)
   } catch {}
   const { manifest, unreadable } = record
-  const grouped = new Set(
-    (manifest?.groups ?? []).flatMap((g) => g.files.map((f) => f.id ?? f.path))
-  )
-  const looseFiles = (manifest?.files ?? []).filter((f) => !grouped.has(f.id ?? f.path))
-  const outputs = manifest ? await statProcessedOutputs(manifest) : {}
   return {
-    groups: withProcessed(manifest?.groups ?? [], outputs),
-    looseFiles,
-    destinations: manifest?.destinations ?? [],
-    outputs,
-    proxies: manifest ? await statProxies(manifest, outputDir) : {},
+    ...(await boardAnswer(manifest ?? { version: 1, createdAt: '', files: [], groups: [] })),
     disk: await diskSpace(outputDir),
     outputDir,
-    montages: manifest ? await statMontageArtifacts(manifest, outputDir) : {},
     nas: { connected: false, hostname: null, username: null } as NasState,
     remote: null,
     storage: null,

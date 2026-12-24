@@ -333,7 +333,7 @@ const Row = ({
       tabIndex={0}
       aria-selected={picked}
       aria-current={previewed || undefined}
-      data-file={file.id ?? file.path}
+      data-file={file.id}
       draggable={!file.freed}
       onDragStart={file.freed ? undefined : (e) => onDragFile(file, e)}
       onClick={(e) => onFile(file, lane, e)}
@@ -454,7 +454,7 @@ const Tile = ({
     tabIndex={0}
     aria-selected={picked}
     aria-current={previewed || undefined}
-    data-file={file.id ?? file.path}
+    data-file={file.id}
     draggable={!file.freed}
     onDragStart={file.freed ? undefined : (e) => onDragFile(file, e)}
     onClick={(e) => onFile(file, lane, e)}
@@ -686,16 +686,16 @@ const Lane = ({
           const locked = lockReason(file, context)
           return shape === 'rows' ? (
             <Row
-              key={file.id ?? file.path}
+              key={file.id}
               file={file}
               lane={lane}
-              picked={Boolean(file.id && pickedSet.has(file.id))}
+              picked={pickedSet.has(file.id)}
               locked={locked}
               status={shownStatus(file, context)}
               proxy={proxies[file.path]}
               name={deliveredName(file)}
-              previewed={Boolean(file.id && file.id === previewed)}
-              offGap={Boolean(file.id && offGap.has(file.id))}
+              previewed={file.id === previewed}
+              offGap={offGap.has(file.id)}
               prepared={prepared}
               onFile={onFile}
               onPick={onPick}
@@ -704,15 +704,15 @@ const Lane = ({
             />
           ) : (
             <Tile
-              key={file.id ?? file.path}
+              key={file.id}
               file={file}
               lane={lane}
-              picked={Boolean(file.id && pickedSet.has(file.id))}
+              picked={pickedSet.has(file.id)}
               locked={locked}
               status={shownStatus(file, context)}
               proxy={proxies[file.path]}
-              previewed={Boolean(file.id && file.id === previewed)}
-              offGap={Boolean(file.id && offGap.has(file.id))}
+              previewed={file.id === previewed}
+              offGap={offGap.has(file.id)}
               picture={pictureWidthFor(tileSize)}
               onFile={onFile}
               onPick={onPick}

@@ -6,7 +6,7 @@ import { subscribe } from '../src/live'
 import type { LiveEvent } from '../src/live'
 import { fileStatus } from '../src/fileStatus'
 import { loadManifestAsync, pairStamp, saveManifest } from '../src/manifest'
-import { copyFiles } from '../src/moveFiles'
+import { copyFiles, copyIntoMontage } from '../src/moveFiles'
 import { cancelProcessing, processingAll, processingNow, processJumps } from '../src/process'
 import { setProxyEncoder } from '../src/proxy'
 import type { Manifest, ManifestFile, ManifestGroup } from '../src/types'
@@ -482,7 +482,6 @@ describe('while a processing is running', () => {
 
     const after = (await loadManifestAsync(manifestPath))!
     expect(after.destinations?.map((d) => d.name)).toContain('Colombier')
-    expect(after.groups[0]?.processed).toBe(true)
     expect(after.files[0]?.processed?.path).toMatch(/luc_favre_20260808_090909\.mp4$/)
   })
 
@@ -504,7 +503,7 @@ describe('while a processing is running', () => {
 
     await processJumps({ manifestPath, outputDir })
 
-    expect((await loadManifestAsync(manifestPath))!.groups[0]?.processed).not.toBe(true)
+    expect(fileStatus((await loadManifestAsync(manifestPath))!.files[0]!)).toBe('local')
   })
 
   it('says what it is working on, and a second one asked for waits for it, then runs', async () => {
@@ -816,6 +815,26 @@ describe('processing a clip that two jumps hold', () => {
   })
 })
 
+describe('processing a loose clip of a dropzone that a montage holds too', () => {
+  it('writes the dropzone its copy as well', async () => {
+    const plane = clip('GX010001.MP4', 0)
+    const manifest: Manifest = {
+      version: 1,
+      createdAt: '2026-08-08',
+      files: [{ ...plane, destination: 'Yverdon' }],
+      groups: [],
+      destinations: [{ name: 'Yverdon' }]
+    }
+    copyIntoMontage(manifest, new Set(['id0']), { firstname: 'Luc', lastname: 'Favre' })
+    const manifestPath = path.join(outputDir, 'manifest.json')
+    await saveManifest(manifestPath, manifest)
+
+    await processJumps({ manifestPath, outputDir, destination: 'Yverdon' })
+
+    expect(delivered()).toEqual([path.join('Yverdon', 'yverdon_20260808_090909.mp4')])
+  })
+})
+
 describe('cancelling what is being processed', () => {
   it('stops the run, leaves no half-written copy, and records nothing as processed', async () => {
     const { manifestPath } = await write({
@@ -828,7 +847,7 @@ describe('cancelling what is being processed', () => {
 
     await expect(run).rejects.toThrow(/cancelled/)
     expect(delivered()).toEqual([])
-    expect((await loadManifestAsync(manifestPath))?.groups[0]?.processed).toBeFalsy()
+    expect((await loadManifestAsync(manifestPath))?.files.some((f) => f.processed)).toBe(false)
     expect(processingNow()).toBeNull()
   })
 

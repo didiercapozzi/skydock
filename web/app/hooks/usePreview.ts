@@ -26,10 +26,8 @@ type Draft = {
 
 const LOOSE = 'loose'
 
-const idOf = (file: ManifestFile) => file.id ?? file.path
-
 const asItStands = (file: ManifestFile): Draft => ({
-  id: idOf(file),
+  id: file.id,
   crop: { cropStart: file.cropStart ?? null, cropEnd: file.cropEnd ?? null },
   zoom: 1,
   currentTime: file.cropStart ?? 0,
@@ -43,15 +41,15 @@ const asItStands = (file: ManifestFile): Draft => ({
 const shownIn = (groups: ManifestGroup[], loose: ManifestFile[], fileId: string | undefined) => {
   if (!fileId) return null
   const inJump = groups.flatMap((group) =>
-    group.files.filter((file) => idOf(file) === fileId).map((file) => ({ group, file }))
+    group.files.filter((file) => file.id === fileId).map((file) => ({ group, file }))
   )[0]
   if (inJump)
     return {
       files: inJump.group.files,
-      index: inJump.group.files.findIndex((file) => idOf(file) === fileId),
+      index: inJump.group.files.findIndex((file) => file.id === fileId),
       groupId: inJump.group.id
     }
-  const lone = loose.find((file) => idOf(file) === fileId)
+  const lone = loose.find((file) => file.id === fileId)
   return lone ? { files: [lone], index: 0, groupId: LOOSE } : null
 }
 
@@ -88,17 +86,17 @@ const usePreview = ({
 
   const preview = shownIn(groups, loose, fileId)
   const file = preview?.files[preview.index]
-  const draft = file && drafted?.id === idOf(file) ? drafted : file ? asItStands(file) : null
+  const draft = file && drafted?.id === file.id ? drafted : file ? asItStands(file) : null
   const edit = (next: Partial<Draft>) =>
-    file && setDrafted((now) => ({ ...(now?.id === idOf(file) ? now : asItStands(file)), ...next }))
+    file && setDrafted((now) => ({ ...(now?.id === file.id ? now : asItStands(file)), ...next }))
 
   const windowed = view.window === 'preview'
-  const openPreview = (file: ManifestFile) => openFile(goTo, place, idOf(file), view)
+  const openPreview = (file: ManifestFile) => openFile(goTo, place, file.id, view)
 
   const stepPreview = (by: number) => {
     if (!preview) return
     const next = preview.files[Math.min(Math.max(preview.index + by, 0), preview.files.length - 1)]
-    if (next && idOf(next) !== fileId) openPreview(next)
+    if (next && next.id !== fileId) openPreview(next)
   }
 
   const handleVideoSeek = (time: number) => {

@@ -1,8 +1,6 @@
 import { ensureNasSession, saveManifest, messageOf } from '@skydock/scripts'
-import {
-  freeDropzone,
-  markDropzoneFreed
-} from '../../../../packages/skydock-scripts/src/freeDropzone'
+import { freeDropzone } from '../../../../packages/skydock-scripts/src/freeDropzone'
+import { markFreed } from '../../../../packages/skydock-scripts/src/freeMontage'
 import { boardAnswer } from '../../helpers/manifest'
 import { connectFirst } from './change'
 import type { Intent } from './change'
@@ -30,7 +28,7 @@ const freeDropzoneIntent: Intent = async ({
   try {
     const result = await freeDropzone({ manifest, outputDir, destination, session })
     const saved = await latest()
-    markDropzoneFreed(saved, result)
+    markFreed(saved, result)
     await saveManifest(manifestPath, saved)
     return {
       ...(await boardAnswer(saved)),

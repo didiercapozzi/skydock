@@ -45,21 +45,21 @@ describe('where a montage has got to', () => {
   })
 
   it('is to be rendered once there is an edit', () => {
-    expect(at(montage({ processed: true }), facts({ edit: true }))).toEqual({
+    expect(at(montage(), facts({ edit: true }))).toEqual({
       step: 'Rendered',
       next: 'to render'
     })
   })
 
   it('is to be uploaded once the film is there', () => {
-    expect(at(montage({ processed: true }), facts({ edit: true, film: FILM }))).toEqual({
+    expect(at(montage(), facts({ edit: true, film: FILM }))).toEqual({
       step: 'Uploaded',
       next: 'to upload'
     })
   })
 
   it('is to be emailed once uploaded', () => {
-    const group = montage({ processed: true, uploaded: UPLOADED })
+    const group = montage({ uploaded: UPLOADED })
     expect(at(group, facts({ edit: true, film: FILM }))).toEqual({
       step: 'Emailed',
       next: 'to email'
@@ -67,7 +67,7 @@ describe('where a montage has got to', () => {
   })
 
   it('has every step done once it was sent', () => {
-    const group = montage({ processed: true, uploaded: UPLOADED })
+    const group = montage({ uploaded: UPLOADED })
     expect(at(group, facts({ edit: true, film: FILM }), true)).toEqual({
       step: 'done',
       next: null
@@ -75,13 +75,13 @@ describe('where a montage has got to', () => {
   })
 
   it('counts a freed montage as having been through every step up to the upload', () => {
-    const group = montage({ processed: true, uploaded: UPLOADED, freed: { at: 1, bytes: 1 } })
+    const group = montage({ uploaded: UPLOADED, freed: { at: 1, bytes: 1 } })
     expect(at(group)).toEqual({ step: 'Emailed', next: 'to email' })
   })
 })
 
 describe('a montage that is done', () => {
-  const kept = (over: Partial<ManifestGroup> = {}) => montage({ processed: true, done: 1, ...over })
+  const kept = (over: Partial<ManifestGroup> = {}) => montage({ done: 1, ...over })
 
   it('has no step to take next, whichever it has been through', () => {
     expect(at(kept())).toEqual({ step: 'done', next: null })

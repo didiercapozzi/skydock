@@ -34,7 +34,7 @@ const freeMontageIntent: Intent = async ({
     const saved = await latest()
     markFreed(saved, result)
     await saveManifest(manifestPath, saved)
-    const freedGroup = saved.groups.find((g) => g.id === result.groupId)
+    const freedGroup = saved.groups.find((g) => result.groupIds.includes(g.id))
     const listed = freedGroup ? entryOfMontage(freedGroup, montagesRemoteDir(saved, session)) : null
     const listing = listed
       ? await recordOnStorage(
@@ -47,7 +47,7 @@ const freeMontageIntent: Intent = async ({
     return {
       ...(await boardAnswer(saved)),
       ...listing,
-      freed: { bytes: result.bytes, files: result.fileIds.length, groupId: result.groupId }
+      freed: { bytes: result.bytes, files: result.fileIds.length, groupId: data.groupId ?? '' }
     }
   } catch (e) {
     return refuse(messageOf(e))

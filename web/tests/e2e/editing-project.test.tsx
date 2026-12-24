@@ -6,12 +6,11 @@ import { MontageCardActions } from '../../app/components/montage-card'
 import type { ManifestGroup } from '../../app/components/types'
 
 
-const processed: ManifestGroup = {
+const montage: ManifestGroup = {
   id: 'g1',
   label: 'g1',
   day: '25.09.2026',
   passenger: { firstname: 'Luc', lastname: 'Favre' },
-  processed: true,
   files: []
 }
 
@@ -22,7 +21,7 @@ const actions = (
 ) =>
   render(
     createElement(MontageCardActions, {
-      group: processed,
+      group: montage,
       busy: null,
       proxiesWaiting,
       onMontage,
@@ -49,7 +48,7 @@ describe('a montage with no edit yet', () => {
   })
 
   test('offers no processing before the edit, even for a montage nothing was made for', async () => {
-    await actions(0, vi.fn(), { group: { ...processed, processed: undefined } })
+    await actions(0)
 
     await expect.element(page.getByRole('button', { name: 'Edit the film' })).toBeEnabled()
     await expect.element(page.getByRole('button', { name: /^Process/ })).not.toBeInTheDocument()

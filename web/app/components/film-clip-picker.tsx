@@ -122,7 +122,7 @@ const FilmClipPicker = ({
       setWorking(false)
       return
     }
-    const tally = await importFiles(coming, `montage:${groupId}`, t`the film`)
+    const tally = await importFiles(coming, `group:${groupId}`, t`the film`)
     onAdded()
     if (tally.failed.length > 0) {
       setProblem(tally.failed.join(' · '))

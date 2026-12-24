@@ -108,7 +108,7 @@ const job = ({
   let known: JobRow[] = []
   let stage: 'checking' | 'working' = 'working'
   let phase: string | undefined
-  let about = scope
+  let about = scope ?? { groupIds: [], destinations: [] }
   const told = new Map<string, number>()
   const keep = (state: 'done' | 'failed' | 'cancelled', reason?: string) => {
     if (!record) return
@@ -174,17 +174,15 @@ const job = ({
       ...(more.rows ? { rows: more.rows } : {}),
       ...(more.row ? { row: more.row } : {}),
       ...(more.outcome ? { outcome: more.outcome } : {}),
-      ...(about ? { groupIds: about.groupIds, destinations: about.destinations } : {})
+      ...(scope ? about : {})
     })
   }
   say('working')
   return {
     id,
-    widen: (more: { groupIds: string[]; destinations: string[] }) => {
-      about = {
-        groupIds: [...new Set([...(about?.groupIds ?? []), ...more.groupIds])],
-        destinations: [...new Set([...(about?.destinations ?? []), ...more.destinations])]
-      }
+    scope: () => about,
+    widen: (groupIds: string[]) => {
+      about = { ...about, groupIds: [...new Set([...about.groupIds, ...groupIds])] }
       say(stage)
     },
     checking: (name?: string) => say('checking', { name }),

@@ -13,36 +13,31 @@ const momentsSchema = z.looseObject({
   landing: z.number().optional()
 })
 
-const jumpFileSchema = z.looseObject({
-  id: z.string(),
-  cropStart: z.number().nullish(),
-  cropEnd: z.number().nullish(),
-  rotation: z.number().nullish(),
-  frame: z.looseObject({ width: z.number(), height: z.number() }).nullish()
-})
-
 const groupSchema = z.looseObject({
   id: z.string(),
-  files: z.array(jumpFileSchema),
+  files: z.array(z.object({ id: z.string() })),
   destination: z.string().optional(),
   passenger: z.looseObject({ firstname: z.string(), lastname: z.string() }).optional(),
-  processed: z.boolean().optional(),
   day: z.string().optional()
 })
 
-const fileSchema = z.looseObject({
-  id: z.string().nullish(),
-  filename: z.string(),
-  path: z.string().optional(),
-  mtime: z.number().optional(),
-  size: z.number().optional(),
-  destination: z.string().nullish(),
-  cropStart: z.number().nullish(),
-  moments: momentsSchema.nullish(),
-  foundMoments: z.looseObject({ exit: z.number() }).nullish(),
-  processed: z.looseObject({ size: z.number() }).nullish(),
-  uploaded: z.looseObject({ remotePath: z.string(), md5: z.string() }).nullish()
-})
+const fileSchema = z
+  .looseObject({
+    id: z.string(),
+    path: z.string(),
+    mtime: z.number().optional(),
+    size: z.number().optional(),
+    destination: z.string().nullish(),
+    cropStart: z.number().nullish(),
+    cropEnd: z.number().nullish(),
+    rotation: z.number().nullish(),
+    frame: z.looseObject({ width: z.number(), height: z.number() }).nullish(),
+    moments: momentsSchema.nullish(),
+    foundMoments: z.looseObject({ exit: z.number() }).nullish(),
+    processed: z.looseObject({ size: z.number() }).nullish(),
+    uploaded: z.looseObject({ remotePath: z.string(), md5: z.string() }).nullish()
+  })
+  .transform((file) => ({ ...file, filename: path.basename(file.path) }))
 
 const manifestSchema = z.looseObject({
   files: z.array(fileSchema),
@@ -51,16 +46,21 @@ const manifestSchema = z.looseObject({
 
 const manifestOf = (world: World) => manifestSchema.parse(readJson(world, 'manifest.json'))
 
-const groupsOf = (world: World) =>
-  z.looseObject({ groups: z.array(groupSchema) }).parse(readJson(world, 'groups.json')).groups
+const groupsOf = (world: World) => {
+  const { files } = manifestOf(world)
+  const { groups } = z
+    .looseObject({ groups: z.array(groupSchema) })
+    .parse(readJson(world, 'groups.json'))
+  return groups.map((group) => ({
+    ...group,
+    files: group.files.flatMap(({ id }) => files.find((file) => file.id === id) ?? [])
+  }))
+}
 
 const recorded = (world: World, filename: string) => {
   const file = manifestOf(world).files.find((one) => one.filename === filename)
   if (!file) throw new Error(`${filename} is not in the record`)
-  const inJump = groupsOf(world)
-    .flatMap((group) => group.files)
-    .find((one) => one.id === file.id)
-  return { ...file, ...inJump }
+  return file
 }
 
 const recordedUploads = (world: World) =>

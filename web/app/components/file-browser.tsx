@@ -345,7 +345,7 @@ const FileBrowser = ({ sections, statusOf, jump, cards, empty, ...list }: Props)
               statusOf={statusOf}
               jump={jump}
               proxies={list.proxies}
-              strays={s.files.filter((f) => f.id && list.offGap.has(f.id)).length}
+              strays={s.files.filter((f) => list.offGap.has(f.id)).length}
               filing
               onOpen={() => cards.onOpen(s.key)}
             />
@@ -384,7 +384,7 @@ const FileBrowser = ({ sections, statusOf, jump, cards, empty, ...list }: Props)
                 statusOf={statusOf}
                 jump={jump}
                 proxies={list.proxies}
-                strays={s.files.filter((f) => f.id && list.offGap.has(f.id)).length}
+                strays={s.files.filter((f) => list.offGap.has(f.id)).length}
                 onOpen={() => cards.onOpen(s.key)}
               />
             ))}

@@ -3,7 +3,6 @@ import {
   groupsInScope,
   isNamedMontage,
   listRemoteFiles,
-  outputKeyOf,
   pastCancelling,
   runUpload,
   saveManifest,
@@ -46,7 +45,7 @@ const uploadGroup: Intent = async ({ data, manifest, manifestPath, outputDir, re
     ...asked.flatMap((g) => g.files),
     ...(scope.destination ? manifest.files.filter((f) => f.destination === scope.destination) : [])
   ]
-  const gate = uploadGate(scopeFiles, (file) => ({ output: outputs[outputKeyOf(file)] }))
+  const gate = uploadGate(scopeFiles, (file) => ({ output: outputs[file.id] }))
   if (gate.blocked) return refuse(`${gate.message} — process before uploading.`)
   const label = scope.destination ?? asked.map((g) => g.label).join(', ')
   try {
@@ -95,7 +94,7 @@ const send = async ({
     })
     const saved = await latest()
     const proved = new Map(result.files.map((verdict) => [verdict.localPath, verdict] as const))
-    for (const file of [...saved.files, ...saved.groups.flatMap((g) => g.files)]) {
+    for (const file of saved.files) {
       const verdict = file.processed ? proved.get(file.processed.path) : undefined
       if (verdict)
         file.uploaded = {
@@ -106,18 +105,6 @@ const send = async ({
           at: verdict.at
         }
     }
-    const destinations = saved.destinations ?? []
-    for (const { target, shareUrl } of result.shareUrls) {
-      for (const id of target.groupIds) {
-        const group = saved.groups.find((g) => g.id === id)
-        if (group) group.publish = { shareUrl }
-      }
-      if (target.destination) {
-        const dest = destinations.find((d) => d.name === target.destination)
-        if (dest) dest.shareUrl = shareUrl
-      }
-    }
-    saved.destinations = destinations
     report.done()
     await saveManifest(manifestPath, saved)
     return {

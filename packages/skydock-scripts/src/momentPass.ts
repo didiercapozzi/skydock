@@ -1,6 +1,5 @@
 import { jumpMoments } from './momentsOfClip'
 import { following, job } from './live'
-import { outputKeyOf } from './fileStatus'
 import { flushBoardChanges, loadManifestAsync, recordPass } from './manifest'
 import type { Manifest, ManifestFile } from './types'
 import { pathExists } from './lib/fs'
@@ -11,7 +10,6 @@ import { getManifestPath, getOutputDir, isVideoFile, mapWithLimit } from './util
 
 const needsMoments = async (file: ManifestFile) =>
   isVideoFile(file.path) &&
-  !!file.id &&
   !file.freed &&
   file.moments === undefined &&
   (await pathExists(file.path))
@@ -21,10 +19,10 @@ const ensureMoments = async (manifest: Manifest, onFound?: () => void | Promise<
   const needed = await mapWithLimit(manifest.files, 16, needsMoments)
   const todo = manifest.files.filter((_, index) => needed[index])
   const finding = todo.length > 0 ? job({ type: 'moments', label: '', total: todo.length }) : null
-  finding?.rows(todo.map((file) => ({ key: outputKeyOf(file), name: file.filename, size: 0 })))
+  finding?.rows(todo.map((file) => ({ key: file.id, name: file.filename, size: 0 })))
   for (const file of todo) {
     await untilQuiet()
-    const key = outputKeyOf(file)
+    const { id: key } = file
     const reading = following('moments', file.id)
     finding?.row({ key, at: 'now', part: 0 })
     try {

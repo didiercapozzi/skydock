@@ -127,6 +127,22 @@ describe('changes made on the board', () => {
       expect(times[0]).toBe(1_754_000_500)
       expect(times[1] - times[0]).toBe(100)
     })
+
+    it('holds a clip they shared once, and leaves no copy of it loose in Fresh files', async () => {
+      const shared = file({ id: 'a' })
+      const copy = file({ id: 'a~1', path: shared.path, copyOf: 'a' })
+      await writeManifest([
+        group({ id: 'group_1', files: [shared] }),
+        group({ id: 'group_2', files: [copy, file({ id: 'c', mtime: 1_754_000_100 })] })
+      ])
+
+      const res = answer(
+        await send({ intent: 'merge-groups', leftId: 'group_1', rightId: 'group_2' })
+      )
+
+      expect(idsByGroup(res)).toEqual({ group_1: ['a', 'c'] })
+      expect(res.looseFiles).toEqual([])
+    })
   })
 
   describe('re-timing a jump', () => {
@@ -203,7 +219,6 @@ describe('changes made on the board', () => {
           id: 'group_1',
           montageJump: true,
           passenger: { firstname: 'Luc', lastname: 'Favre' },
-          processed: true,
           files: [file({ id: 'a' })]
         })
       ])
@@ -293,7 +308,6 @@ describe('changes made on the board', () => {
           id: 'group_1',
           montageJump: true,
           passenger: { firstname: 'Luc', lastname: 'Favre' },
-          processed: true,
           files: [file({ id: 'a' })]
         })
       const other = () => group({ id: 'group_2', files: [file({ id: 'b' })] })
@@ -355,7 +369,6 @@ describe('changes made on the board', () => {
           id: 'group_1',
           montageJump: true,
           passenger: { firstname: 'Luc', lastname: 'Favre' },
-          processed: true,
           files: []
         })
       ])
@@ -377,7 +390,6 @@ describe('changes made on the board', () => {
           id: 'group_1',
           montageJump: true,
           passenger: { firstname: 'Luc', lastname: 'Favre' },
-          processed: true,
           uploaded: { at: 1 },
           files: [file({ id: 'a' })]
         })
@@ -448,6 +460,45 @@ describe('changes made on the board', () => {
       expect(res.globalErrors?.[0]).toContain('montages are kept')
     })
 
+    it('takes what the page decided about a jump, and leaves everything else as it is', async () => {
+      const known = group({ id: 'group_1', done: 5, files: [file({ id: 'a' })] })
+      const other = group({ id: 'group_2', name: 'Head-down', files: [file({ id: 'b' })] })
+      await writeManifest([known, other])
+
+      const res = answer(
+        await send({
+          intent: 'save-groups',
+          groups: [{ ...known, name: 'Sunset load', day: '02.02.2020', done: undefined, files: [] }]
+        })
+      )
+
+      expect(res.groups).toEqual([{ ...known, name: 'Sunset load' }, other])
+    })
+
+    it('adds a place and leaves the others, and forgets a link once its place has another folder', async () => {
+      const board = await writeManifest([])
+      const yverdon = { name: 'Yverdon', path: '/SkyDock/Yverdon', shareUrl: 'https://nas/y' }
+      await saveManifest(path.join(tmpDir, 'manifest.json'), {
+        ...board,
+        destinations: [yverdon, { name: 'Sion' }]
+      })
+      const placesAfter = async (destinations: object[]) => {
+        await send({ intent: 'save-groups', destinations })
+        return (await loadManifestAsync(path.join(tmpDir, 'manifest.json')))?.destinations
+      }
+
+      expect(await placesAfter([{ name: 'Colombier' }])).toEqual([
+        yverdon,
+        { name: 'Sion' },
+        { name: 'Colombier' }
+      ])
+      expect(await placesAfter([{ ...yverdon, path: '/Other' }])).toEqual([
+        { name: 'Yverdon', path: '/Other' },
+        { name: 'Sion' },
+        { name: 'Colombier' }
+      ])
+    })
+
     it('applies a crop to a lone file without touching the rest of it', async () => {
       const lone = file({ id: 'z', destination: 'Yverdon', size: 999 })
       await writeManifest([], [lone])
@@ -490,8 +541,7 @@ describe('changes made on the board', () => {
         group({
           id: 'group_1',
           files: [a],
-          uploaded: { at: 5, shareUrl: 'https://nas/sharing/x' },
-          publish: { shareUrl: 'https://nas/sharing/x' }
+          uploaded: { at: 5, shareUrl: 'https://nas/sharing/x' }
         })
       ])
 
@@ -500,8 +550,7 @@ describe('changes made on the board', () => {
       )
 
       expect(res.groups[0]).toMatchObject({
-        uploaded: { at: 5, shareUrl: 'https://nas/sharing/x' },
-        publish: { shareUrl: 'https://nas/sharing/x' }
+        uploaded: { at: 5, shareUrl: 'https://nas/sharing/x' }
       })
     })
 
@@ -526,7 +575,6 @@ describe('changes made on the board', () => {
         id: 'group_1',
         montageJump: true,
         passenger: { firstname: 'Luc', lastname: 'Favre' },
-        processed: true,
         files: [file({ id: 'a' }), file({ id: 'b', mtime: 1_754_000_060 })]
       })
     const other = () => group({ id: 'group_2', files: [file({ id: 'c', mtime: 1_754_003_000 })] })
@@ -583,7 +631,7 @@ describe('changes made on the board', () => {
       const res = answer(await send({ intent: 'reset-montage', groupId: 'group_1' }))
       expect(fs.existsSync(editFile())).toBe(false)
       const g = res.groups.find((x) => x.id === 'group_1')
-      expect(g?.processed).toBeUndefined()
+      expect(g?.files.some((f) => f.processed)).toBe(false)
       expect(g?.passenger).toEqual({ firstname: 'Luc', lastname: 'Favre' })
       expect(g?.files[0]?.cropStart).toBe(1)
     })
@@ -866,7 +914,6 @@ describe('changes made on the board', () => {
       group({
         montageJump: true,
         passenger: { firstname: 'Luc', lastname: 'Favre' },
-        processed: true,
         files: [file({ id: `f-${over.id}` })],
         ...over
       })
@@ -898,7 +945,7 @@ describe('changes made on the board', () => {
     })
 
     it('sets a montage as done with nothing processed, since nothing has to be', async () => {
-      await writeManifest([luc({ id: 'g1', processed: false })])
+      await writeManifest([luc({ id: 'g1' })])
 
       const res = answer(await send({ intent: 'mark-done', groupId: 'g1', done: true }))
 
@@ -951,10 +998,9 @@ describe('changes made on the board', () => {
     })
 
     it('keeps the crop a file had in the jump', async () => {
-      await writeManifest(
-        [group({ id: 'g1', files: [file({ id: 'a', cropStart: 2, cropEnd: 5 })] })],
-        [file({ id: 'a' })]
-      )
+      await writeManifest([
+        group({ id: 'g1', files: [file({ id: 'a', cropStart: 2, cropEnd: 5 })] })
+      ])
 
       const res = answer(await send({ intent: 'delete-jump', groupId: 'g1' }))
 

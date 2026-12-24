@@ -5,6 +5,7 @@ import { isMediaName } from './constants'
 import { computeFileId } from './fileId'
 import { landingFor } from './copy'
 import { moveFile, mtimeSeconds } from './lib/fs'
+import { idsOf } from './lib/words'
 import { inJob } from './live'
 import { shotTimes } from './scan'
 import type { Manifest } from './types'
@@ -101,7 +102,7 @@ const bringBackFromBin = async ({
     throw new Error(
       `Nothing was brought back: ${strangers.map((f) => path.basename(f)).join(', ')} ${strangers.length === 1 ? 'is' : 'are'} not in the bin.`
     )
-  const known = new Set(manifest.files.flatMap((f) => (f.id ? [f.id] : [])))
+  const known = new Set(idsOf(manifest.files))
   return inJob({ type: 'bin', label: '', total: paths.length }, async (bringing) => {
     const times = await shotTimes(paths)
     const back: string[] = []

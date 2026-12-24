@@ -178,9 +178,9 @@ here. What freeing proved then still stands, so it can be freed again without be
 second time: what is proved is that the storage still holds each thing that went up, exactly as it was
 sent, and that each file that is here is, by what it contains, a file the upload held. The prepared copies
 and archives that freeing deleted are not asked for. Anything else — a file that is not the one that was
-uploaded, a storage that no longer holds what was sent — refuses it, and nothing is deleted. A montage freed
-before the board remembered this is recognised by having none of its prepared copies and none of what it
-uploaded left on this machine.
+uploaded, a storage that no longer holds what was sent — refuses it, and nothing is deleted. A montage that
+was freed is recognised by having none of its prepared copies and none of what it uploaded left on this
+machine.
 
 A freed montage lives on the storage only. The board says so once, with how much room came back. It
 reads as uploaded, shows what the storage holds instead of its files, and cannot be processed, edited,

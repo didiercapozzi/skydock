@@ -91,7 +91,7 @@ const entryOfMontage = (group: ManifestGroup, listDir?: string | null) => {
     videos: group.files.filter((f) => isVideoFile(f.path)).length,
     photos: group.files.filter((f) => !isVideoFile(f.path)).length,
     uploadedAt: record.at,
-    shareUrl: record.shareUrl ?? group.publish?.shareUrl,
+    shareUrl: record.shareUrl,
     film: record.film?.remotePath,
     photosZip: record.photos?.remotePath,
     backup:
@@ -110,9 +110,7 @@ const entryOfMontage = (group: ManifestGroup, listDir?: string | null) => {
         }
       : {}),
     ...(group.freed ? { freedAt: group.freed.at } : {}),
-    files: group.files.flatMap((f) =>
-      f.id ? [{ id: f.copyOf ?? f.id, filename: f.filename, mtime: f.mtime }] : []
-    )
+    files: group.files.map((f) => ({ id: f.copyOf ?? f.id, filename: f.filename, mtime: f.mtime }))
   }
   return { dir: listDir ?? parentOf(folder), entry }
 }

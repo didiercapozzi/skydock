@@ -356,7 +356,7 @@ const PreviewDrawer = ({
   const turned = turnedSize(shape.width, shape.height, rotation)
   const quarter = isQuarterTurn(rotation)
 
-  const fileKey = file ? (file.id ?? file.path) : ''
+  const fileKey = file?.id ?? ''
   const choice = picked?.key === fileKey ? picked : null
   const hasShape = savedShape(frame, turned)
   const shown = choice?.label ?? hasShape.label

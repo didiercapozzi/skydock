@@ -27,12 +27,8 @@ const setMomentIntent: Intent = async ({ data, manifest, manifestPath, refuse })
   if (inOrder.some((at, index) => index > 0 && at <= inOrder[index - 1]))
     return refuse('A jump goes door, opening, canopy, ground — the marks have to say the same.')
 
-  const found = file.foundMoments ?? file.moments ?? undefined
-  for (const one of [file, ...manifest.groups.flatMap((g) => g.files)])
-    if (one.id === id) {
-      one.moments = moved
-      one.foundMoments = found
-    }
+  file.foundMoments = file.foundMoments ?? file.moments ?? undefined
+  file.moments = moved
   await saveManifest(manifestPath, manifest)
   return boardAnswer(manifest)
 }
@@ -46,11 +42,8 @@ const resetMomentsIntent: Intent = async ({ data, manifest, manifestPath, refuse
   if (!file) return refuse('That file is no longer on the board.')
   const found = file.foundMoments
   if (!found) return refuse('Its marks are where the camera put them.')
-  for (const one of [file, ...manifest.groups.flatMap((g) => g.files)])
-    if (one.id === id) {
-      one.moments = found
-      delete one.foundMoments
-    }
+  file.moments = found
+  delete file.foundMoments
   await saveManifest(manifestPath, manifest)
   return boardAnswer(manifest)
 }
@@ -64,11 +57,8 @@ const redoMomentsIntent: Intent = async ({ data, manifest, manifestPath, refuse 
   if (!id || (data.fileIds?.length ?? 0) > 1) return refuse('Redo one clip at a time.')
   const file = manifest.files.find((f) => f.id === id)
   if (!file) return refuse('That file is no longer on the board.')
-  for (const one of [file, ...manifest.groups.flatMap((g) => g.files)])
-    if (one.id === id) {
-      delete one.moments
-      delete one.foundMoments
-    }
+  delete file.moments
+  delete file.foundMoments
   await saveManifest(manifestPath, manifest)
   void buildMissingMoments(path.dirname(manifestPath)).catch((e: unknown) => {
     console.error('[Moments] pass failed:', e)

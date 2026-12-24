@@ -217,9 +217,7 @@ const copyCamera = async ({
 }) => {
   const files = (await findMediaFilesAsync(cameraDir)).filter((file) => !only || only.has(file))
   const known = manifest === undefined ? await loadBoard(outputDir) : manifest
-  const board = known
-    ? [...known.files, ...known.groups.flatMap((g) => g.files)]
-    : ([] as ManifestFile[])
+  const board = known?.files ?? []
   const inFolder = folderIndex(board)
   const index = await copiesIndex(outputDir)
   const hereAlready = async (src: string, srcStat: fs.Stats) =>

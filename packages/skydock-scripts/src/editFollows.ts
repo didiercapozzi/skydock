@@ -24,10 +24,7 @@ const editsFollow = async ({
     if (!(await pathExists(editPathOf(outputDir, before)))) continue
     const called = montageClips(before, outputDir)
     const sharing = sharingFolder({ ...manifest, groups: were }, outputDir, before)
-    const files = [
-      ...manifest.files,
-      ...manifest.groups.filter((g) => sharing.some((s) => s.id === g.id)).flatMap((g) => g.files)
-    ]
+    const { files } = manifest
     const refused = await renameEditedMontage({ outputDir, before, after, sharing, files })
     if (refused) return refused
     const from = getGroupProcessedDir(outputDir, before).baseName
