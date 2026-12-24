@@ -40,6 +40,8 @@ const resetFresh = async (manifest: Manifest) => {
       cropEnd: _end,
       frame: _frame,
       rotation: _rotation,
+      reframe: _reframe,
+      follow: _follow,
       processed: _processed,
       uploaded: _uploaded,
       ...asShot

@@ -80,7 +80,7 @@ const refusalSchema = z
 const LOOK_EVERY_MS = 2000
 
 const useBoardState = (loaded: Loaded, onFreed: (groupId: string) => void) => {
-  const { groups, setGroups, updateGroups, edits, saving } = useGroups(loaded.groups)
+  const { groups, setGroups, updateGroups, edits, saving, answered } = useGroups(loaded.groups)
   const [busy, setBusy] = useState<string | null>(null)
   const [spoken, setSpoken] = useState<{ text: string; problem: boolean } | null>(
     loaded.unreadable
@@ -208,6 +208,11 @@ const useBoardState = (loaded: Loaded, onFreed: (groupId: string) => void) => {
   if (fetcher.state !== fetcherWas) {
     setFetcherWas(fetcher.state)
     if (fetcher.state === 'submitting') setSentAt(edits)
+  }
+  const [seenSave, setSeenSave] = useState<unknown>(null)
+  if (answered && answered !== seenSave && !saving) {
+    setSeenSave(answered)
+    adopt(answered, true)
   }
   if (fetcher.data && fetcher.data !== seenAnswer) {
     setSeenAnswer(fetcher.data)

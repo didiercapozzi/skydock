@@ -50,7 +50,10 @@ const load = async () => {
   return { covers, exempt }
 }
 
-const features = featuresOf(fs.readFileSync(RULES, 'utf8'))
+const pages = [...fs.readFileSync(RULES, 'utf8').matchAll(/\]\((docs\/rules\/[\w-]+\.md)\)/g)]
+const features = pages.flatMap(([, page]) =>
+  featuresOf(fs.readFileSync(path.join(path.dirname(RULES), page!), 'utf8'))
+)
 const chapters = filesUnder(JOURNEY)
   .filter((file) => file.endsWith('.test.ts'))
   .map((file) => fs.readFileSync(file, 'utf8'))

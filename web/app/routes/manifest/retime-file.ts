@@ -1,4 +1,5 @@
 import { retimeFile, saveManifest } from '@skydock/scripts'
+import { editsFollow } from '../../../../packages/skydock-scripts/src/editFollows'
 import { boardAnswer } from '../../helpers/manifest'
 import type { Intent } from './change'
 
@@ -8,6 +9,7 @@ const retimeFileIntent: Intent = async ({
   data,
   manifest,
   manifestPath,
+  outputDir,
   frozenFiles,
   refuse,
   refuseFrozen
@@ -19,8 +21,11 @@ const retimeFileIntent: Intent = async ({
   if (frozenFiles.has(id)) return refuseFrozen()
   if (manifest.files.some((f) => f.id === id && f.uploaded))
     return refuse('This file is on the storage — uploaded is the end of editing.')
+  const were = structuredClone(manifest.groups)
   if (!retimeFile(manifest, id, data.anchorEpoch))
     return refuse('That file is no longer on the board.')
+  const refused = await editsFollow({ outputDir, were, manifest })
+  if (refused) return refuse(refused)
   await saveManifest(manifestPath, manifest)
   return boardAnswer(manifest)
 }

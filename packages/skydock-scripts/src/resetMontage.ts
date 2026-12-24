@@ -1,3 +1,4 @@
+import { editsOf } from './boardChange'
 import { rm } from 'node:fs/promises'
 import * as path from 'node:path'
 import { getGroupProcessedDir, isFlatGroup } from './process'
@@ -5,7 +6,7 @@ import { getCutProxyDir } from './proxy'
 import { shotTimes } from './scan'
 import { keepEdit } from './projectHistory'
 import { isNamedMontage, montageArtifacts } from './montageArtifacts'
-import type { Manifest, ManifestGroup } from './types'
+import type { Manifest, ManifestFile, ManifestGroup } from './types'
 import { idsOf } from './lib/words'
 
 const sharingFolder = (manifest: Manifest, outputDir: string, group: ManifestGroup) => {
@@ -51,10 +52,7 @@ const takeBack = async (
       ? {
           ...file,
           mtime: times.get(file.path) ?? file.mtime,
-          cropStart: undefined,
-          cropEnd: undefined,
-          frame: undefined,
-          rotation: undefined
+          ...editsOf<Partial<ManifestFile>>({})
         }
       : file
 

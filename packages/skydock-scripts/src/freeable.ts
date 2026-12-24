@@ -1,4 +1,4 @@
-import { isWholeFrame } from './frameCrop'
+import { changedOnBoard, reframedOnBoard } from './boardChange'
 import type { ManifestFile, ManifestGroup } from './types'
 
 const freeablePlace = (
@@ -16,10 +16,7 @@ const freeablePlace = (
     jumps: ready,
     files,
     kept: open.length - ready.length + waiting.length - looseReady.length,
-    reshaped: files.filter(
-      (f) =>
-        f.cropStart != null || f.cropEnd != null || Boolean(f.rotation) || !isWholeFrame(f.frame)
-    ).length,
+    reshaped: files.filter((f) => changedOnBoard(f) || reframedOnBoard(f)).length,
     bytes: files.reduce((n, f) => n + f.size + (f.processed?.size ?? 0), 0)
   }
 }

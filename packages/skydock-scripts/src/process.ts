@@ -1,3 +1,4 @@
+import { editsOf } from './boardChange'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import * as os from 'node:os'
@@ -442,16 +443,7 @@ const processingNow = () => (queue[0] ? scopeOf(queue[0]) : null)
 const processingAll = () => queue.map(scopeOf)
 
 const copiedAs = (group: ManifestGroup) =>
-  JSON.stringify(
-    group.files.map((f) => [
-      f.path,
-      f.mtime,
-      f.cropStart ?? null,
-      f.cropEnd ?? null,
-      f.frame ?? null,
-      f.rotation ?? 0
-    ])
-  )
+  JSON.stringify(group.files.map((f) => [f.path, f.mtime, editsOf(f)]))
 
 const cancelled = () =>
   new ProcessingCancelled(

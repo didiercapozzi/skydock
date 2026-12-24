@@ -10,13 +10,6 @@ const fileFacts = ({
   remote: RemoteListing | null
 }) => {
   const statusContext = (file: ManifestFile) => ({
-    crop: {
-      cropStart: file.cropStart,
-      cropEnd: file.cropEnd,
-      frame: file.frame,
-      rotation: file.rotation,
-      reframe: file.reframe
-    },
     output: outputs[outputKeyOf(file)],
     remote
   })

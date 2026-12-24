@@ -1,3 +1,4 @@
+import { editsOf } from './boardChange'
 import { createWriteStream } from 'node:fs'
 import { mkdir, rename, rm, stat } from 'node:fs/promises'
 import * as path from 'node:path'
@@ -62,10 +63,7 @@ const copyBack = (entry: ManifestFile, id: string, size: number): ManifestFile =
   freed: undefined,
   id,
   size,
-  cropStart: undefined,
-  cropEnd: undefined,
-  frame: undefined,
-  rotation: undefined,
+  ...editsOf<Partial<ManifestFile>>({}),
   processed: undefined
 })
 

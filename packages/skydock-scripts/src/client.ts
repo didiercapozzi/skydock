@@ -105,7 +105,7 @@ export { idsOf } from './lib/words'
 export { liveEventSchema, mergeRow } from './liveShape'
 export { folderOfUpload, lostOf } from './montageEntry'
 export { editNameOf, filmNameOf, FREED_LOCKED } from './montageNames'
-export { changedOnBoard, handedOver } from './boardChange'
+export { changedOnBoard, editsOf, handedOver } from './boardChange'
 export { furthestBehind, montageLockOf, montageSteps } from './montageSteps'
 export {
   DEFAULT_TEMPLATES,

@@ -21,6 +21,9 @@ const renameEntries = async (dir: string, renamed: (name: string) => string) => 
     await moveIfThere(path.join(dir, name), path.join(dir, renamed(name)))
 }
 
+const renamedAs = (name: string, from: string, to: string) =>
+  name.startsWith(`${from}_`) ? `${to}${name.slice(from.length)}` : name
+
 const renameEditedMontage = async ({
   outputDir,
   before,
@@ -56,10 +59,7 @@ const renameEditedMontage = async ({
     await rename(from.dir, passing)
     await moveIfThere(passing, to.dir)
   }
-  const renamed = (name: string) =>
-    name.startsWith(`${from.baseName}_`)
-      ? `${to.baseName}${name.slice(from.baseName.length)}`
-      : name
+  const renamed = (name: string) => renamedAs(name, from.baseName, to.baseName)
   for (const media of ['videos', 'photos']) await renameEntries(path.join(to.dir, media), renamed)
   for (const id of ids) await renameEntries(getCutProxyDir(outputDir, id), renamed)
   await moveIfThere(
@@ -88,4 +88,4 @@ const renameEditedMontage = async ({
   return null
 }
 
-export { renameEditedMontage }
+export { renamedAs, renameEditedMontage }

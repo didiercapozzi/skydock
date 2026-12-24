@@ -1,4 +1,4 @@
-import { changedOnBoard } from './boardChange'
+import { changedOnBoard, reframedOnBoard } from './boardChange'
 import { parentOf } from './paths'
 import type { OutputFact } from './boardAnswer'
 import { sameFrame } from './frameCrop'
@@ -86,14 +86,30 @@ const uploadGate = (files: ManifestFile[], context?: (file: ManifestFile) => Sta
   }
 }
 
+/* Whether a jump has a copy that is still what the board says of its file: read off its files each time. */
+const withProcessed = <Group extends { files: ManifestFile[] }>(
+  groups: Group[],
+  outputs: Record<string, OutputFact>
+) =>
+  groups.map((group) => ({
+    ...group,
+    processed:
+      group.files.some(
+        (file) => fileStatus(file, { output: outputs[outputKeyOf(file)] }) !== 'local'
+      ) || undefined
+  }))
+
 /* A montage hands over the files the board changed as copies, and the others as they are: only the changed
    ones can be owed a copy. */
 const copiesOwed = (files: ManifestFile[], context?: (file: ManifestFile) => StatusContext) =>
-  files.filter((f) => changedOnBoard(f) && fileStatus(f, context?.(f)) === 'local')
+  files.filter(
+    (f) => (changedOnBoard(f) || reframedOnBoard(f)) && fileStatus(f, context?.(f)) === 'local'
+  )
 
 const outputKeyOf = (file: { id?: string; path: string }) => file.id ?? file.path
 
 export {
+  withProcessed,
   copiesOwed,
   fileChanged,
   fileStatus,

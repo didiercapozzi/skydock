@@ -1,4 +1,5 @@
 import { saveManifest, shiftGroupTo } from '@skydock/scripts'
+import { editsFollow } from '../../../../packages/skydock-scripts/src/editFollows'
 import { boardAnswer } from '../../helpers/manifest'
 import type { Intent } from './change'
 
@@ -8,6 +9,7 @@ const shiftGroupTime: Intent = async ({
   data,
   manifest,
   manifestPath,
+  outputDir,
   frozen,
   refuse,
   refuseFrozen
@@ -19,7 +21,10 @@ const shiftGroupTime: Intent = async ({
   const target = manifest.groups.find((g) => g.id === data.groupId)
   if (!target) return refuse('Group not found.')
   if (target.files.length === 0) return refuse('Group has no files.')
+  const were = structuredClone(manifest.groups)
   shiftGroupTo(manifest, target, data.anchorEpoch)
+  const refused = await editsFollow({ outputDir, were, manifest })
+  if (refused) return refuse(refused)
   await saveManifest(manifestPath, manifest)
   return boardAnswer(manifest)
 }

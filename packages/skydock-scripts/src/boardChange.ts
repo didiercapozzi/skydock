@@ -3,6 +3,7 @@ import type { FrameCrop, ManifestFile } from './types'
 
 type Changeable = {
   reframe?: { keys: unknown[] } | null | undefined
+  follow?: object | null | undefined
   cropStart?: number | null | undefined
   cropEnd?: number | null | undefined
   frame?: FrameCrop | null | undefined
@@ -16,6 +17,16 @@ const changedOnBoard = (file: Changeable) =>
   file.cropEnd != null ||
   !isWholeFrame(file.frame) ||
   Boolean(file.rotation)
+
+/* Everything the board keeps about how a file is to come out, absent and empty said the same way. */
+const editsOf = <File extends Changeable>(file: File) => ({
+  cropStart: (file.cropStart ?? undefined) as File['cropStart'],
+  cropEnd: (file.cropEnd ?? undefined) as File['cropEnd'],
+  frame: (file.frame ?? undefined) as File['frame'],
+  rotation: (file.rotation || undefined) as File['rotation'],
+  reframe: (file.reframe ?? undefined) as File['reframe'],
+  follow: (file.follow ?? undefined) as File['follow']
+})
 
 const lastName = (target: string) =>
   target.slice(Math.max(target.lastIndexOf('/'), target.lastIndexOf('\\')) + 1)
@@ -33,4 +44,4 @@ const handedOver = (file: ManifestFile) =>
       }
     : { path: file.path, filename: file.filename, size: file.size }
 
-export { changedOnBoard, handedOver, reframedOnBoard }
+export { changedOnBoard, editsOf, handedOver, reframedOnBoard }

@@ -1,3 +1,4 @@
+import { editsOf } from './boardChange'
 import { readdir } from 'node:fs/promises'
 import * as path from 'node:path'
 import { outputKeyOf } from './fileStatus'
@@ -83,14 +84,7 @@ const editedShape = (group: ManifestGroup) =>
     passenger: group.passenger
       ? [group.passenger.firstname.trim(), group.passenger.lastname.trim()]
       : null,
-    files: group.files.map((f) => [
-      outputKeyOf(f),
-      f.mtime,
-      f.cropStart ?? null,
-      f.cropEnd ?? null,
-      f.frame ?? null,
-      f.rotation ?? 0
-    ])
+    files: group.files.map((f) => [outputKeyOf(f), f.mtime, editsOf(f)])
   })
 
 const sameEditedGroup = (a: ManifestGroup, b: ManifestGroup) => editedShape(a) === editedShape(b)

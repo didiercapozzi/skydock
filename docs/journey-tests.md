@@ -168,7 +168,7 @@ proof.
 ## Order of work (all of it built; the window chapters run with `npm run test:journey:window`)
 
 1. **Saved states and the guard.** Copy the work folder after "sorted", "processed", "uploaded"; a helper restores one
-   and starts the app on it. The guard reads RULES.md's bold lead-ins and `##` headings and fails on any that no
+   and starts the app on it. The guard reads the bold lead-ins and `##` headings of the pages RULES.md lists and fails on any that no
    chapter claims and the table above does not exempt.
 2. **Fake storage and F, G, H.** Where the regressions of this project came from: upload, counts, freeing, links.
 3. **I, montages.**

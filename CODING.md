@@ -1,7 +1,7 @@
 # CODING — SkyDock Coding Rules
 
 > Code style, architecture and testing constraints for SkyDock — the sole owner of these rules.
-> Domain behavior lives in [RULES.md](./RULES.md).
+> Domain behavior lives in [RULES.md](./RULES.md), an index of the pages in `docs/rules/`.
 
 - React Router 8 Framework Mode, SSR, `app/routes.ts` + `app/routes/` modules, `import from ./+types/...`.
 - Arrow functions only, `type` over `interface`, never `any`, all exports at end, inferred returns.

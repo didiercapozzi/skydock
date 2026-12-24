@@ -13,6 +13,7 @@ import {
   saveManifest,
   settleListsDir,
   statProcessedOutputs,
+  withProcessed,
   statProxies,
   statMontageArtifacts,
   montagesRemoteDir,
@@ -141,11 +142,12 @@ const loader = async (_args: Route.LoaderArgs) => {
     (manifest?.groups ?? []).flatMap((g) => g.files.map((f) => f.id ?? f.path))
   )
   const looseFiles = (manifest?.files ?? []).filter((f) => !grouped.has(f.id ?? f.path))
+  const outputs = manifest ? await statProcessedOutputs(manifest) : {}
   return {
-    groups: manifest?.groups ?? [],
+    groups: withProcessed(manifest?.groups ?? [], outputs),
     looseFiles,
     destinations: manifest?.destinations ?? [],
-    outputs: manifest ? await statProcessedOutputs(manifest) : {},
+    outputs,
     proxies: manifest ? await statProxies(manifest, outputDir) : {},
     disk: await diskSpace(outputDir),
     outputDir,

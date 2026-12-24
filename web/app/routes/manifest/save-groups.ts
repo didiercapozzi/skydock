@@ -1,4 +1,5 @@
 import {
+  editsOf,
   getGroupProcessedDir,
   passengerOf,
   sameEditedGroup,
@@ -27,7 +28,8 @@ const saveGroups: Intent = async ({
   frozen,
   frozenFiles,
   refuse,
-  refuseFrozen
+  refuseFrozen,
+  latest
 }) => {
   if (!data.groups) return refuse('Save needs groups.')
   for (const place of data.destinations ?? []) {
@@ -58,12 +60,7 @@ const saveGroups: Intent = async ({
     if (!current || !(current.uploaded || current.freed)) continue
     const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
     const changed =
-      !same(update.cropStart, current.cropStart) ||
-      !same(update.cropEnd, current.cropEnd) ||
-      !same(update.frame, current.frame) ||
-      !same(update.rotation ?? 0, current.rotation ?? 0) ||
-      !same(update.reframe, current.reframe) ||
-      !same(update.destination, current.destination)
+      !same(editsOf(update), editsOf(current)) || !same(update.destination, current.destination)
     if (changed) return refuse(UPLOADED_LOCKED)
   }
 
@@ -126,11 +123,12 @@ const saveGroups: Intent = async ({
         cropEnd: update.cropEnd,
         frame: update.frame,
         rotation: update.rotation,
-        reframe: update.reframe
+        reframe: update.reframe,
+        follow: update.follow
       }
   }
   await saveManifest(manifestPath, manifest)
-  return boardAnswer(manifest)
+  return boardAnswer(await latest())
 }
 
 export { saveGroups }

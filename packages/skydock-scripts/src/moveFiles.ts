@@ -1,3 +1,4 @@
+import { editsOf } from './boardChange'
 import { unlink } from 'node:fs/promises'
 import { groupFromFiles, shiftGroupTo } from './clustering'
 import { diskTimes, shotTimes } from './scan'
@@ -45,7 +46,7 @@ const moveFiles = async (manifest: Manifest, asked: Set<string>, to: MoveTo) => 
   if (!to.targetGroupId && !to.newGroup)
     for (const copy of manifest.groups.flatMap((g) => g.files)) {
       const entry = copy.id && ids.has(copy.id) && manifest.files.find((f) => f.id === copy.id)
-      if (entry) Object.assign(entry, copy)
+      if (entry) Object.assign(entry, copy, editsOf(copy))
     }
 
   if (backToSort(to)) {

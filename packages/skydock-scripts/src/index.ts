@@ -23,10 +23,12 @@ import {
   fileStatus,
   outputKeyOf,
   uploadGate,
-  UPLOADED_LOCKED
+  UPLOADED_LOCKED,
+  withProcessed
 } from './fileStatus'
 import type { FileStatus, RemoteListing, StatusContext } from './fileStatus'
 import { forgetLostFiles } from './forgetLost'
+import { editsOf } from './boardChange'
 import { busySaid, busyWith, busyWithFiles, jumpsOfMontage } from './busy'
 import type { Busy, BusyScope } from './busyScope'
 import { learnStorage, settleListsDir } from './originIndex'
@@ -189,6 +191,8 @@ import {
 import { isFiled, isMontage } from './filed'
 
 export {
+  withProcessed,
+  editsOf,
   clearTransfers,
   removeTransfer,
   readTransfers,
