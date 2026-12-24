@@ -12,7 +12,6 @@ type Move = {
   destination?: string | null
   targetGroupId?: string
   newGroup?: boolean
-  name?: string
   startsAt?: number
   copy?: boolean
 }
@@ -39,12 +38,12 @@ const useDragAndDrop = ({
   loose: ManifestFile[]
   labels: Map<string, string>
   frozen: Set<string>
-  moveFiles: (ids: string[], where: Move) => void
-  assign: (ids: string[], destination: string | null) => void
-  toMontage: (ids: string[], passenger?: Passenger) => void
+  moveFiles: (ids: string[], where: Move) => unknown
+  assign: (ids: string[], destination: string | null) => unknown
+  toMontage: (ids: string[], passenger: Passenger) => unknown
   askMontageName: (what: { groupId: string } | { fileIds: string[] }) => void
   askRemove: (fileIds: string[]) => void
-  importDropped: (list: Dropped[], target: string, where: string) => Promise<void>
+  importDropped: (list: Dropped[], target: string, where: string) => unknown
   onFiled: (destination: string) => void
 }) => {
   const [dragged, setDragged] = useState<string[]>([])

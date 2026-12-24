@@ -50,6 +50,58 @@ describe('connecting to the storage', () => {
   })
 })
 
+describe('once the storage is connected', () => {
+  const login = async (nas: (body: Record<string, unknown>) => unknown) => {
+    const Stub = createRoutesStub([
+      boardRoute(() => ({ ...emptyBoard, destinations: [{ name: 'Yverdon' }] })),
+      { path: '/api/manifest', action: async () => ({ ok: true }) },
+      { path: '/api/storage-folder', loader: () => ({ ok: true, dir: '/', files: [] }) },
+      { path: '/api/remote-files', loader: () => ({ ok: false, reason: 'test' }) },
+      {
+        path: '/api/nas',
+        action: async ({ request }) => {
+          const body = (await request.json()) as Record<string, unknown>
+          return body.intent === 'connect'
+            ? { connected: true, hostname: 'https://nas.local:5001', username: 'admin' }
+            : nas(body)
+        }
+      }
+    ])
+    await render(createElement(Stub, { initialEntries: ['/dropzone/Yverdon'] }))
+    await userEvent.click(page.getByRole('button', { name: 'Connect the storage' }))
+    await userEvent.fill(page.getByRole('textbox', { name: 'Storage address' }), 'https://nas.local:5001')
+    await userEvent.fill(page.getByRole('textbox', { name: 'Username' }), 'admin')
+    await userEvent.fill(page.getByRole('textbox', { name: 'Password' }), 'secret')
+    await userEvent.click(page.getByRole('button', { name: 'Connect', exact: true }))
+    await expect.element(page.getByTitle(/^Connected to/)).toBeVisible()
+  }
+
+  test('the keys of the board work again', async () => {
+    await login(() => ({ ok: true }))
+
+    await userEvent.keyboard('?')
+
+    await expect.element(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
+  })
+
+  test('a folder that could not be made leaves the folders listed, with the reason', async () => {
+    await login((body) =>
+      body.intent === 'list-folder'
+        ? { folders: [{ name: 'Tandems', path: '/Tandems' }] }
+        : { success: false, status: 422, globalErrors: ['You may not write there.'] }
+    )
+    await userEvent.click(page.getByRole('button', { name: 'Choose…' }))
+    await expect.element(page.getByText('Tandems')).toBeVisible()
+
+    await userEvent.click(page.getByRole('button', { name: '+ New folder' }))
+    await userEvent.fill(page.getByRole('textbox', { name: 'New folder name' }), 'Boogie')
+    await userEvent.click(page.getByRole('button', { name: 'Create', exact: true }))
+
+    await expect.element(page.getByText('You may not write there.')).toBeVisible()
+    await expect.element(page.getByText('Tandems')).toBeVisible()
+  })
+})
+
 describe('connecting to the storage — 2-step verification', () => {
   test('asks for the code when the storage wants one, and connects with it', async () => {
     const sent: Record<string, unknown>[] = []

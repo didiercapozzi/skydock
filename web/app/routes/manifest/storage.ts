@@ -25,7 +25,7 @@ const recordOnStorage = async (
   const dir = montagesRemoteDir(board, session) ?? parentOf(folder)
   try {
     const { montages } = await updateMontageIndex(session, dir, change, earlierMontagesDirs(board))
-    return { storage: { dir, montages, lost: await lostOnStorage(session, montages) } }
+    return { storage: { montages, lost: await lostOnStorage(session, montages) } }
   } catch (e) {
     return {
       storageProblem: `the storage’s list of montages was not updated: ${messageOf(e)}`

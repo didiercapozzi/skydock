@@ -57,7 +57,7 @@ const uploadGroup: Intent = async ({ data, manifest, manifestPath, outputDir }) 
       })
       report.done()
       const remote = await pastCancelling(() => listRemoteFiles(board, session))
-      return { board, remote, uploaded, skipped, storageProblem: originsProblem }
+      return { remote, uploaded, skipped, storageProblem: originsProblem }
     }
   )
 }

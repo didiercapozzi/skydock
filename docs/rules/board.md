@@ -169,7 +169,7 @@ the page. While a board is open the record is looked at every couple of seconds,
 and then stopped changing the board looks at it again by itself and shows what changed, with nothing
 reloaded and no note said. Only the record's own two files count; the temporary files beside them are
 not changes. What this machine's own server wrote itself is not told again:
-whoever asked was answered with it. A look only reads — it writes nothing — and it waits for anything the page is saving or answering, so an edit just made is never
+whoever asked was answered with it. A look only reads — it writes nothing — and it comes after whatever the page is saving, so an edit just made is never
 shown reverted. Nor does an answer to a request sent before such an edit take the jumps, the loose files or the
 places back to what they were. A look that finds the board as it is changes nothing on screen. A record that cannot be
 read whole is never shown as an older one.

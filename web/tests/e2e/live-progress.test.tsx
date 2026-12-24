@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
-import type { LiveEvent, ProxyFact } from '@skydock/scripts'
+import type { LiveEvent } from '@skydock/scripts'
 import { FileList } from '../../app/components/file-list'
 import type { ManifestFile } from '../../app/components/types'
+import { NOTHING, withEvent } from '../../app/helpers/board'
+import type { Board } from '../../app/helpers/board'
 import { useLiveProgress } from '../../app/hooks/useLiveProgress'
 
 
@@ -37,17 +39,14 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 const Files = ({ shape }: { shape: 'rows' | 'grid' }) => {
-  const [proxies, setProxies] = useState<Record<string, ProxyFact>>({
-    '/o/a.MP4': { state: 'none', play: '/o/a.MP4' }
+  const [{ looseFiles, proxies }, setBoard] = useState<Board>({
+    ...NOTHING,
+    looseFiles: [clip('a'), clip('b')],
+    proxies: { '/o/a.MP4': { state: 'none', play: '/o/a.MP4' } }
   })
-  const [, setMontages] = useState({})
-  const [, setNote] = useState<{ text: string; problem: boolean } | null>(null)
-  const [files, setFiles] = useState([clip('a'), clip('b')])
-  useLiveProgress(setProxies, setMontages, setNote, (id, moments) =>
-    setFiles((now) => now.map((f) => (f.id === id ? { ...f, moments } : f)))
-  )
+  useLiveProgress((event) => setBoard((now) => withEvent(now, event)))
   return createElement(FileList, {
-    files,
+    files: looseFiles,
     kind: 'all',
     shape,
     picked: [],

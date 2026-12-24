@@ -7,7 +7,7 @@ import {
 import { forgetWatched } from '../../../../packages/skydock-scripts/src/montageWatch'
 import type { Manifest } from '@skydock/scripts'
 import { refuseBusy } from './change'
-import type { Change } from './change'
+import type { Intent } from './change'
 
 /* Back to just named, keeping every decision — or undone altogether (RULES, Taking a montage
    back). Not while any jump of its folder is being processed, uploaded or rendered: taking it away
@@ -19,7 +19,7 @@ const takeBack =
       outputDir: string,
       groupId: string
     ) => Promise<{ groupIds: string[] }>
-  ): Change =>
+  ): Intent =>
   async ({ data, manifest, outputDir }) => {
     const { groupId = '' } = data
     refuseBusy({ groupIds: jumpsOfMontage(manifest, outputDir, groupId) })

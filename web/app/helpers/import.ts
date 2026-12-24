@@ -1,6 +1,5 @@
 import { isDroppable } from '../../../packages/skydock-scripts/src/constants'
 import { isSecondLens, otherLensOf } from '../../../packages/skydock-scripts/src/insta360Name'
-import type { ImportOutcome } from '@skydock/scripts'
 import { z } from 'zod'
 import { routingEngine } from './routing'
 
@@ -67,6 +66,16 @@ type Film = {
 }
 
 type Coming = Film & { secondLens?: Film }
+
+type ImportOutcome = {
+  added: string[]
+  moved: { name: string; from: string }[]
+  there: number
+  kept: string[]
+  failed: string[]
+  cancelled: number
+  where: string
+}
 
 const importAnswerSchema = z.object({
   ok: z.boolean(),
@@ -198,7 +207,7 @@ const importFiles = async (list: Coming[], target: string, where: string) => {
       .then((said) => askedSchema.safeParse(said))
       .catch(() => null)
     if (asked?.success && !asked.data.go) {
-      tally.cancelled = (tally.cancelled ?? 0) + (asked.data.stopped ? list.length - index : 1)
+      tally.cancelled += asked.data.stopped ? list.length - index : 1
       if (asked.data.stopped) break
       continue
     }
@@ -233,7 +242,7 @@ const importFiles = async (list: Coming[], target: string, where: string) => {
       if (!said?.ok) tally.failed.push(`${name}: ${said?.error ?? 'refused'}`)
       else if (said.outcome === 'moved')
         tally.moved.push({ name: said.filename ?? name, from: said.from ?? 'elsewhere' })
-      else if (said.outcome === 'cancelled') tally.cancelled = (tally.cancelled ?? 0) + 1
+      else if (said.outcome === 'cancelled') tally.cancelled += 1
       else if (said.outcome === 'there') tally.there += 1
       else if (said.outcome === 'kept')
         tally.kept.push(`${name} stays where it is — ${said.reason ?? 'it cannot move'}`)
@@ -274,4 +283,4 @@ const droppedIn = (e: React.DragEvent): Dropped[] => {
 }
 
 export { droppedFiles, droppedIn, fromComputer, importFiles, pathOf, whatIsComing }
-export type { Coming, Dropped }
+export type { Coming, Dropped, ImportOutcome }

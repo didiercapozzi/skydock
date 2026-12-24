@@ -176,7 +176,6 @@ const ComparisonDialog = ({
             thumbSrc={(seek) => getThumbUrl(file.proxy ?? file.path, seek)}
             onSeek={onSeek}
             onCropChange={() => {}}
-            onApply={() => {}}
             onZoomChange={onZoomChange}
           />
         )}

@@ -23,7 +23,7 @@ const markEmailed: Intent = async ({ data, manifestPath }) => {
       })
     : {}
   if (!listing && !held) refuse('This montage is not on the board or on the storage’s list.')
-  return { board, ...listing }
+  return listing ?? {}
 }
 
 export { markEmailed }

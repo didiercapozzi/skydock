@@ -57,6 +57,8 @@ describe('what the server says to a save', () => {
     await userEvent.click(page.getByRole('button', { name: 'Save', exact: true }))
 
     await expect.element(page.getByText('That folder is taken by another montage.')).toBeVisible()
+    await expect.element(page.getByRole('dialog', { name: 'Preview' })).toBeVisible()
+    await expect.element(page.getByText('Unsaved changes')).toBeVisible()
   })
 
   test('is what the board shows, not its own copy of what it sent', async () => {

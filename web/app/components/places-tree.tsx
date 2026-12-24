@@ -4,7 +4,7 @@ import { t } from '@lingui/core/macro'
 import { useState } from 'react'
 import { groupsIn, hereIn, looseIn, placeKey, placeLabel } from '../helpers/places'
 import type { Place } from '../helpers/places'
-import type { KnownCamera, Mounted } from '../hooks/useLiveProgress'
+import type { Cameras } from '../hooks/liveStore'
 import { Mini } from './buttons'
 import { Icon, Mark } from './icons'
 import type { IconName } from './icons'
@@ -16,8 +16,8 @@ type Props = {
   destinations: Destination[]
   groups: ManifestGroup[]
   looseFiles: ManifestFile[]
-  cameras: Mounted[]
-  knownCameras: KnownCamera[]
+  cameras: Cameras['mounted']
+  knownCameras: Cameras['known']
   statusContext: (file: ManifestFile) => StatusContext
   montageOpen: (group: ManifestGroup) => boolean
   delivered: number

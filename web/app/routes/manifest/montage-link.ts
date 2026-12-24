@@ -23,8 +23,7 @@ const montageLink: Intent = async ({ data, manifest, manifestPath }) => {
   const listing = await changeListed(session, board, folder, (entry) => {
     entry.shareUrl = shareUrl
   })
-  if (!listing) refuse('This montage is not on the storage’s list — upload it first.')
-  return { board, ...listing }
+  return listing ?? refuse('This montage is not on the storage’s list — upload it first.')
 }
 
 export { montageLink }

@@ -1,11 +1,11 @@
 import { shiftGroupTo } from '@skydock/scripts'
 import { editsFollow } from '../../../../packages/skydock-scripts/src/editFollows'
 import { refuse, refuseFrozen } from './change'
-import type { Change } from './change'
+import type { Intent } from './change'
 
 /* A jump's files move in time together, so that its earliest file lands on the anchor (RULES,
    Times and dates). */
-const shiftGroupTime: Change = async ({ data, manifest, outputDir }) => {
+const shiftGroupTime: Intent = async ({ data, manifest, outputDir }) => {
   const { groupId, anchorEpoch } = data
   if (!groupId) refuse('Shift needs a group id.')
   refuseFrozen(manifest, [groupId])

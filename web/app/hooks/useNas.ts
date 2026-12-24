@@ -1,82 +1,52 @@
-import type { RemoteListing } from '@skydock/scripts'
-import { useState } from 'react'
+import { t } from '@lingui/core/macro'
 import { z } from 'zod'
+import { remoteListingSchema } from '@skydock/scripts/client'
+import type { StorageLook } from '../../../packages/skydock-scripts/src/storageLook'
+import { refusalSchema } from '../../../packages/ui/forms'
+import type { Refusal } from '../../../packages/ui/forms'
 import { useSafeFetcher } from '../helpers/routing'
-import type { CheckedListing } from './useBoardState'
 
-const nasSuccessSchema = z.object({
+const connectionSchema = z.object({
   connected: z.boolean(),
-  hostname: z.string().optional(),
-  username: z.string().optional()
+  hostname: z.string().nullable().default(null),
+  username: z.string().nullable().default(null)
 })
 
-const nasErrorSchema = z
-  .object({
-    globalErrors: z.array(z.string()).optional(),
-    fieldErrors: z.object({ otp: z.string().optional() }).passthrough().optional()
-  })
-  .passthrough()
+const useNas = (
+  { nas, remote }: Partial<StorageLook>,
+  hearStorage: (seen: Partial<StorageLook>) => void
+) => {
+  const connections = useSafeFetcher('/api/nas')
+  const checks = useSafeFetcher('/api/remote-files')
 
-const remoteFilesSchema = z.union([
-  z.object({
-    ok: z.literal(true),
-    dirs: z.array(z.string()),
-    sizes: z.record(z.string(), z.number().nullable()),
-    at: z.number()
-  }),
-  z.object({ ok: z.literal(false), reason: z.string() })
-])
-
-type NasLoaded = {
-  nas: {
-    connected: boolean
-    hostname: string | null
-    username: string | null
+  const ask = async (asked: Parameters<typeof connections.submit>[0]): Promise<Refusal | null> => {
+    const answer = await connections.submit(asked)
+    const connection = connectionSchema.safeParse(answer).data
+    if (!connection)
+      return (
+        refusalSchema.safeParse(answer).data ?? {
+          success: false,
+          globalErrors: [t`Request failed`]
+        }
+      )
+    hearStorage({ nas: connection })
+    return null
   }
-  remote: CheckedListing | null
-}
-
-const useNas = (loaded: NasLoaded, remoteAfterUpload: CheckedListing | null) => {
-  const nasFetcher = useSafeFetcher()
-  const remoteFetcher = useSafeFetcher()
-  const [dialogOpenedOn, setDialogOpenedOn] = useState<unknown>(null)
-
-  const answer = nasSuccessSchema.safeParse(nasFetcher.data)
-  const connected = answer.success ? answer.data.connected : loaded.nas.connected
-  const host = answer.success ? (answer.data.hostname ?? null) : loaded.nas.hostname
-  const user = answer.success ? (answer.data.username ?? null) : loaded.nas.username
-  const refused = nasErrorSchema.safeParse(nasFetcher.data)
-  const error = !answer.success && refused.success ? refused.data.globalErrors?.[0] : undefined
-  const codeAsked = !answer.success && refused.success ? refused.data.fieldErrors?.otp : undefined
-  const connectSucceeded =
-    answer.success && answer.data.connected && nasFetcher.data !== dialogOpenedOn
-  const markDialogOpened = () => setDialogOpenedOn(nasFetcher.data)
-
-  const connect = (login: { host: string; user: string; password: string; otp: string }) =>
-    nasFetcher.submit({ url: '/api/nas', actionArgs: { intent: 'connect', ...login } })
-  const disconnect = () =>
-    nasFetcher.submit({ url: '/api/nas', actionArgs: { intent: 'disconnect' } })
-
-  const remoteAnswer = remoteFilesSchema.safeParse(remoteFetcher.data)
-  const fresh = remoteAnswer.success && remoteAnswer.data.ok ? remoteAnswer.data : null
-  const seen: CheckedListing[] = [fresh, remoteAfterUpload, loaded.remote].filter((r) => r !== null)
-  const newest = seen.length === 0 ? null : seen.reduce((a, b) => (a.at >= b.at ? a : b))
-  const remote: RemoteListing | null = newest
-  const checkRemote = () => remoteFetcher.load({ url: '/api/remote-files' })
+  const checkRemote = async () => {
+    const listing = remoteListingSchema.safeParse(await checks.load()).data
+    if (listing) hearStorage({ remote: listing })
+  }
 
   return {
-    connected,
-    host,
-    user,
-    error,
-    codeAsked,
-    connectSucceeded,
-    markDialogOpened,
-    connect,
-    disconnect,
-    remote,
-    remoteCheckedAt: newest?.at ?? null,
-    checking: remoteFetcher.state !== 'idle',
+    asked: nas !== undefined,
+    connected: nas?.connected ?? false,
+    host: nas?.hostname ?? null,
+    user: nas?.username ?? null,
+    connect: (login: { host: string; user: string; password: string; otp: string }) =>
+      ask({ intent: 'connect', ...login }),
+    disconnect: () => ask({ intent: 'disconnect' }),
+    checkedAt: remote?.at ?? null,
+    checking: checks.busy,
     checkRemote
   }
 }

@@ -31,10 +31,10 @@ const bringBackIntent: Intent = async (asked) => {
       return fetched
     }
   )
-  const { board } = await changeBoard(manifestPath, (saved) => {
+  await changeBoard(manifestPath, (saved) => {
     restored(saved, key, found)
   })
-  return { board, broughtBack: back }
+  return { broughtBack: back }
 }
 
 export { bringBackIntent }

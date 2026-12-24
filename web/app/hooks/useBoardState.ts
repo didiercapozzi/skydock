@@ -1,88 +1,83 @@
 import { t } from '@lingui/core/macro'
-import type {
-  BusyScope,
-  JumpMoments,
-  MontageEntry,
-  MontageFact,
-  MontageLost,
-  OutputFact,
-  ProxyFact
-} from '@skydock/scripts'
+import type { BusyScope } from '@skydock/scripts'
 import {
   boardAnswerSchema,
   busyAmong,
-  isVideoFile,
-  lostOf,
-  ORIGINAL_MISSING
+  montageUploadKey,
+  passengerName,
+  transfersFileSchema
 } from '@skydock/scripts/client'
 import type { Work } from '@skydock/scripts/client'
-import { useEffect, useRef, useState } from 'react'
-import { z } from 'zod'
-import type { Destination, ManifestFile, ManifestGroup } from '../components/types'
-import { folderOnStorage } from '../helpers/jumps'
-import {
-  broughtBackNote,
-  cameraNote,
-  copiedBackNote,
-  copiedNote,
-  freedNote,
-  freedPlaceNote,
-  fromBinNote,
-  importNote,
-  resetNote,
-  restoredNote,
-  scanNote,
-  uploadedNote
-} from '../helpers/notes'
-import { useSafeFetcher } from '../helpers/routing'
-import { sameJson } from '../helpers/sameJson'
-import type { actionArgs as manifestArgs } from '../routes/api.manifest'
-import { useCameraLanded, useJobs } from './liveStore'
-import { useGroups } from './useJumps'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { refusalOf } from '../../../packages/ui/forms'
+import type { StorageLook } from '../../../packages/skydock-scripts/src/storageLook'
+import { NOTHING, withAnswer, withEdits, withEvent, withoutDeadLinks } from '../helpers/board'
+import type { Board, Edits, Told } from '../helpers/board'
+import { importFiles, whatIsComing } from '../helpers/import'
+import type { Dropped } from '../helpers/import'
+import { importNote, noteOf } from '../helpers/notes'
+import type { Note } from '../helpers/notes'
+import { routingEngine, useSafeFetcher } from '../helpers/routing'
+import type { ActionData } from '../routes/manifest/args'
+import { useJobs } from './liveStore'
+import type { Job } from './liveStore'
 import { useLiveProgress } from './useLiveProgress'
-import type { Job } from './useLiveProgress'
 
-type ManifestArgs = z.infer<typeof manifestArgs>
-
-type CheckedListing = { dirs: string[]; sizes: Record<string, number | null>; at: number }
-
-type Storage = {
-  dir: string
-  montages: MontageEntry[]
-  lost: MontageLost
-  problem: string | null
-} | null
-
-const withoutDeadLink = (group: ManifestGroup, storage: Storage) => {
-  const folder = folderOnStorage(group)
-  return folder && group.uploaded && lostOf(storage?.lost, folder) === 'link'
-    ? { ...group, uploaded: { ...group.uploaded, shareUrl: undefined } }
-    : group
-}
-
-type Loaded = {
-  groups: ManifestGroup[]
-  looseFiles: ManifestFile[]
-  destinations: Destination[]
-  outputs: Record<string, OutputFact>
-  proxies: Record<string, ProxyFact>
-  montages: Record<string, MontageFact>
-  storage: Storage
-  hasManifest: boolean
+type Loaded = Told & {
   unreadable: boolean
   uploading: { key: string; label: string } | null
+  storageLook?: Promise<StorageLook>
 }
 
-const refusalSchema = z
-  .object({ success: z.literal(false), globalErrors: z.array(z.string()).optional() })
-  .passthrough()
+type Doing = Omit<ActionData, 'intent'> & { intent: ActionData['intent'] | 'scan' | 'import' }
 
 const LOOK_EVERY_MS = 2000
 
-const useBoardState = (loaded: Loaded, onFreed: (groupId: string) => void) => {
-  const { groups, setGroups, updateGroups, edits, saving, answered } = useGroups(loaded.groups)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [spoken, setSpoken] = useState<{ text: string; problem: boolean } | null>(
+const JUST_NOW_S = 120
+
+const ASKS_THE_STORAGE = [
+  'bring-back',
+  'copy-back',
+  'destination-link',
+  'free-dropzone',
+  'free-montage',
+  'from-bin',
+  'mark-emailed',
+  'montage-link'
+] satisfies ActionData['intent'][] as string[]
+
+const UPLOAD_WAIT: ActionData = { intent: 'upload-wait' }
+
+const isEdit = (one: Doing): one is ActionData => one.intent === 'save-groups'
+
+const isUpload = (one: Doing): one is ActionData =>
+  one.intent === 'send-files' || one.intent.startsWith('upload-')
+
+const uploadIn = (
+  { intent, destination = '', groupId = '', name = '' }: ActionData,
+  board: Board
+) => {
+  if (intent === 'upload-group') return { key: `dest:${destination}`, label: destination }
+  if (intent === 'send-files') return { key: `files:${name}`, label: name }
+  const group = board.groups.find(({ id }) => id === groupId)
+  return { key: montageUploadKey(groupId), label: passengerName(group?.passenger) }
+}
+
+const transferJustFailed = async () => {
+  const answer = await routingEngine.loader({ url: '/api/transfers' }).catch(() => null)
+  const latest = transfersFileSchema.safeParse(answer).data?.transfers[0]
+  return latest?.state === 'failed' && Date.now() / 1000 - latest.at < JUST_NOW_S
+}
+
+const workOf = ({ type, groupIds = [], destinations = [] }: Job): Work[] =>
+  type === 'process' || type === 'upload' || type === 'render'
+    ? [{ type, groupIds, destinations }]
+    : []
+
+const useBoardState = (loaded: Loaded) => {
+  const [told, setTold] = useState(() => withAnswer(NOTHING, loaded))
+  const [waiting, setWaiting] = useState<Doing[]>(loaded.uploading ? [UPLOAD_WAIT] : [])
+  const [note, setNoted] = useState<Note | null>(
     loaded.unreadable
       ? {
           text: t`The board’s record could not be read, so nothing is shown from it. Nothing has been changed — mend or put back manifest.json in the work folder.`,
@@ -90,318 +85,181 @@ const useBoardState = (loaded: Loaded, onFreed: (groupId: string) => void) => {
         }
       : null
   )
-  const setNote = (text: string | null) => setSpoken(text ? { text, problem: false } : null)
-  const setProblem = (text: string) => setSpoken({ text, problem: true })
-  const [loose, setLoose] = useState<ManifestFile[]>(loaded.looseFiles)
-  const [places, setPlaces] = useState<Destination[]>(loaded.destinations)
-  const [upload, setUpload] = useState(loaded.uploading)
-  const [outputs, setOutputs] = useState<Record<string, OutputFact>>(loaded.outputs ?? {})
-  const [proxies, setProxies] = useState<Record<string, ProxyFact>>(loaded.proxies ?? {})
-  const [montageFacts, setMontageFacts] = useState<Record<string, MontageFact>>(loaded.montages)
-  const foundJump = (fileId: string, moments: JumpMoments | null) => {
-    const found = (file: ManifestFile) => (file.id === fileId ? { ...file, moments } : file)
-    setGroups((now) =>
-      now.map((g) =>
-        g.files.some((f) => f.id === fileId) ? { ...g, files: g.files.map(found) } : g
-      )
+  const quick = useSafeFetcher('/api/manifest')
+  const slow = useSafeFetcher('/api/manifest')
+  const uploads = useSafeFetcher('/api/manifest')
+  const stops = useSafeFetcher('/api/manifest')
+  const scans = useSafeFetcher('/api/scan')
+  const peers = useRef<BroadcastChannel>(undefined)
+  const stamp = useRef('')
+  const landed = useRef({ files: 0, at: 0 })
+
+  const board = waiting.filter(isEdit).reduce(withEdits, told)
+  const doing = waiting.find((one) => !isEdit(one) && !isUpload(one)) ?? null
+  const isDoing = (intent: Doing['intent'], destination?: string) =>
+    waiting.some(
+      (one) => one.intent === intent && (!destination || one.destination === destination)
     )
-    setLoose((now) => now.map(found))
-  }
-  const live = useLiveProgress(setProxies, setMontageFacts, setSpoken, foundJump)
-  const [remoteAfterUpload, setRemoteAfterUpload] = useState<CheckedListing | null>(null)
-  const [storage, setStorage] = useState(loaded.storage)
-  const [storageLoaded, setStorageLoaded] = useState(loaded.storage)
-  if (loaded.storage !== storageLoaded) {
-    setStorageLoaded(loaded.storage)
-    setStorage(loaded.storage)
-  }
-  const [hasManifest, setHasManifest] = useState(loaded.hasManifest)
-  const fetcher = useSafeFetcher()
-  const jobs = useSafeFetcher()
+  const upload = waiting.find(isUpload)
+  const uploading =
+    upload && (upload.intent === 'upload-wait' ? loaded.uploading : uploadIn(upload, board))
 
-  const adopt = (data: unknown, quiet = false, stale = false) => {
-    const answered = boardAnswerSchema.safeParse(data)
-    if (answered.success) {
-      const {
-        groups: saved,
-        looseFiles,
-        destinations,
-        outputs: freshOutputs,
-        proxies: freshProxies,
-        montages: freshMontages,
-        remote: freshRemote,
-        uploaded,
-        skipped,
-        scan: scanned,
-        freed,
-        freedPlace,
-        processCancelled,
-        uploadCancelled,
-        imported,
-        restored,
-        copied: copiedFiles,
-        cameraCopied,
-        reset: resetTo,
-        played,
-        copiedBack,
-        broughtBack,
-        fromBin,
-        storage: listed,
-        storageProblem
-      } = answered.data
-      if (!stale) {
-        setGroups(saved)
-        if (looseFiles) setLoose(looseFiles)
-        if (destinations) setPlaces(destinations)
-      }
-      if (freshOutputs) setOutputs(freshOutputs)
-      if (freshProxies) setProxies(freshProxies)
-      if (freshMontages) setMontageFacts(freshMontages)
-      if (freshRemote) setRemoteAfterUpload(freshRemote)
-      if (scanned) setHasManifest(true)
-      if (freed) onFreed(freed.groupId)
-      if (listed) setStorage({ ...listed, problem: null })
-      const playing = played?.filename ?? ''
-      const said =
-        uploaded !== undefined
-          ? uploadedNote(uploaded, skipped)
-          : scanned
-            ? scanNote(scanned)
-            : imported
-              ? importNote(imported)
-              : freed
-                ? freedNote(freed)
-                : freedPlace
-                  ? freedPlaceNote(freedPlace)
-                  : processCancelled
-                    ? t`Processing cancelled. What was finished stays; the rest is left to process again.`
-                    : uploadCancelled
-                      ? t`Upload cancelled — nothing was recorded; what already went up is found there next time.`
-                      : restored
-                        ? restoredNote(restored)
-                        : copiedFiles
-                          ? copiedNote(copiedFiles)
-                          : resetTo
-                            ? resetNote(resetTo)
-                            : cameraCopied
-                              ? cameraNote(cameraCopied)
-                              : played
-                                ? t`${playing} is playing in this machine’s own player`
-                                : copiedBack
-                                  ? copiedBackNote(copiedBack)
-                                  : broughtBack
-                                    ? broughtBackNote(broughtBack)
-                                    : fromBin
-                                      ? fromBinNote(fromBin)
-                                      : null
-      if (!quiet && storageProblem) setProblem([said, storageProblem].filter(Boolean).join(' · '))
-      else if (!quiet) setNote(said)
-    } else {
-      const refused = refusalSchema.safeParse(data)
-      if (refused.success) setProblem(refused.data.globalErrors?.[0] ?? t`Request failed`)
+  const say = async (next: Note | null) => {
+    setNoted(next)
+    if (next?.problem && (await transferJustFailed()))
+      setNoted((now) => (now === next ? { ...next, transfers: true } : now))
+  }
+  const setNote = (text: string | null) => void say(text ? { text } : null)
+  const setProblem = (text: string) => void say({ text, problem: true })
+
+  const hear = (answer: unknown) => {
+    const answered = boardAnswerSchema.safeParse(answer).data
+    const refused = refusalOf(answer, t`Request failed`)
+    if (answered) setTold((now) => withAnswer(now, answered))
+    const next = answered ? noteOf(answered) : refused && { text: refused, problem: true }
+    if (next) void say(next)
+    return refused ? null : (answered ?? { groups: [] })
+  }
+
+  const done = (one: Doing) => setWaiting((now) => now.filter((other) => other !== one))
+  const during = async <T>(one: Doing, run: () => Promise<T>) => {
+    setWaiting((now) => [...now, one])
+    try {
+      return await run()
+    } finally {
+      done(one)
     }
   }
 
-  const [seenAnswer, setSeenAnswer] = useState<unknown>(null)
-  const [sentAt, setSentAt] = useState(0)
-  const [fetcherWas, setFetcherWas] = useState(fetcher.state)
-  if (fetcher.state !== fetcherWas) {
-    setFetcherWas(fetcher.state)
-    if (fetcher.state === 'submitting') setSentAt(edits)
-  }
-  const [seenSave, setSeenSave] = useState<unknown>(null)
-  if (answered && answered !== seenSave && !saving) {
-    setSeenSave(answered)
-    adopt(answered, true)
-  }
-  if (fetcher.data && fetcher.data !== seenAnswer) {
-    setSeenAnswer(fetcher.data)
-    setBusy(null)
-    adopt(fetcher.data, false, edits > sentAt)
-  }
-  const [seenJob, setSeenJob] = useState<unknown>(null)
-  if (jobs.data && jobs.data !== seenJob) {
-    setSeenJob(jobs.data)
-    setUpload(null)
-    adopt(jobs.data)
+  const laneOf = (asked: ActionData) =>
+    asked.intent === 'cancel-process'
+      ? stops
+      : ASKS_THE_STORAGE.includes(asked.intent)
+        ? slow
+        : isUpload(asked)
+          ? uploads
+          : quick
+  const change = (asked: ActionData) =>
+    laneOf(asked)
+      .submit(asked)
+      .then((answer) => {
+        const answered = hear(answer)
+        peers.current?.postMessage('saved')
+        return answered
+      })
+  const ask = (asked: ActionData) => during(asked, () => change(asked))
+
+  const look = async (asked: ActionData) => hear(await quick.submit(asked))
+
+  const save = (edits: Edits) => ask({ intent: 'save-groups', ...edits })
+
+  const send = (asked: ActionData) => {
+    setNote(null)
+    return ask(asked)
   }
 
-  const arrivals = useSafeFetcher()
-  const [seenArrivals, setSeenArrivals] = useState<unknown>(null)
-  if (arrivals.data && arrivals.data !== seenArrivals) {
-    setSeenArrivals(arrivals.data)
-    adopt(arrivals.data, true)
+  const scan = (options: { cameras?: boolean } = {}) => {
+    setNote(null)
+    void during({ intent: 'scan' }, async () => hear(await scans.submit(options)))
   }
-  const landed = useCameraLanded()
-  const lookedAt = useRef({ landed: '', at: 0 })
-  useEffect(() => {
-    if (landed.endsWith(':0') || !landed || landed === lookedAt.current.landed) return
-    if (arrivals.state !== 'idle' || Date.now() - lookedAt.current.at < LOOK_EVERY_MS) return
-    lookedAt.current = { landed, at: Date.now() }
-    arrivals.submit({ url: '/api/manifest', actionArgs: { intent: 'imported' } })
-  }, [landed, arrivals])
 
-  const looks = useSafeFetcher()
-  const [seenLook, setSeenLook] = useState<unknown>(null)
-  if (looks.data && looks.data !== seenLook) {
-    setSeenLook(looks.data)
-    const found = boardAnswerSchema.safeParse(looks.data)
-    const same =
-      found.success &&
-      sameJson(found.data.groups, groups) &&
-      sameJson(found.data.looseFiles ?? [], loose) &&
-      sameJson(found.data.destinations ?? [], places)
-    if (!same) adopt(looks.data, true)
-  }
-  const occupied = fetcher.state !== 'idle' || jobs.state !== 'idle' || saving
-  const [peer, setPeer] = useState(0)
-  const channel = useRef<BroadcastChannel | null>(null)
-  useEffect(() => {
-    if (typeof BroadcastChannel === 'undefined') return
-    const made = new BroadcastChannel('skydock-board')
-    made.onmessage = () => setPeer((n) => n + 1)
-    channel.current = made
-    return () => {
-      made.close()
-      channel.current = null
-    }
-  }, [])
-  const wasOccupied = useRef(false)
-  useEffect(() => {
-    if (wasOccupied.current && !occupied) channel.current?.postMessage('saved')
-    wasOccupied.current = occupied
-  }, [occupied])
-  const lookedAfter = useRef<string | null>(null)
-  const changedKey = peer > 0 ? `${live.changed ?? ''}|${peer}` : live.changed
-  useEffect(() => {
-    if (!changedKey || lookedAfter.current === changedKey) return
-    if (occupied || looks.state !== 'idle') return
-    lookedAfter.current = changedKey
-    looks.submit({ url: '/api/manifest', actionArgs: { intent: 'look-at-board' } })
-  }, [changedKey, occupied, looks])
-
-  const ends = useSafeFetcher()
-  const [seenEnd, setSeenEnd] = useState<unknown>(null)
-  if (ends.data && ends.data !== seenEnd) {
-    setSeenEnd(ends.data)
-    adopt(ends.data)
-  }
-  const askedAfter = useRef(0)
-  useEffect(() => {
-    const ended = live.ended
-    if (!ended || askedAfter.current === ended.seq) return
-    askedAfter.current = ended.seq
-    ends.submit({
-      url: '/api/manifest',
-      actionArgs: {
-        intent: 'camera-copied',
-        cameraCopied: {
-          camera: ended.camera,
-          state: ended.state,
-          copied: ended.copied,
-          skipped: ended.skipped,
-          ...(ended.reason ? { reason: ended.reason } : {}),
-          ...(ended.unreadable?.length ? { unreadable: ended.unreadable } : {})
-        }
+  const importDropped = async (list: Dropped[], target: string, where: string) => {
+    if (list.length === 0) return
+    await during({ intent: 'import' }, async () => {
+      setNote(t`Looking at what was dropped…`)
+      const files = await whatIsComing(list)
+      if (files.length === 0) {
+        setProblem(t`Nothing in that drop is a video or a photo SkyDock can show.`)
+        return
       }
+      setNote(null)
+      const tally = await importFiles(files, target, where)
+      await look({ intent: 'imported' })
+      setNote(importNote(tally))
     })
-  }, [live.ended, ends])
+  }
 
-  const askedToWaitUpload = useRef(false)
+  const hearStorage = ({ changed, ...seen }: Partial<StorageLook>) => {
+    setTold((now) => withAnswer(now, { ...now, ...seen }))
+    if (changed) void look({ intent: 'look-at-board' })
+  }
+
+  const lookAsFilesLand = (files: number) => {
+    const last = landed.current
+    if (files === 0 || files === last.files || Date.now() - last.at < LOOK_EVERY_MS) return
+    landed.current = { files, at: Date.now() }
+    void look({ intent: 'imported' })
+  }
+
+  useLiveProgress((event) => {
+    setTold((now) => withEvent(now, event))
+    if (event.kind === 'montage' && event.rendered) {
+      const who = event.who
+      setNote(t`${who}’s film is rendered — ready to upload`)
+    }
+    if (event.kind === 'board' && event.stamp !== stamp.current) {
+      stamp.current = event.stamp
+      void look({ intent: 'look-at-board' })
+    }
+    if (event.kind !== 'job' || event.type !== 'camera-copy') return
+    const { label: camera, outcome, reason, done } = event
+    if (outcome)
+      void look({
+        intent: 'camera-copied',
+        cameraCopied: { camera, ...outcome, ...(reason && { reason }) }
+      })
+    else lookAsFilesLand(done)
+  })
+
+  const lookAgain = useEffectEvent(() => void look({ intent: 'look-at-board' }))
   useEffect(() => {
-    if (!loaded.uploading || askedToWaitUpload.current) return
-    askedToWaitUpload.current = true
-    jobs.submit({ url: '/api/manifest', actionArgs: { intent: 'upload-wait' } })
-  }, [loaded.uploading, jobs])
+    const channel = new BroadcastChannel('skydock-board')
+    channel.onmessage = lookAgain
+    peers.current = channel
+    return () => channel.close()
+  }, [])
 
-  const sendUpload = (going: { key: string; label: string }, actionArgs: ManifestArgs) => {
-    if (upload) return
-    setNote(null)
-    setUpload(going)
-    jobs.submit({ url: '/api/manifest', actionArgs })
-  }
-  const manifest = (actionArgs: ManifestArgs) =>
-    fetcher.submit({ url: '/api/manifest', actionArgs })
-  const send = (label: string, actionArgs: ManifestArgs) => {
-    setNote(null)
-    setBusy(label)
-    manifest(actionArgs)
-  }
-  const scan = () => {
-    setNote(null)
-    setBusy('scan')
-    fetcher.submit({ url: '/api/scan', actionArgs: {} })
-  }
-  const firstScan = () => {
-    setNote(null)
-    setBusy('scan')
-    fetcher.submit({ url: '/api/scan', actionArgs: { cameras: false } })
-  }
+  const seeStorage = useEffectEvent(hearStorage)
+  const { storageLook } = loaded
+  useEffect(() => {
+    let current = true
+    void Promise.resolve(storageLook).then((seen) => {
+      if (current && seen) seeStorage(seen)
+    })
+    return () => {
+      current = false
+    }
+  }, [storageLook])
 
-  const going = useJobs().filter((job) => job.stage !== 'failed')
-  const workOf = (job: Job): Work[] =>
-    job.type === 'process' || job.type === 'upload' || job.type === 'render'
-      ? [{ type: job.type, groupIds: job.groupIds ?? [], destinations: job.destinations ?? [] }]
-      : []
+  const waitForUpload = useEffectEvent(() => {
+    if (loaded.uploading) void change(UPLOAD_WAIT).then(() => done(UPLOAD_WAIT))
+  })
+  useEffect(() => waitForUpload(), [])
+
+  const going = useJobs().filter(({ stage }) => stage !== 'failed')
   const works = going.flatMap(workOf)
   const busyWith = (scope: BusyScope, among?: Work['type'][]) => busyAmong(works, scope, among)
   const processingOf = (scope: BusyScope) =>
-    going.find((job) => job.type === 'process' && busyAmong(workOf(job), scope) !== null)?.id ??
-    null
-
-  const proxyFacts = Object.values(proxies)
-  const clips = [...groups.flatMap((g) => g.files), ...loose].filter(
-    (f) => isVideoFile(f.path) && !f.freed && proxies[f.path]?.reason !== ORIGINAL_MISSING
-  )
-  const jumpProgress = {
-    read: clips.filter((f) => f.moments !== undefined || live.unreadable.has(f.id)).length,
-    total: clips.length
-  }
-  const proxyProgress = {
-    ready: proxyFacts.filter((f) => f.state !== 'none').length,
-    waiting: proxyFacts.filter((f) => f.state === 'none' && !f.reason).length,
-    total: proxyFacts.length
-  }
+    going.find((job) => job.type === 'process' && busyAmong(workOf(job), scope))?.id ?? null
 
   return {
-    groups: groups.map((group) => withoutDeadLink(group, storage)),
-    setGroups,
-    updateGroups,
-    saving,
-    loose,
-    setLoose,
-    places,
-    setPlaces,
-    outputs,
-    proxies,
-    proxyProgress,
-    jumpProgress,
-    cameras: live.cameras,
-    knownCameras: live.known,
-    cameraPrompts: live.prompts,
-    disk: live.disk,
-    montageFacts,
-    remoteAfterUpload,
-    storage,
-    hasManifest,
-    busy,
-    setBusy,
-    busyWith,
-    processingOf,
-    note: spoken?.text ?? null,
-    noteIsProblem: spoken?.problem ?? false,
+    ...board,
+    groups: withoutDeadLinks(board),
+    doing,
+    isDoing,
+    uploading: uploading ?? null,
+    note,
     setNote,
     setProblem,
-    uploading: upload?.key ?? null,
-    uploadLabel: upload?.label ?? null,
-    sendUpload,
-    manifest,
+    save,
     send,
     scan,
-    firstScan,
-    scanning: busy === 'scan'
+    importDropped,
+    hearStorage,
+    busyWith,
+    processingOf
   }
 }
 
-export { refusalSchema, useBoardState }
-export type { CheckedListing, Storage }
+export { useBoardState }
+export type { Doing }

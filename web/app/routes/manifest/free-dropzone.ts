@@ -15,9 +15,9 @@ const freeDropzoneIntent: Intent = async ({ data, manifest, manifestPath, output
   })
   const session = await connectFirst('freeing needs it to prove it holds the files')
   const result = await freeDropzone({ manifest, outputDir, destination, session })
-  const { board } = await changeBoard(manifestPath, (saved) => markFreed(saved, result))
+  await changeBoard(manifestPath, (saved) => markFreed(saved, result))
   const { bytes, fileIds, kept } = result
-  return { board, freedPlace: { place: destination, bytes, files: fileIds.length, kept } }
+  return { freedPlace: { place: destination, bytes, files: fileIds.length, kept } }
 }
 
 export { freeDropzoneIntent }

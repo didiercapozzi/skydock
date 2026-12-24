@@ -1,11 +1,11 @@
-import { editsOf, idsOf, passengerOf, sameEdits, UPLOADED_LOCKED } from '@skydock/scripts'
+import { editsOf, idsInJumps, passengerOf, sameEdits, UPLOADED_LOCKED } from '@skydock/scripts'
 import type { ManifestGroup } from '@skydock/scripts'
 import { hasEdit } from '../../../../packages/skydock-scripts/src/montageArtifacts'
 import { renameEditedMontage } from '../../../../packages/skydock-scripts/src/renameMontage'
 import { sharingFolder } from '../../../../packages/skydock-scripts/src/resetMontage'
 import { placeNameProblem } from '../../helpers/places'
 import { refuse, refuseFrozen } from './change'
-import type { Change } from './change'
+import type { Intent } from './change'
 
 const decidedOf = ({ name, passenger, destination, montageJump }: ManifestGroup) => ({
   name,
@@ -20,7 +20,7 @@ const decidedOf = ({ name, passenger, destination, montageJump }: ManifestGroup)
    the server's, and one that is not named is left as it is. A montage edited in SkyDock takes
    any change but one to its folder, and a new name renames it whole rather than leaving its edit
    behind (RULES, An edit holds the montage). */
-const saveGroups: Change = async ({ data, manifest, outputDir }) => {
+const saveGroups: Intent = async ({ data, manifest, outputDir }) => {
   const places = manifest.destinations ?? []
   const asked = data.destinations ?? []
   const added = asked.filter(({ name }) => !places.some((place) => place.name === name))
@@ -33,8 +33,8 @@ const saveGroups: Change = async ({ data, manifest, outputDir }) => {
     const same = group && JSON.stringify(decidedOf(group)) === JSON.stringify(decided)
     return group && !same ? [{ group, decided }] : []
   })
-  const lone = data.fileUpdates ?? []
-  const files = [...(data.groups ?? []).flatMap((g) => g.files), ...lone].flatMap((incoming) => {
+  const updates = [...(data.groups ?? []).flatMap((g) => g.files), ...(data.fileUpdates ?? [])]
+  const files = updates.flatMap((incoming) => {
     const file = manifest.files.find(({ id }) => id === incoming.id)
     return file && !sameEdits(file, incoming) ? [{ file, edits: editsOf(incoming) }] : []
   })
@@ -42,8 +42,8 @@ const saveGroups: Change = async ({ data, manifest, outputDir }) => {
     ...jumps.map(({ group }) => group.id),
     ...files.map(({ file }) => file.id)
   ])
-  const loneIds = new Set(idsOf(lone))
-  if (files.some(({ file }) => loneIds.has(file.id) && (file.uploaded || file.freed)))
+  const held = idsInJumps(manifest)
+  if (files.some(({ file }) => !held.has(file.id) && (file.uploaded || file.freed)))
     refuse(UPLOADED_LOCKED)
 
   for (const { group, decided } of jumps) {

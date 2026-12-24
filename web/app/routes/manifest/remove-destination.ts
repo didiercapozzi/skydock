@@ -5,7 +5,7 @@ import {
   removeDestination
 } from '../../../../packages/skydock-scripts/src/destinations'
 import { refuse, refuseBusy } from './change'
-import type { Change } from './change'
+import type { Intent } from './change'
 
 /* A place taken off the board: what was filed there is back in Fresh files, keeping its jumps and
    everything decided about them (RULES, Places). Nothing on the disk is deleted and nothing on the
@@ -15,7 +15,7 @@ import type { Change } from './change'
    an uploaded jump would leave the board saying it belongs nowhere while the storage says otherwise.
    Not while that place, or a jump filed there, is being processed, uploaded or rendered, because what
    is being written is being written into that place's folder. */
-const removeDestinationIntent: Change = ({ data, manifest }) => {
+const removeDestinationIntent: Intent = ({ data, manifest }) => {
   const name = data.destination?.trim()
   if (!name) refuse('Removing a place needs to know which one.')
   if (!hasDestination(manifest, name)) refuse('That place is no longer on the board.')

@@ -14,7 +14,6 @@ const freeMontageIntent: Intent = async ({ data, manifest, manifestPath, outputD
   const result = await freeMontage({ manifest, outputDir, groupId, session })
   const { board } = await changeBoard(manifestPath, (saved) => markFreed(saved, result))
   return {
-    board,
     ...(await recordMontage(session, board, groupId)),
     freed: { bytes: result.bytes, files: result.fileIds.length, groupId }
   }

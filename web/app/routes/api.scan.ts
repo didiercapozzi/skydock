@@ -1,7 +1,6 @@
 import {
   getManifestPath,
   getOutputDir,
-  openBoard,
   readRecordAsync,
   RECORD_UNREADABLE,
   scanMedia
@@ -10,7 +9,7 @@ import { z } from 'zod'
 import { createValidatedFormAction, refuse } from '../../../packages/ui/forms/server'
 import { catchUp } from '../../../packages/skydock-scripts/src/catchUp'
 import { copyAgain } from '../../../packages/skydock-scripts/src/cameraWatch'
-import { boardAnswer } from '../helpers/manifest'
+import { boardNow } from '../helpers/manifest'
 
 const actionArgs = z.object({ cameras: z.boolean().optional() })
 
@@ -23,7 +22,7 @@ const action = createValidatedFormAction()({
     if (data.cameras !== false) await copyAgain(outputDir)
     const scan = await scanMedia({ outputDir })
     void catchUp(outputDir)
-    return { scan, ...(await boardAnswer(await openBoard(manifestPath))) }
+    return { scan, ...(await boardNow(manifestPath)) }
   }
 })
 

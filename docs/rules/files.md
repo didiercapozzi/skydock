@@ -47,12 +47,14 @@ another file while it is open shows that file in it, and stepping to the next or
 Closing the file — Escape, Close, or Save once something was decided — closes that window, never the
 board's. What is decided there is saved as in any window — the window closes only once the save has landed,
 since closing it first would lose it — and the windows tell one another when one has saved, so the board
-shows it within a moment, without being reloaded.
+shows it within a moment, without being reloaded. A save that is refused leaves the file open, over the
+board or in its window, with the reason on it and what was decided still there to be saved again.
 One thing more: when that window is already open but under the board, asking for a file brings it back to the
 front. It moves when dragged from anywhere in it that is not something to press or drag — not a button,
 the picture, the timeline or the graph — and has the window's three buttons at the end of its header.
 In a plain browser there is no second window to give, and the file opens over the board as before. The top names the file and lets you step to the next; the bottom holds
-Save, offered only once something changed, and Reset, which clears the trim, the frame and the turn at once on screen — it is a change like any other, saved with Save, put back by Cancel, and asked about when leaving. A loose file is
+Save, offered only once something changed, and Reset, which clears the trim, the frame and the turn at once on screen — it is a change like any other, saved with Save, and asked about when leaving it, whichever way that is:
+Escape, Cancel, the cross, or stepping to another file. A loose file is
 cropped the same way as one in a jump, with no jump to give its frame or turn to.
 
 **Trimming.** A clip already trimmed opens where its trim starts, which is the moment the copy made

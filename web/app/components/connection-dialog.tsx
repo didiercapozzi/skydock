@@ -1,8 +1,10 @@
 import { i18n } from '@lingui/core'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
+import { useState } from 'react'
 import { z } from 'zod'
 import { Form, FormField, GlobalErrors, useForm } from '../../../packages/ui/forms'
+import type { Refusal } from '../../../packages/ui/forms'
 import { Go, Mini } from './buttons'
 import { INPUT, Modal, Spacer } from './modal'
 
@@ -27,17 +29,17 @@ const connectionSchema = z.object({
 const FORM_ID = 'nas-connect'
 
 type ConnectionDialogProps = {
-  onConnect: (login: z.infer<typeof connectionSchema>) => Promise<void>
+  onConnect: (login: z.infer<typeof connectionSchema>) => Promise<Refusal | null>
   onCancel: () => void
-  error?: string
-  codeAsked?: string
 }
 
-const ConnectionDialog = ({ onConnect, onCancel, error, codeAsked }: ConnectionDialogProps) => {
+const ConnectionDialog = ({ onConnect, onCancel }: ConnectionDialogProps) => {
+  const [refused, setRefused] = useState<Refusal | null>(null)
+  const codeAsked = refused?.fieldErrors?.otp
   const form = useForm({
     schema: connectionSchema,
     defaultValues: { host: '', user: '', password: '', otp: '' },
-    onSubmit: onConnect
+    onSubmit: async (login) => setRefused(await onConnect(login))
   })
 
   return (
@@ -62,7 +64,7 @@ const ConnectionDialog = ({ onConnect, onCancel, error, codeAsked }: ConnectionD
           </Go>
         </>
       }>
-      <GlobalErrors errors={error ? [error] : []} />
+      <GlobalErrors errors={refused?.globalErrors ?? []} />
       <Form
         id={FORM_ID}
         onSubmit={form.submit}

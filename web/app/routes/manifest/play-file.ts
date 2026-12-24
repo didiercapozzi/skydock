@@ -18,7 +18,7 @@ const playFile: Intent = async (asked) => {
     )
   const { opened, reason } = await openInPlayer(path)
   if (!opened) refuse(reason ?? 'Could not open the player.')
-  return { board: asked.manifest, played: { filename } }
+  return { played: { filename } }
 }
 
 export { playFile }

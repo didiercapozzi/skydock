@@ -1,7 +1,7 @@
 import type { Intent } from './change'
 
 /* files were just added — from the computer, one request each, or off a camera as each lands: the
-   board looks again, and hears how a drop went when there is a drop to hear about */
-const imported: Intent = ({ data, manifest }) => ({ board: manifest, imported: data.imported })
+   board looks again */
+const imported: Intent = () => undefined
 
 export { imported }

@@ -294,6 +294,7 @@ const StepActions = ({
   group,
   facts,
   busy,
+  freeing = false,
   held = null,
   upload = null,
   proxiesWaiting = 0,
@@ -308,6 +309,7 @@ const StepActions = ({
   group: ManifestGroup
   facts?: MontageFact
   busy: string | null
+  freeing?: boolean
   held?: Busy | null
   upload?: { key: string; label: string } | null
   proxiesWaiting?: number
@@ -379,7 +381,7 @@ const StepActions = ({
           t`Delete it from this machine — only once the storage is proved to hold every file`
         }
         onClick={onFree}>
-        {busy === `free:${group.id}` ? t`Checking the storage…` : t`Free up space…`}
+        {freeing ? t`Checking the storage…` : t`Free up space…`}
       </Go>
     ) : null
   }
@@ -432,7 +434,7 @@ const StepActions = ({
             t`Delete it from this machine — only once the storage is proved to hold every file`
           }
           onClick={onFree}>
-          {busy === `free:${group.id}` ? t`Checking the storage…` : t`Free up space…`}
+          {freeing ? t`Checking the storage…` : t`Free up space…`}
         </Mini>
       )}
       {children}

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { importFiles, pathOf, whatIsComing } from '../helpers/import'
 import { routingEngine } from '../helpers/routing'
-import { refusalSchema } from '../hooks/useBoardState'
+import { refusalOf } from '../../../packages/ui/forms'
 import { Go } from './buttons'
 import { Icon } from './icons'
 import { ERROR, INPUT, Modal, Spacer } from './modal'
@@ -97,9 +97,9 @@ const FilmClipPicker = ({
         actionArgs: { intent: 'add', groupId, fileIds: chosen }
       })
       .catch(() => null)
-    const refused = refusalSchema.safeParse(answer)
-    if (refused.success || answer === null) {
-      setProblem(refused.data?.globalErrors?.[0] ?? t`The clips could not be added.`)
+    const refused = refusalOf(answer, t`The clips could not be added.`)
+    if (refused) {
+      setProblem(refused)
       setWorking(false)
       return
     }

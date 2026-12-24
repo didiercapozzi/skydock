@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { Spinner } from './pending'
 import { useEffect, useRef } from 'react'
+import type { Note } from '../helpers/notes'
 import { Notice } from './notice'
 import { WindowBar } from './window-bar'
 
@@ -8,16 +9,12 @@ const FirstScan = ({
   scanning,
   onScan,
   note,
-  problem,
-  onClose,
-  onOpen
+  onClose
 }: {
   scanning: boolean
   onScan: () => void
-  note: string | null
-  problem: boolean
+  note: Note | null
   onClose: () => void
-  onOpen?: () => void
 }) => {
   const started = useRef(false)
   useEffect(() => {
@@ -46,11 +43,10 @@ const FirstScan = ({
                 {t`The work folder could not be looked through`}
               </h1>
               <Notice
-                problem={problem}
+                problem={Boolean(note.problem)}
                 onClose={onClose}
-                onOpen={onOpen}
                 className='rounded-corner border px-2.5 py-1.75 text-left'>
-                {note}
+                {note.text}
               </Notice>
               <button
                 type='button'

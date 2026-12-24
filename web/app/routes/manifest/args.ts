@@ -1,7 +1,6 @@
 import {
   cameraCopiedSchema,
   destinationSchema,
-  importOutcomeSchema,
   manifestFileSchema,
   manifestGroupSchema,
   sendPlanSchema
@@ -61,7 +60,7 @@ const actionArgs = z.object({
     'free-montage',
     /* what of a dropzone is proved on the storage, deleted from this machine */
     'free-dropzone',
-    /* files were just added from the computer: the board looks again, and says how it went */
+    /* files were just added, from the computer or off a camera: the board looks again */
     'imported',
     /* the passenger was emailed — or, taken back, was not — said on the storage's list */
     'mark-emailed',
@@ -111,8 +110,7 @@ const actionArgs = z.object({
   emailed: z
     .object({ folder: z.string(), to: z.string().optional(), sent: z.boolean() })
     .optional(),
-  link: z.object({ folder: z.string(), make: z.boolean() }).optional(),
-  imported: importOutcomeSchema.optional()
+  link: z.object({ folder: z.string(), make: z.boolean() }).optional()
 })
 
 type ActionData = z.infer<typeof actionArgs>

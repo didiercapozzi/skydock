@@ -1,4 +1,4 @@
-export { boardAnswerSchema, cameraCopiedSchema, importOutcomeSchema } from './boardAnswer'
+export { boardAnswerSchema, cameraCopiedSchema, remoteListingSchema } from './boardAnswer'
 export { busyAmong } from './busyScope'
 export type { Busy, BusyScope, Work } from './busyScope'
 export { groupableCount, offGap, startOfFiles } from './clustering'
@@ -99,7 +99,7 @@ export { liveEventSchema, mergeRow } from './liveShape'
 export { folderOfUpload, lostOf } from './montageEntry'
 export { editNameOf, filmNameOf, FREED_LOCKED } from './montageNames'
 export { changedOnBoard, editsOf, handedOver } from './boardChange'
-export { furthestBehind, montageLockOf, montageSteps } from './montageSteps'
+export { furthestBehind, montageSteps } from './montageSteps'
 export {
   DEFAULT_TEMPLATES,
   EMAIL_VARIABLES,

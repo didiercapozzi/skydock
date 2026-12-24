@@ -10,7 +10,7 @@ import { isVideoFile } from '@skydock/scripts/client'
 import { routingEngine } from '../helpers/routing'
 import { forgetJobsOf, useJobRow, useJobRows } from '../hooks/liveStore'
 import { usePicked } from '../hooks/usePicked'
-import { refusalSchema } from '../hooks/useBoardState'
+import { refusalOf } from '../../../packages/ui/forms'
 import { CameraPreview, previewable } from './camera-preview'
 import { Go, Mini, ToBin } from './buttons'
 import { Empty, Looking, Problem } from './blurbs'
@@ -201,57 +201,26 @@ const CameraFiles = ({
   const backCount = toCopyBack.length
   const picks = chosen.length
 
-  const copyAgain = async () => {
+  const copy = async (some?: CameraFile[]) => {
     setCopying(true)
     setProblem(null)
-    const raw = await routingEngine
-      .action({ url: '/api/camera', actionArgs: { copy: mount } })
-      .catch(() => null)
-    setCopying(false)
-    const refused = refusalSchema.safeParse(raw)
-    if (refused.success)
-      setProblem(refused.data.globalErrors?.[0] ?? t`The camera could not be copied.`)
-    else {
-      const camera = listing?.camera ?? t`the camera`
-      onNote(t`Copying ${camera} — the header shows how far it has got.`)
-    }
-  }
-
-  const copyOne = async (file: CameraFile) => {
-    setPreviewing(null)
-    setCopying(true)
-    setProblem(null)
-    const raw = await routingEngine
-      .action({ url: '/api/camera', actionArgs: { copyFiles: { mount, paths: [file.path] } } })
-      .catch(() => null)
-    setCopying(false)
-    const refused = refusalSchema.safeParse(raw)
-    if (refused.success)
-      setProblem(refused.data.globalErrors?.[0] ?? t`The files could not be copied.`)
-    else {
-      const camera = listing?.camera ?? t`the camera`
-      onNote(t`Copying ${camera} — the header shows how far it has got.`)
-    }
-  }
-
-  const copyChosen = async () => {
-    setCopying(true)
-    setProblem(null)
-    const raw = await routingEngine
+    const answer = await routingEngine
       .action({
         url: '/api/camera',
-        actionArgs: { copyFiles: { mount, paths: chosenToCopy.map((f) => f.path) } }
+        actionArgs: some
+          ? { copyFiles: { mount, paths: some.map((f) => f.path) } }
+          : { copy: mount }
       })
       .catch(() => null)
     setCopying(false)
-    const refused = refusalSchema.safeParse(raw)
-    if (refused.success)
-      setProblem(refused.data.globalErrors?.[0] ?? t`The files could not be copied.`)
-    else {
-      setPicked(new Set())
-      const camera = listing?.camera ?? t`the camera`
-      onNote(t`Copying ${camera} — the header shows how far it has got.`)
-    }
+    const refused = refusalOf(
+      answer,
+      some ? t`The files could not be copied.` : t`The camera could not be copied.`
+    )
+    if (refused) return setProblem(refused)
+    if (some) setPicked(new Set([...picked].filter((path) => !some.some((f) => f.path === path))))
+    const camera = listing?.camera ?? t`the camera`
+    onNote(t`Copying ${camera} — the header shows how far it has got.`)
   }
 
   const deleteChosen = async () => {
@@ -276,12 +245,8 @@ const CameraFiles = ({
       if (stayed.length > 0) setProblem(stayed.map((s) => s.why).join('; '))
       return
     }
-    const refused = refusalSchema.safeParse(raw)
-    setProblem(
-      refused.success
-        ? (refused.data.globalErrors?.[0] ?? t`Nothing was deleted.`)
-        : t`Nothing was deleted.`
-    )
+    const nothing = t`Nothing was deleted.`
+    setProblem(refusalOf(raw, nothing) ?? nothing)
   }
 
   return (
@@ -309,14 +274,14 @@ const CameraFiles = ({
                 <Go
                   disabled={copying}
                   title={t`Copy only the files picked — the rest of what is new stays on the card`}
-                  onClick={() => void copyChosen()}>
+                  onClick={() => void copy(chosenToCopy)}>
                   {t`Copy ${plural(chosenToCopy.length, { one: '# file', other: '# files' })} selected`}
                 </Go>
               )}
               <Go
                 disabled={copying}
                 title={t`Copy what is not on this machine yet, without unplugging the camera — what is here already is passed over`}
-                onClick={() => void copyAgain()}>
+                onClick={() => void copy()}>
                 {copying
                   ? t`Asking…`
                   : t`Copy ${plural(toCopy, { one: '# file', other: '# files' })} here`}
@@ -496,7 +461,10 @@ const CameraFiles = ({
           at={lookingAt}
           onStep={(to) => setPreviewing(lookable[to]?.path ?? null)}
           onClose={() => setPreviewing(null)}
-          onCopy={(file) => void copyOne(file)}
+          onCopy={(file) => {
+            setPreviewing(null)
+            void copy([file])
+          }}
         />
       )}
       {asking && listing && (

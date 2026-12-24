@@ -7,11 +7,7 @@ type Asked = { data: ActionData; manifest: Manifest; manifestPath: string; outpu
 
 type Said = Partial<BoardAnswer>
 
-type Change = (asked: Asked) => Said | void | Promise<Said | void>
-
-type IntentAnswer = (Said & { board?: Manifest }) | void
-
-type Intent = (asked: Asked) => IntentAnswer | Promise<IntentAnswer>
+type Intent = (asked: Asked) => Said | void | Promise<Said | void>
 
 const refuseFrozen = ({ groups }: Manifest, ids: Iterable<string | undefined>) => {
   const asked = new Set(ids)
@@ -41,4 +37,4 @@ const connectFirst = async (because?: string) =>
   refuse(`Connect the storage first${because ? ` — ${because}` : ''}.`)
 
 export { connectFirst, refuse, refuseBusy, refuseFrozen, scopeOf, theFile }
-export type { Asked, Change, Intent }
+export type { Asked, Intent }

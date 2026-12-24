@@ -31,6 +31,10 @@ type InputOf<TModule, TKey extends PropertyKey> =
 type ResultOf<TModule, TKey extends PropertyKey> =
   TModule extends Record<TKey, (...args: never[]) => infer TResult> ? Awaited<TResult> : never
 
+type AnswerOf<TRoutes extends Routes, TPage extends PageOf<TRoutes>> =
+  | ResultOf<ModuleOf<TRoutes, TPage>, 'action'>
+  | ResultOf<ModuleOf<TRoutes, TPage>, 'loader'>
+
 type ParamsPart<
   TRoutes extends Routes,
   TPage extends PageOf<TRoutes>
@@ -121,4 +125,4 @@ const createSafeRoutingEngine = <const TRoutes extends Routes>() => {
 }
 
 export { createSafeRoutingEngine, paramsIn }
-export type { PageOf, Routes, SafeActionArgs, SafeHrefArgs }
+export type { AnswerOf, PageOf, Routes, SafeActionArgs, SafeHrefArgs }

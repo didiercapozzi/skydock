@@ -2,10 +2,10 @@ import { changeBoard, getManifestPath, getOutputDir, openBoard } from '@skydock/
 import type { Manifest } from '@skydock/scripts'
 import type { Route } from './+types/api.manifest'
 import { createValidatedFormAction } from '../../../packages/ui/forms/server'
-import { boardAnswer } from '../helpers/manifest'
+import { boardAnswer, boardNow } from '../helpers/manifest'
 import { actionArgs } from './manifest/args'
 import type { ActionData } from './manifest/args'
-import type { Change, Intent } from './manifest/change'
+import type { Intent } from './manifest/change'
 import { freeDropzoneIntent } from './manifest/free-dropzone'
 import { freeMontageIntent } from './manifest/free-montage'
 import { imported } from './manifest/imported'
@@ -61,7 +61,7 @@ const changes = {
   'delete-montage': deleteMontageIntent,
   'start-edit-again': startEditAgainIntent,
   'mark-done': markDone
-} satisfies Partial<Record<ActionData['intent'], Change>>
+} satisfies Partial<Record<ActionData['intent'], Intent>>
 
 const intents = {
   'look-at-board': lookAtBoard,
@@ -99,15 +99,15 @@ const action = createValidatedFormAction<Route.ActionArgs>()({
     const asked = (manifest: Manifest) => ({ data, manifest, manifestPath, outputDir })
     const { intent } = data
     if (isChange(intent)) {
-      const change: Change = changes[intent]
+      const change: Intent = changes[intent]
       const { board, answer } = await changeBoard(manifestPath, (manifest) =>
         change(asked(manifest))
       )
       return { ...(await boardAnswer(board)), ...answer }
     }
     const answer: Intent = intents[intent]
-    const { board, ...said } = (await answer(asked(await openBoard(manifestPath)))) ?? {}
-    return { ...(await boardAnswer(board ?? (await openBoard(manifestPath)))), ...said }
+    const said = await answer(asked(await openBoard(manifestPath)))
+    return { ...(await boardNow(manifestPath)), ...said }
   }
 })
 

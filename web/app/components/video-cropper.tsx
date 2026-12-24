@@ -26,7 +26,7 @@ type VideoCropperProps = {
   onMomentChange?: (which: Moment, seconds: number) => void
   onSeek: (time: number) => void
   onCropChange: (range: { cropStart: number | null; cropEnd: number | null }) => void
-  onApply: (range: { cropStart: number | null; cropEnd: number | null }) => void
+  onApply?: (range: { cropStart: number | null; cropEnd: number | null }) => void
   onZoomChange: (zoom: number) => void
   joined?: boolean
   freeAt?: number | null
@@ -250,11 +250,11 @@ const VideoCropper = ({
 
   const handleStartHere = () => onCropChange({ cropStart: currentTime, cropEnd })
   const handleEndHere = () => onCropChange({ cropStart, cropEnd: currentTime })
-  const handleApply = () => onApply({ cropStart, cropEnd })
+  const handleApply = () => onApply?.({ cropStart, cropEnd })
   const hasCrop = cropStart !== null || cropEnd !== null
   const handleResetCrop = () => {
     onCropChange({ cropStart: null, cropEnd: null })
-    onApply({ cropStart: null, cropEnd: null })
+    onApply?.({ cropStart: null, cropEnd: null })
   }
 
   const playheadPct = positionFromTime(currentTime)

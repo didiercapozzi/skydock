@@ -1,11 +1,11 @@
 import { retimeFile } from '@skydock/scripts'
 import { editsFollow } from '../../../../packages/skydock-scripts/src/editFollows'
 import { refuse, refuseFrozen, theFile } from './change'
-import type { Change } from './change'
+import type { Intent } from './change'
 
 /* One file's time corrected on its own (RULES, Times and dates). An uploaded file is past editing,
    and a freed montage takes no change at all. */
-const retimeFileIntent: Change = async (asked) => {
+const retimeFileIntent: Intent = async (asked) => {
   const { data, manifest, outputDir } = asked
   const { id, uploaded } = theFile(asked, 'Correct one file at a time.')
   const { anchorEpoch } = data

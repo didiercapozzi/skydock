@@ -1,6 +1,5 @@
 import {
   groupableCount,
-  hasCompletePassenger,
   isMontage,
   lastSegment,
   offGap,
@@ -66,13 +65,13 @@ import {
 import { heldNote } from '../helpers/notes'
 import type { Place } from '../helpers/places'
 import { routingEngine, useSafeSearchParams } from '../helpers/routing'
-import { refusalSchema } from '../hooks/useBoardState'
 import { GROUPINGS, cardsOf, sectionsOf } from '../helpers/sections'
 import { boardViewSchema } from '../helpers/view'
-import { useCameraCopying } from '../hooks/liveStore'
+import { filesOf, lastSent } from '../helpers/board'
+import { refusalOf } from '../../../packages/ui/forms'
+import { useCameraCopying, useCameras } from '../hooks/liveStore'
 import { StorageTwinsContext } from '../hooks/storageTwins'
 import { useStorageFolder } from '../hooks/useStorageFolder'
-import { useTransfersPanel } from '../hooks/transfersPanel'
 import { useBoard } from '../hooks/useBoardModel'
 import type { BoardModel } from '../hooks/useBoardModel'
 import { useSelection } from '../hooks/useSelection'
@@ -92,7 +91,7 @@ const useFolder = (model: BoardModel, place: Place) => {
     .map(asOnStorage)
     .map((group) => ({ ...group, files: stillHere(place, group.files) }))
     .filter((group) => group.files.length > 0 || !holdsItsOwn(place))
-  const loose = stillHere(place, looseIn(place, board.loose))
+  const loose = stillHere(place, looseIn(place, board.looseFiles))
   const files = [...groups.flatMap((g) => g.files), ...loose]
   const needle = query.trim().toLowerCase()
   const matches = (file: ManifestFile) =>
@@ -138,9 +137,10 @@ const useFolder = (model: BoardModel, place: Place) => {
 
 const Place = () => {
   const model = useBoard()
-  const transfersPanel = useTransfersPanel()
   const { board, frozen, statusContext, statusOf, setDialog } = model
-  const { groups, busy, send, setNote, setProblem } = board
+  const { groups, note, send, setNote, setProblem } = board
+  const busy = board.doing !== null
+  const cameras = useCameras()
   const copying = useCameraCopying()
   const address = useParams()
   const place = placeFromParams(address)
@@ -148,18 +148,17 @@ const Place = () => {
   const { setSearchParams: look } = useSafeSearchParams(boardViewSchema)
   const folder = useFolder(model, place)
   const knownCamera =
-    place.kind === 'camera' ? board.knownCameras.find((k) => k.key === place.name) : undefined
+    place.kind === 'camera' ? cameras.known.find((k) => k.key === place.name) : undefined
   const cameraHere =
-    place.kind === 'camera' ? board.cameras.find((c) => c.key === place.name) : undefined
+    place.kind === 'camera' ? cameras.mounted.find((c) => c.key === place.name) : undefined
   const { looking, query, family, openCard, sections, plain } = folder
   const ejectCamera = async (mount: string, name: string) => {
     setNote(null)
-    const raw = await routingEngine
+    const answer = await routingEngine
       .action({ url: '/api/camera', actionArgs: { eject: mount } })
       .catch(() => null)
-    const refused = refusalSchema.safeParse(raw)
-    if (refused.success)
-      setProblem(refused.data.globalErrors?.[0] ?? t`${name} could not be ejected.`)
+    const refused = refusalOf(answer, t`${name} could not be ejected.`)
+    if (refused) setProblem(refused)
     else setNote(t`${name} can be unplugged now.`)
   }
   const kind = looking.kind ?? 'all'
@@ -178,52 +177,36 @@ const Place = () => {
   const openFile = (file: ManifestFile) =>
     file.freed ? undefined : openAt(goTo, place, file.id, looking)
 
+  const here = placeKey(place)
   const selection = useSelection({
+    at: `${here}#${model.picksGone}`,
     order,
-    pickable: (id) => {
-      const found = model.fileById(id)
-      return Boolean(found) && !lockReason(found!, statusContext(found!))
-    },
+    pickable: (id) => model.filesNamed([id]).some((file) => !lockReason(file, statusContext(file))),
     paused: address.fileId !== undefined || model.dialog !== null,
     onOpen: openFile,
-    onDelete: (ids) => {
-      const files = ids.flatMap((id) => {
-        const found = model.fileById(id)
-        return found ? [found] : []
-      })
-      model.sendBack(files)
-    }
+    onDelete: (ids) => model.sendBack(model.filesNamed(ids))
   })
+  const pickedJump = folder.groups.some((g) => g.id === selection.pickedJump)
+    ? groups.find((g) => g.id === selection.pickedJump)
+    : undefined
   const wanted =
     selection.pickedFiles.length + (selection.pickedJump ? 1 : 0) + (address.fileId ? 1 : 0) > 0 ||
     place.kind === 'pax'
-  const here = placeKey(place)
   useEffect(() => {
     if (wanted) setDetailsColumn(true)
   }, [wanted, here])
-  const [seen, setSeen] = useState({
-    gone: model.picksGone,
-    at: placeKey(place)
-  })
-  if (seen.gone !== model.picksGone || seen.at !== placeKey(place)) {
-    setSeen({ gone: model.picksGone, at: placeKey(place) })
-    selection.clear()
-  }
 
-  const [makingJump, setMakingJump] = useState<{
-    file: string
-    from?: string
-  } | null>(null)
-  const made =
-    makingJump && busy === null
-      ? groups.find((g) => g.files.some((f) => f.id === makingJump.file))
-      : undefined
-  const toOpen = made && made.id !== makingJump?.from ? `jump:${made.id}` : null
-  if (makingJump && busy === null && (toOpen === null || looking.card === toOpen))
-    setMakingJump(null)
-  useEffect(() => {
-    if (toOpen) look({ card: toOpen })
-  }, [toOpen, look])
+  const makeJump = async (files: ManifestFile[], startsAt?: number) => {
+    const answer = await model.moveFiles(idsOf(files), {
+      destination: null,
+      newGroup: true,
+      startsAt
+    })
+    const made = answer?.groups.find((g) => g.files.some(({ id }) => id === files[0]?.id))
+    if (!made) return
+    look({ card: `jump:${made.id}` })
+    selection.showJump(made.id)
+  }
 
   const jumps = folder.groups.length
   const fileCount = folder.files.length
@@ -235,7 +218,7 @@ const Place = () => {
     .filter(Boolean)
     .join(' · ')
 
-  const paneHost = place.kind === 'pax' ? model.hostOf(place.name) : undefined
+  const paneHost = place.kind === 'pax' ? model.montagesOf(place.name)[0] : undefined
   const paneTarget =
     place.kind === 'sort'
       ? { target: 'sort', where: t`Fresh files` }
@@ -246,27 +229,20 @@ const Place = () => {
           : null
 
   const storageWhere =
-    place.kind === 'dz'
-      ? { destination: place.name }
-      : place.kind === 'pax'
-        ? (() => {
-            const theirs = groups.find((g) => isMontage(g) && passengerOf(g) === place.name)
-            return theirs ? { groupId: theirs.id } : null
-          })()
-        : null
+    place.kind === 'dz' ? { destination: place.name } : paneHost ? { groupId: paneHost.id } : null
   const hereToo = new Set([
     ...folder.files.flatMap((f) =>
       f.processed && board.outputs[f.id]?.exists ? [lastSegment(f.processed.path)] : []
     ),
     ...folder.groups.flatMap((g) => {
-      const film = board.montageFacts[g.id]?.film
+      const film = board.montages[g.id]?.film
       return film ? [lastSegment(film.path)] : []
     })
   ])
   const [lookedAgain, setLookedAgain] = useState(0)
   const storageListing = useStorageFolder(
     place.kind === 'dz' && model.nas.connected ? storageWhere : null,
-    `${String(board.remoteAfterUpload?.at)}:${lookedAgain}`
+    `${lastSent(board)}:${lookedAgain}`
   )
   const twins = {
     byName: new Map((storageListing?.ok ? storageListing.files : []).map((f) => [f.name, f])),
@@ -341,11 +317,7 @@ const Place = () => {
                                 icon='bin'
                                 danger
                                 onClick={() => {
-                                  setDialog({
-                                    kind: 'forget-camera',
-                                    key: knownCamera.key,
-                                    name: knownCamera.name
-                                  })
+                                  setDialog({ kind: 'forget-camera', key: knownCamera.key })
                                   close()
                                 }}>
                                 {t`Forget this camera…`}
@@ -413,13 +385,13 @@ const Place = () => {
                           <MenuItem
                             icon='bin'
                             danger
-                            disabled={busy !== null || model.placeHeld(place.name) !== null}
+                            disabled={busy || model.placeHeld(place.name) !== null}
                             title={t`Take this destination off the board — what is filed here goes back to Fresh files, and nothing is deleted`}
                             onClick={() => {
                               setDialog({ kind: 'remove-place', place: place.name })
                               close()
                             }}>
-                            {busy === `remove:dz:${place.name}`
+                            {board.isDoing('remove-destination', place.name)
                               ? t`Removing…`
                               : t`Remove destination…`}
                           </MenuItem>
@@ -441,10 +413,10 @@ const Place = () => {
                           <MenuItem
                             icon='back'
                             danger
-                            disabled={busy !== null}
+                            disabled={busy}
                             title={t`Put Fresh files back — the times alone, or everything as just scanned. Asks which first.`}
                             onClick={() => {
-                              model.resetFresh()
+                              setDialog({ kind: 'reset-fresh' })
                               close()
                             }}>
                             {t`Reset Fresh files…`}
@@ -455,8 +427,8 @@ const Place = () => {
                             jumps={folder.groups.length}
                             loose={folder.loose.length}
                             groupable={groupableCount(folder.loose)}
-                            busy={busy !== null}
-                            onRegroup={() => send('regroup', { intent: 'regroup-loose' })}
+                            busy={busy}
+                            onRegroup={() => send({ intent: 'regroup-loose' })}
                           />
                         }
                       />
@@ -481,32 +453,30 @@ const Place = () => {
               place={place}
               groups={folder.groups}
               loose={folder.loose}
-              facts={board.montageFacts}
-              busy={busy !== null}
-              onRegroup={() => send('regroup', { intent: 'regroup-loose' })}
-              onReset={model.resetFresh}
+              facts={board.montages}
+              busy={busy}
+              onRegroup={() => send({ intent: 'regroup-loose' })}
+              onReset={() => setDialog({ kind: 'reset-fresh' })}
               onPlace={model.pickPlace}
             />
           )
         }
         note={
-          board.note
+          note && !address.fileId
             ? {
-                text: board.note,
-                problem: board.noteIsProblem,
+                text: note.text,
+                problem: Boolean(note.problem),
                 onClose: () => setNote(null),
-                ...(board.noteIsProblem && transfersPanel.trouble
-                  ? { onOpen: transfersPanel.show }
-                  : {})
+                onOpen: note.transfers ? model.transfers.show : undefined
               }
             : null
         }
         incoming={paneTarget}
-        onImport={(list, target, where) => void model.importDropped(list, target, where)}>
+        onImport={(list, target, where) => void board.importDropped(list, target, where)}>
         {delivered && (
           <MontageBody
             group={delivered}
-            stamp={board.remoteAfterUpload?.at}
+            stamp={lastSent(board)}
             onProblem={setProblem}
           />
         )}
@@ -541,9 +511,9 @@ const Place = () => {
             {cameraHere ? (
               <CameraFiles
                 mount={cameraHere.mount}
-                stamp={`${board.cameras.map((c) => c.mount).join('\n')}\n${copying ? 'copying' : ''}`}
+                stamp={`${cameras.mounted.map((c) => c.mount).join('\n')}\n${copying ? 'copying' : ''}`}
                 onNote={setNote}
-                onCopyBack={(paths) => send('copy-back', { intent: 'copy-back', paths })}
+                onCopyBack={(paths) => send({ intent: 'copy-back', paths })}
               />
             ) : (
               <AbsentCamera known={Boolean(knownCamera)} />
@@ -556,9 +526,9 @@ const Place = () => {
           />
         ) : place.kind === 'bin' ? (
           <BinFiles
-            stamp={board.loose.length + groups.reduce((n, g) => n + g.files.length, 0)}
-            bringing={busy === 'from-bin'}
-            onBringBack={(paths) => send('from-bin', { intent: 'from-bin', paths })}
+            stamp={filesOf(board).length}
+            bringing={board.isDoing('from-bin')}
+            onBringBack={(paths) => send({ intent: 'from-bin', paths })}
           />
         ) : delivered || view === 'storage' ? null : (
           <FileBrowser
@@ -620,7 +590,7 @@ const Place = () => {
           <StorageCards
             key={placeKey(place)}
             where={storageWhere}
-            stamp={board.remoteAfterUpload?.at}
+            stamp={lastSent(board)}
             onProblem={setProblem}>
             {(itemActions) => (
               <div className='mb-2 flex flex-col gap-3'>
@@ -629,8 +599,8 @@ const Place = () => {
                     key={g.id}
                     group={g}
                     itemActions={itemActions}
-                    onLink={(dir, make) =>
-                      send(`link:${dir}`, { intent: 'montage-link', link: { folder: dir, make } })
+                    onLink={(folder, make) =>
+                      send({ intent: 'montage-link', link: { folder, make } })
                     }
                   />
                 ))}
@@ -645,15 +615,13 @@ const Place = () => {
             hereToo={hereToo}
             onAgain={() => setLookedAgain(lookedAgain + 1)}
             onBringBack={(file) => {
-              const mine = [...groups.flatMap((g) => g.files), ...board.loose].find(
-                (f) => f.uploaded?.remotePath === file.path
-              )
+              const mine = filesOf(board).find((f) => f.uploaded?.remotePath === file.path)
               if (!mine) {
                 const name = file.name
                 setProblem(t`${name} was not sent from this machine, so it cannot come back.`)
                 return
               }
-              send(`back:${mine.id}`, { intent: 'bring-back', fileIds: [mine.id] })
+              void send({ intent: 'bring-back', fileIds: [mine.id] })
             }}
             onProblem={setProblem}
           />
@@ -668,7 +636,7 @@ const Place = () => {
               key={placeKey(place)}
               where={storageWhere}
               dsmHost={model.nas.host}
-              stamp={board.remoteAfterUpload?.at}
+              stamp={lastSent(board)}
               hereToo={hereToo}
               onProblem={setProblem}
             />
@@ -680,16 +648,10 @@ const Place = () => {
           place={place}
           folder={folder}
           selection={selection}
-          jump={
-            (selection.pickedJump
-              ? groups.find((g) => g.id === selection.pickedJump)
-              : undefined) ??
-            openJump ??
-            soleMontage
-          }
+          jump={pickedJump ?? openJump ?? soleMontage}
           summary={summary}
           onOpenFile={openFile}
-          onMakingJump={setMakingJump}
+          onMakeJump={makeJump}
         />
       </Shell>
 
@@ -700,16 +662,10 @@ const Place = () => {
           leftGroupId={selection.comparing[0]}
           rightGroupId={selection.comparing[1]}
           statusOf={statusOf}
-          onClose={() => selection.setComparing(null)}
+          onClose={selection.stopComparing}
           onMerge={(leftId, rightId, anchorEpoch) => {
-            selection.setComparing(null)
             selection.clear()
-            send('merge', {
-              intent: 'merge-groups',
-              leftId,
-              rightId,
-              anchorEpoch
-            })
+            void send({ intent: 'merge-groups', leftId, rightId, anchorEpoch })
           }}
         />
       )}
@@ -722,7 +678,7 @@ const Place = () => {
 const DropzoneCard = ({ name }: { name: string }) => {
   const model = useBoard()
   const { board, statusOf } = model
-  const files = hereIn({ kind: 'dz', name }, board.groups, board.loose)
+  const files = hereIn({ kind: 'dz', name }, board.groups, board.looseFiles)
   const total = files.length
   const count = (state: FileStatus) => files.filter((f) => statusOf(f) === state).length
   const local = count('local')
@@ -837,23 +793,20 @@ const FreshCard = ({
 const DropzoneStep = ({ name }: { name: string }) => {
   const model = useBoard()
   const { board, statusOf, gateFor } = model
-  const { busy, send } = board
-  const files = filesIn({ kind: 'dz', name }, board.groups, board.loose)
+  const { isDoing, send, uploading } = board
+  const busy = board.doing !== null
+  const files = filesIn({ kind: 'dz', name }, board.groups, board.looseFiles)
   if (files.length === 0) return null
-  const label = `dz:${name}`
-  const here = {
-    destination: name,
-    groupIds: board.groups.filter((g) => g.destination === name).map((g) => g.id)
-  }
+  const here = model.scopeOfPlace(name)
   const held = model.placeHeld(name)
-  const processing = busy === label || board.busyWith(here, ['process']) !== null
+  const processing = isDoing('process', name) || board.busyWith(here, ['process']) !== null
   const waiting = (state: FileStatus) => files.filter((f) => statusOf(f) === state).length
   const toProcess = waiting('local')
   const toUpload = waiting('processed')
   const free =
     model.freeableOf(name).files.length > 0 ? (
       <Mini
-        disabled={busy !== null || held !== null}
+        disabled={busy || held !== null}
         title={
           held
             ? heldNote(held)
@@ -864,7 +817,7 @@ const DropzoneStep = ({ name }: { name: string }) => {
             ? model.setDialog({ kind: 'free-place', place: name })
             : model.openConnect()
         }>
-        {busy === `free:dz:${name}` ? t`Checking the storage…` : t`Free up space…`}
+        {isDoing('free-dropzone', name) ? t`Checking the storage…` : t`Free up space…`}
       </Mini>
     ) : null
   if (gateFor(files).blocked) {
@@ -872,10 +825,10 @@ const DropzoneStep = ({ name }: { name: string }) => {
     return (
       <>
         <Go
-          disabled={busy !== null || held !== null}
+          disabled={busy || held !== null}
           title={t`Make the copies that get handed over, for everything in ${name} that has none — ${plural(toProcess, { one: '# file', other: '# files' })}, whatever the search or the filter is showing.`}
           onClick={() =>
-            send(label, {
+            void send({
               intent: 'process',
               destination: name,
               fileIds: idsOf(files.filter(needs))
@@ -891,21 +844,20 @@ const DropzoneStep = ({ name }: { name: string }) => {
     )
   }
   if (files.every((f) => statusOf(f) === 'uploaded')) return <>{free}</>
-  const uploadLabel = model.board.uploadLabel ?? ''
+  const uploadLabel = uploading?.label ?? ''
+  const mine = uploading?.key === `dest:${name}`
   return (
     <>
       {free}
       <Go
-        disabled={busy !== null || model.board.uploading !== null || held === 'processing'}
+        disabled={busy || uploading !== null || held === 'processing'}
         title={
-          model.board.uploading && model.board.uploading !== `dest:${name}`
+          uploading && !mine
             ? t`Uploading ${uploadLabel} — wait for it, or cancel it`
             : t`Send everything in ${name} that is processed and not up there yet — ${plural(toUpload, { one: '# file', other: '# files' })}, whatever the search or the filter is showing.`
         }
-        onClick={() => model.requestUpload({ destination: name }, `dest:${name}`)}>
-        {model.board.uploading === `dest:${name}`
-          ? t`Uploading…`
-          : t`Upload ${plural(toUpload, { one: '# file', other: '# files' })}`}
+        onClick={() => model.uploadPlace(name)}>
+        {mine ? t`Uploading…` : t`Upload ${plural(toUpload, { one: '# file', other: '# files' })}`}
       </Go>
     </>
   )
@@ -918,7 +870,7 @@ const Inspector = ({
   jump,
   summary,
   onOpenFile,
-  onMakingJump
+  onMakeJump
 }: {
   place: Place
   folder: ReturnType<typeof useFolder>
@@ -926,23 +878,18 @@ const Inspector = ({
   jump: ManifestGroup | undefined
   summary: string
   onOpenFile: (file: ManifestFile) => void
-  onMakingJump: (making: { file: string; from?: string }) => void
+  onMakeJump: (files: ManifestFile[], startsAt?: number) => Promise<void>
 }) => {
   const model = useBoard()
   const { board, frozen, statusContext, statusOf } = model
-  const everyFile = [...board.groups.flatMap((g) => g.files), ...board.loose]
-  const picked = selection.pickedFiles.flatMap((id) => {
-    const found = everyFile.find((f) => f.id === id)
-    return found ? [found] : []
-  })
-  const previewed = selection.previewed
-    ? everyFile.find((f) => f.id === selection.previewed)
-    : undefined
+  const busy = board.doing !== null
+  const picked = model.filesNamed(selection.pickedFiles)
+  const [previewed] = model.filesNamed(selection.previewed ? [selection.previewed] : [])
   const one = previewed ?? (picked.length === 1 ? picked[0] : undefined)
   const moveMenu = (what: { files: string[] } | { jumps: string[] }) => (
     <MoveTo
       here={place}
-      destinations={board.places.map((d) => d.name)}
+      destinations={board.destinations.map((d) => d.name)}
       montages={model.passengers.map(passengerName)}
       onMove={(to) => model.drag.moveTo(to, what)}
     />
@@ -967,15 +914,10 @@ const Inspector = ({
         onRetime={
           locked
             ? undefined
-            : (epoch) =>
-                board.send('retime', {
-                  intent: 'retime-file',
-                  fileIds: [one.id],
-                  anchorEpoch: epoch
-                })
+            : (anchorEpoch) => board.send({ intent: 'retime-file', fileIds: [one.id], anchorEpoch })
         }
-        montage={one.freed ? undefined : model.montageOffer([one], place)}
-        move={one.freed || !one.id ? undefined : moveMenu({ files: [one.id] })}
+        montage={one.freed ? undefined : model.montageOffer([one])}
+        move={one.freed ? undefined : moveMenu({ files: [one.id] })}
       />
     )
   }
@@ -989,35 +931,15 @@ const Inspector = ({
         statusOf={statusOf}
         onSendBack={() => model.sendBack(picked)}
         backLabel={model.backLabel(picked)}
-        onMakeJump={
-          fresh
-            ? (startsAt) => {
-                const first = picked[0]
-                if (first?.id)
-                  onMakingJump({
-                    file: first.id,
-                    from: model.groupOfFile(first)?.id
-                  })
-                model.moveFiles(ids, {
-                  destination: null,
-                  newGroup: true,
-                  startsAt
-                })
-              }
-            : undefined
-        }
-        montage={picked.some((f) => f.freed) ? undefined : model.montageOffer(picked, place)}
+        onMakeJump={fresh ? (startsAt) => void onMakeJump(picked, startsAt) : undefined}
+        montage={picked.some((f) => f.freed) ? undefined : model.montageOffer(picked)}
         move={picked.some((f) => f.freed) ? undefined : moveMenu({ files: ids })}
         onSend={picked.some((f) => f.freed) ? undefined : () => model.askSend(picked)}
         onRetime={
           picked.some((f) => lockReason(f, statusContext(f)))
             ? undefined
-            : (epoch) =>
-                board.send('retime', {
-                  intent: 'gather-files-time',
-                  fileIds: ids,
-                  anchorEpoch: epoch
-                })
+            : (anchorEpoch) =>
+                board.send({ intent: 'gather-files-time', fileIds: ids, anchorEpoch })
         }
         onClear={selection.clear}
       />
@@ -1032,9 +954,10 @@ const Inspector = ({
         passengers={model.passengers}
         onName={(first, last) => model.setPassenger(jump.id, first, last)}
         onShift={
-          jump.freed || frozen.has(jump.id) || board.busy !== null
+          frozen.has(jump.id) || busy
             ? undefined
-            : (at) => model.shiftJump(jump.id, at)
+            : (anchorEpoch) =>
+                board.send({ intent: 'shift-group-time', groupId: jump.id, anchorEpoch })
         }
       />
     )
@@ -1053,40 +976,34 @@ const Inspector = ({
         keeps={jump.destination}
         onNameMontage={(passenger) =>
           jump.destination
-            ? model.montageOf(jump.files, passenger)
+            ? void model.montageOf(jump.files, passenger)
             : model.nameMontage(jump.id, passenger)
         }
         onName={(first, last) => model.setPassenger(jump.id, first, last)}
         onSelectFiles={() => selection.selectFiles(jump.files)}
         onShift={
-          jump.freed || frozen.has(jump.id) || board.busy !== null
+          frozen.has(jump.id) || busy
             ? undefined
-            : (at) => model.shiftJump(jump.id, at)
+            : (anchorEpoch) =>
+                board.send({ intent: 'shift-group-time', groupId: jump.id, anchorEpoch })
         }
         onRename={
-          !jump.destination || jump.freed || frozen.has(jump.id)
+          !jump.destination || frozen.has(jump.id)
             ? undefined
             : (name) => model.renameJump(jump.id, name)
         }
-        onDelete={
-          jump.freed ||
-          (isMontage(jump) && hasCompletePassenger(jump.passenger)) ||
-          frozen.has(jump.id) ||
-          jump.uploaded
-            ? undefined
-            : () => model.deleteJump(jump)
-        }
-        move={jump.freed || frozen.has(jump.id) ? undefined : moveMenu({ jumps: [jump.id] })}
+        onDelete={frozen.has(jump.id) || jump.uploaded ? undefined : () => model.deleteJump(jump)}
+        move={frozen.has(jump.id) ? undefined : moveMenu({ jumps: [jump.id] })}
         fileTo={
-          !isMontage(jump) && !jump.destination && !jump.freed && !frozen.has(jump.id)
+          !jump.destination && !frozen.has(jump.id)
             ? {
-                places: board.places.map((d) => d.name),
+                places: board.destinations.map((d) => d.name),
                 onFile: (name) => model.drag.moveTo({ kind: 'dz', name }, { jumps: [jump.id] })
               }
             : undefined
         }
         onTrimToJump={
-          jump.freed || frozen.has(jump.id) || !jump.files.some((f) => f.moments)
+          frozen.has(jump.id) || !jump.files.some((f) => f.moments)
             ? undefined
             : () => model.trimToJump(jump)
         }
@@ -1102,8 +1019,10 @@ const Inspector = ({
         sub={t`Done — only the storage holds them now`}
       />
     )
-  const dz = place.kind === 'dz' ? board.places.find((d) => d.name === place.name) : undefined
-  const goesTo = place.kind === 'dz' ? model.folderFor(place.name) : undefined
+  const dz = place.kind === 'dz' ? board.destinations.find((d) => d.name === place.name) : undefined
+  const goesTo = dz?.path
+  const link = (make: boolean) =>
+    goesTo && void board.send({ intent: 'destination-link', link: { folder: goesTo, make } })
   return (
     <FolderPanel
       title={placeLabel(place)}
@@ -1120,7 +1039,7 @@ const Inspector = ({
               {goesTo ? t`Change` : t`Choose…`}
             </Mini>
           </SettingRow>
-          {dz?.path && model.nas.connected && (
+          {dz && goesTo && model.nas.connected && (
             <SettingRow
               icon='link'
               label={t`Shared link`}
@@ -1148,24 +1067,14 @@ const Inspector = ({
                   </Mini>
                   <Mini
                     title={t`Take the link away — the folder stays where it is`}
-                    onClick={() =>
-                      board.send(`link:${dz.path}`, {
-                        intent: 'destination-link',
-                        link: { folder: dz.path ?? '', make: false }
-                      })
-                    }>
+                    onClick={() => link(false)}>
                     {t`Remove link`}
                   </Mini>
                 </span>
               ) : (
                 <Mini
                   title={t`Make a link to its folder, to send`}
-                  onClick={() =>
-                    board.send(`link:${dz.path}`, {
-                      intent: 'destination-link',
-                      link: { folder: dz.path ?? '', make: true }
-                    })
-                  }>
+                  onClick={() => link(true)}>
                   {t`Create link`}
                 </Mini>
               )}
@@ -1177,7 +1086,7 @@ const Inspector = ({
         <div className='mt-auto px-6 pt-4 pb-6'>
           <button
             type='button'
-            disabled={board.busy !== null || model.placeHeld(place.name) !== null}
+            disabled={busy || model.placeHeld(place.name) !== null}
             onClick={() => model.setDialog({ kind: 'remove-place', place: place.name })}
             className='cursor-pointer border-0 bg-transparent p-0 text-body font-bold text-bin disabled:opacity-40'>
             {t`Remove destination…`}
@@ -1191,10 +1100,10 @@ const Inspector = ({
             heading={model.labelOf(g)}>
             <StepTrail
               group={model.asOnStorage(g)}
-              facts={board.montageFacts[g.id]}
+              facts={board.montages[g.id]}
               emailed={Boolean(model.emailedOn(g))}
               onStep={g.freed ? undefined : (step) => model.takeStep(g, step)}
-              busy={board.busy !== null}
+              busy={busy}
               held={model.heldOf(g)}
             />
           </Part>

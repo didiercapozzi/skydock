@@ -48,7 +48,7 @@ const DeliveredList = ({ groups, query = '' }: { groups: ManifestGroup[]; query?
             const emailed = jumps
               .map((g) => model.emailedOn(g)?.at ?? 0)
               .reduce((a, b) => Math.max(a, b), 0)
-            const parcels = jumps.flatMap((g) => parcelsOfGroup(g, model.board.places))
+            const parcels = jumps.flatMap((g) => parcelsOfGroup(g, model.board.destinations))
             const size = parcels
               .flatMap((p) => p.items)
               .reduce((n, item) => n + (item.size ?? 0), 0)
@@ -92,7 +92,9 @@ const DeliveredList = ({ groups, query = '' }: { groups: ManifestGroup[]; query?
                   {kept && first && (
                     <Mini
                       title={t`Show the folder of its copies, to use them on their own`}
-                      onClick={() => model.openFolderOf(first)}>
+                      onClick={() =>
+                        void model.board.send({ intent: 'open-folder', groupId: first.id })
+                      }>
                       {t`Folder`}
                     </Mini>
                   )}

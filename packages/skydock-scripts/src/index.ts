@@ -1,8 +1,7 @@
-import { boardAnswerSchema, importOutcomeSchema } from './boardAnswer'
+import { boardAnswerSchema } from './boardAnswer'
 import type {
   BoardAnswer,
   CameraCopied,
-  ImportOutcome,
   OutputFact,
   ProxyFact,
   ScanResult,
@@ -277,7 +276,6 @@ export {
   saveUploadedFiles,
   FREED_LOCKED,
   montageArtifacts,
-  importOutcomeSchema,
   isoDay,
   isQuarterTurn,
   isNamedMontage,
@@ -368,7 +366,6 @@ export type {
   FileStatus,
   FrameCrop,
   CameraCopied,
-  ImportOutcome,
   JumpMoments,
   JumpTrack,
   Manifest,

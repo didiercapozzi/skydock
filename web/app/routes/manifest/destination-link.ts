@@ -19,11 +19,10 @@ const destinationLink: Intent = async ({ data, manifest, manifestPath }) => {
   if (!withinStorage(manifest, session, `${folder}/x`))
     refuse('That folder is not one SkyDock delivers into.')
   const shareUrl = await setShareLink(session, folder, make)
-  const { board } = await changeBoard(manifestPath, (saved) => {
+  await changeBoard(manifestPath, (saved) => {
     const place = placeAt(saved, folder)
     if (place) place.shareUrl = shareUrl
   })
-  return { board }
 }
 
 export { destinationLink }

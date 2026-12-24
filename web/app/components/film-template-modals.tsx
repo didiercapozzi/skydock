@@ -13,7 +13,7 @@ import { z } from 'zod'
 import { Form, FormField, useForm } from '../../../packages/ui/forms'
 import { routingEngine } from '../helpers/routing'
 import { setFilmTemplateChoice, useFilmTemplateChoice } from '../hooks/useFilmTemplateChoice'
-import { refusalSchema } from '../hooks/useBoardState'
+import { refusalOf } from '../../../packages/ui/forms'
 import { useLoaded } from '../hooks/useLoaded'
 import { Go, Mini } from './buttons'
 import { ERROR, INPUT, Modal, Spacer } from './modal'
@@ -34,10 +34,10 @@ const askFilmTemplates = async (call: Call) => {
   const answer = await routingEngine
     .action({ url: '/api/film-templates', actionArgs: call })
     .catch(() => null)
-  const refused = refusalSchema.safeParse(answer)
-  return refused.success
-    ? { said: refused.data.globalErrors?.[0] ?? t`That did not work.`, name: call.name }
-    : { said: null, name: keptSchema.safeParse(answer).data?.name ?? call.name }
+  return {
+    said: refusalOf(answer, t`That did not work.`),
+    name: keptSchema.safeParse(answer).data?.name ?? call.name
+  }
 }
 
 const summaryOf = (template: FilmTemplate) =>

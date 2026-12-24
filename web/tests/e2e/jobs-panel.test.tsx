@@ -4,7 +4,7 @@ import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { JobsPanel } from '../../app/components/jobs-panel'
 import { liveJobs } from '../../app/hooks/liveStore'
-import type { Job } from '../../app/hooks/useLiveProgress'
+import type { Job } from '../../app/hooks/liveStore'
 
 
 const GB = 1024 ** 3

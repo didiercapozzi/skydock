@@ -1,9 +1,8 @@
-import { hasCompletePassenger } from '@skydock/scripts/client'
-import type { Moment } from '@skydock/scripts'
-import { useEffect, useRef } from 'react'
+import { fileStatus, hasCompletePassenger } from '@skydock/scripts/client'
 import { useParams } from 'react-router'
-import { PreviewHost } from '../components/preview-host'
-import type { ManifestFile } from '../components/types'
+import { lockReason } from '../components/file-list'
+import { Notice } from '../components/notice'
+import { PreviewDrawer } from '../components/preview-drawer'
 import { placeFromParams } from '../helpers/places'
 import { useSafeSearchParams } from '../helpers/routing'
 import { boardViewSchema } from '../helpers/view'
@@ -12,56 +11,47 @@ import { usePreview } from '../hooks/usePreview'
 
 const searchParamsArgs = boardViewSchema
 
-type Send = ReturnType<typeof useBoard>['board']['send']
-
-const setMoment = (send: Send, file: ManifestFile, which: Moment, seconds: number) =>
-  send('moment', { intent: 'set-moment', fileIds: [file.id], moment: { which, seconds } })
-
 const PreviewedFile = () => {
-  const model = useBoard()
-  const { board } = model
+  const { board, editFiles, statusContext } = useBoard()
+  const { groups, looseFiles, note, proxies, send, setNote } = board
   const address = useParams()
-  const { searchParams: looking } = useSafeSearchParams(boardViewSchema)
+  const { searchParams: view } = useSafeSearchParams(boardViewSchema)
+  const place = placeFromParams(address)
   const preview = usePreview({
-    groups: board.groups,
-    loose: board.loose,
-    place: placeFromParams(address),
+    groups,
+    looseFiles,
+    place,
     fileId: address.fileId,
-    view: looking,
-    saving: board.saving,
-    onGroupsChange: board.updateGroups,
-    onFileCrop: model.cropLoneFile
+    view,
+    editFiles
   })
-  const waiting = useRef<{ file: ManifestFile; which: Moment; seconds: number } | null>(null)
-  const momentBusy = board.busy === 'moment'
-  useEffect(() => {
-    if (momentBusy || !waiting.current) return
-    const { file, which, seconds } = waiting.current
-    waiting.current = null
-    setMoment(board.send, file, which, seconds)
-  }, [momentBusy, board])
+  if (!preview) return null
+
+  const { file, jump, ...drawer } = preview
+  const fileIds = [file.id]
+  const context = statusContext(file)
   return (
-    <PreviewHost
-      preview={preview}
-      proxies={board.proxies}
-      statusContext={model.statusContext}
-      montage={hasCompletePassenger(
-        board.groups.find((g) => g.id === preview.preview?.groupId)?.passenger
-      )}
-      onMomentChange={(file, which, seconds) => {
-        if (momentBusy) waiting.current = { file, which, seconds }
-        else setMoment(board.send, file, which, seconds)
-      }}
-      onMomentsRedo={(file) => board.send('moment', { intent: 'redo-moments', fileIds: [file.id] })}
-      onMomentsReset={(file) =>
-        board.send('moment', { intent: 'reset-moments', fileIds: [file.id] })
+    <PreviewDrawer
+      {...drawer}
+      status={fileStatus(file, context)}
+      proxy={proxies[file.path]}
+      locked={lockReason(file, context)}
+      montage={hasCompletePassenger(jump?.passenger)}
+      note={
+        note && (
+          <Notice
+            problem={Boolean(note.problem)}
+            onClose={() => setNote(null)}>
+            {note.text}
+          </Notice>
+        )
       }
-      onPlayOutside={(file) =>
-        board.send(`play:${file.id}`, {
-          intent: 'play-file',
-          fileIds: [file.id]
-        })
+      onMomentChange={(which, seconds) =>
+        void send({ intent: 'set-moment', fileIds, moment: { which, seconds } })
       }
+      onMomentsReset={() => void send({ intent: 'reset-moments', fileIds })}
+      onMomentsRedo={() => void send({ intent: 'redo-moments', fileIds })}
+      onPlayOutside={file.freed ? undefined : () => void send({ intent: 'play-file', fileIds })}
     />
   )
 }

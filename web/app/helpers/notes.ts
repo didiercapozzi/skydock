@@ -1,6 +1,9 @@
-import type { Busy, CameraCopied, ImportOutcome, ScanResult } from '@skydock/scripts'
+import type { BoardAnswer, Busy, CameraCopied, ScanResult } from '@skydock/scripts'
 import { plural, t } from '@lingui/core/macro'
 import { formatFilmSize, localeDate } from '../components/utils'
+import type { ImportOutcome } from './import'
+
+type Note = { text: string; problem?: boolean; transfers?: boolean }
 
 const importNote = ({ added, moved, there, kept, failed, cancelled, where }: ImportOutcome) => {
   const file = added[0]
@@ -112,20 +115,6 @@ const copiedNote = ({ files, passedOver }: { files: number; passedOver: number }
   return passedOver > 0 ? `${done} · ${t`${passedOver} already there`}` : done
 }
 
-const restoredNote = (restored: { who: string; files: number; of: number }[]) => {
-  const partly = restored.filter((r) => r.files < r.of)
-  const person = restored[0]?.who ?? ''
-  const count = restored.length
-  const done =
-    count === 1
-      ? t`Restored ${person}’s montage from the storage’s list — named again, at the times they had; process it to carry on`
-      : t`Restored ${count} montages from the storage’s list — named again, at the times they had; process them to carry on`
-  const found = partly
-    .map(({ who, files, of }) => t`${who}: ${files} of ${of} files found here`)
-    .join('; ')
-  return partly.length > 0 ? `${done} · ${found}` : done
-}
-
 const copiedBackNote = ({ copied, skipped }: { copied: number; skipped: number }) =>
   copied === 0
     ? t`Nothing was copied back — every file asked for is already here.`
@@ -162,18 +151,46 @@ const heldNote = (busy: Busy) =>
       ? t`It is being uploaded — wait for the upload to finish`
       : t`Its film is being rendered — wait for the render to finish, or cancel it`
 
-export {
-  heldNote,
-  broughtBackNote,
-  fromBinNote,
-  cameraNote,
-  copiedBackNote,
-  copiedNote,
-  resetNote,
-  freedNote,
-  freedPlaceNote,
-  importNote,
-  restoredNote,
-  scanNote,
-  uploadedNote
+const playedNote = ({ filename }: { filename: string }) =>
+  t`${filename} is playing in this machine’s own player`
+
+const doneNote = ({
+  uploaded,
+  skipped,
+  scan,
+  freed,
+  freedPlace,
+  processCancelled,
+  uploadCancelled,
+  copied,
+  reset,
+  cameraCopied,
+  played,
+  copiedBack,
+  broughtBack,
+  fromBin
+}: BoardAnswer) => {
+  if (uploaded !== undefined) return uploadedNote(uploaded, skipped)
+  if (scan) return scanNote(scan)
+  if (freed) return freedNote(freed)
+  if (freedPlace) return freedPlaceNote(freedPlace)
+  if (processCancelled)
+    return t`Processing cancelled. What was finished stays; the rest is left to process again.`
+  if (uploadCancelled)
+    return t`Upload cancelled — nothing was recorded; what already went up is found there next time.`
+  if (copied) return copiedNote(copied)
+  if (reset) return resetNote(reset)
+  if (cameraCopied) return cameraNote(cameraCopied)
+  if (played) return playedNote(played)
+  if (copiedBack) return copiedBackNote(copiedBack)
+  if (broughtBack) return broughtBackNote(broughtBack)
+  return fromBin ? fromBinNote(fromBin) : null
 }
+
+const noteOf = (answer: BoardAnswer): Note | null => {
+  const text = [doneNote(answer), answer.storageProblem].filter(Boolean).join(' · ')
+  return text ? { text, problem: Boolean(answer.storageProblem) } : null
+}
+
+export { cameraNote, heldNote, importNote, noteOf }
+export type { Note }

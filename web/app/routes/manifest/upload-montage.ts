@@ -52,7 +52,6 @@ const uploadMontageIntent: Intent = async ({ data, manifest, manifestPath, outpu
         }
         const problems = [originsProblem, storageProblem].filter(Boolean)
         return {
-          board,
           ...listing,
           storageProblem: problems.join('; ') || undefined,
           remote: await listRemoteFiles(board, session),

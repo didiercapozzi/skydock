@@ -17,7 +17,6 @@ const openMontageFolder: Intent = async ({ data, manifest, outputDir }) => {
     refuse('Its folder is not there yet — it is made with the first edit of the film.')
   const { opened, reason } = await openFolder(dir)
   if (!opened) refuse(reason ?? `Could not open ${dir}.`)
-  return { board: manifest }
 }
 
 export { openMontageFolder }

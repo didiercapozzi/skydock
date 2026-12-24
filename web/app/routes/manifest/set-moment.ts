@@ -1,7 +1,7 @@
 import { changeBoard } from '@skydock/scripts'
 import { buildMissingMoments } from '../../../../packages/skydock-scripts/src/momentPass'
 import { refuse, theFile } from './change'
-import type { Change, Intent } from './change'
+import type { Intent } from './change'
 
 /* One of a jump's moments, moved by hand. What the camera measured is a starting point: the exit
    decides where the music begins, and a second either way is the difference between a cut that
@@ -10,7 +10,7 @@ import type { Change, Intent } from './change'
    It belongs to the file rather than to the jump that holds it: the door was left at one instant,
    whatever anybody later does with the footage. Unlike a trim, it is not undone by processing again
    and does not make a copy stale — nothing is cut differently for it until somebody says so. */
-const setMomentIntent: Change = (asked) => {
+const setMomentIntent: Intent = (asked) => {
   const { moment } = asked.data
   if (!moment) refuse('Say which moment it is.')
   const file = theFile(asked, 'Move one mark at a time.')
@@ -29,7 +29,7 @@ const setMomentIntent: Change = (asked) => {
 
 /* The marks put back where the camera measured them, whatever was moved by hand since. Only a file
    that was moved has anything to go back to. */
-const resetMomentsIntent: Change = (asked) => {
+const resetMomentsIntent: Intent = (asked) => {
   const file = theFile(asked, 'Put back one clip at a time.')
   if (!file.foundMoments) refuse('Its marks are where the camera put them.')
   file.moments = file.foundMoments
@@ -41,7 +41,7 @@ const resetMomentsIntent: Change = (asked) => {
    real footage. Refused anywhere else, since it throws away what somebody may have corrected. */
 const redoMomentsIntent: Intent = async (asked) => {
   if (!import.meta.env.DEV) refuse('This is only for development.')
-  const { board } = await changeBoard(asked.manifestPath, (manifest) => {
+  await changeBoard(asked.manifestPath, (manifest) => {
     const file = theFile({ ...asked, manifest }, 'Redo one clip at a time.')
     delete file.moments
     delete file.foundMoments
@@ -49,7 +49,6 @@ const redoMomentsIntent: Intent = async (asked) => {
   void buildMissingMoments(asked.outputDir).catch((e: unknown) => {
     console.error('[Moments] pass failed:', e)
   })
-  return { board }
 }
 
 export { redoMomentsIntent, resetMomentsIntent, setMomentIntent }

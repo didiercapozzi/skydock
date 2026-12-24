@@ -40,25 +40,29 @@ const MontageActions = ({ group }: { group: ManifestGroup }) => {
   const progress = model.progressOf(group)
   if (!isMontage(group) || group.freed || !progress || !hasCompletePassenger(group.passenger))
     return null
-  const facts = board.montageFacts[group.id]
+  const { doing, montages, uploading } = board
+  const facts = montages[group.id]
   const linked = Boolean(group.uploaded?.shareUrl)
   const needsLink =
     Boolean(group.uploaded) && !linked && progress.steps[progress.at]?.name === 'Emailed'
+  const markDone = (done: boolean) =>
+    void board.send({ intent: 'mark-done', groupId: group.id, done })
   const actions = (compact: boolean) => (
     <MontageCardActions
       group={group}
       facts={facts}
-      busy={board.busy}
+      busy={doing?.intent ?? null}
+      freeing={doing?.intent === 'free-montage' && doing.groupId === group.id}
       held={model.heldOf(group)}
-      upload={board.uploading ? { key: board.uploading, label: board.uploadLabel ?? '' } : null}
+      upload={uploading}
       proxiesWaiting={waitingForProxy(group.files, board.proxies).length}
       onMontage={() => model.takeStep(group, 'Edited')}
       onOpenMontage={() => model.takeStep(group, 'Rendered')}
       onUpload={() => model.takeStep(group, 'Uploaded')}
       done={group.done !== undefined}
-      onDone={() => model.markDone(group, true)}
-      onReopen={() => model.markDone(group, false)}
-      onOpenFolder={() => model.openFolderOf(group)}
+      onDone={() => markDone(true)}
+      onReopen={() => markDone(false)}
+      onOpenFolder={() => void board.send({ intent: 'open-folder', groupId: group.id })}
       onEmail={
         group.uploaded && linked && progress.steps[progress.at]?.name === 'Emailed'
           ? {
@@ -107,18 +111,19 @@ const HandedOver = ({
   quiet?: boolean
 }) => {
   const model = useBoard()
+  const recorded = model.board.groups.find(({ id }) => id === group.id)
   return (
     <>
       <GoneFromStorage
-        gone={model.goneById[group.id] ?? []}
-        at={model.board.groups.find((g) => g.id === group.id)?.uploaded?.at}
+        gone={recorded ? model.goneOf(recorded) : []}
+        at={recorded?.uploaded?.at}
       />
       {group.uploaded && (
         <UploadedCards
           group={group}
           dsmHost={model.nas.host}
-          places={model.board.places}
-          gone={new Set(goneSent(group.uploaded, model.nas.remote))}
+          places={model.board.destinations}
+          gone={new Set(goneSent(group.uploaded, model.board.remote ?? null))}
           itemActions={itemActions}
           onLink={onLink}
           quiet={quiet}
@@ -139,7 +144,7 @@ const MontageAbove = ({
 }) => {
   const model = useBoard()
   if (!isMontage(group)) return null
-  const facts = model.board.montageFacts[group.id]
+  const facts = model.board.montages[group.id]
   return (
     <div className='mb-2 flex flex-col gap-3'>
       {!tabbed && <HandedOver group={group} />}
@@ -158,7 +163,7 @@ const MontageEnd = ({ who }: { who: string }) => {
   const { board, setDialog } = useBoard()
   const theirs = board.groups.filter((g) => passengerOf(g) === who)
   const held = board.busyWith({ groupIds: theirs.map((g) => g.id) })
-  const busy = board.busy !== null || held !== null
+  const busy = board.doing !== null || held !== null
   if (theirs.length === 0 || theirs.some((g) => g.freed)) return null
   return (
     <Part>
@@ -246,8 +251,8 @@ const MontageBody = ({
   const model = useBoard()
   const { board } = model
   if (!group.uploaded) return null
-  const gone = (model.goneById[group.id] ?? []).length > 0
-  const parcels = parcelsOfGroup(group, board.places)
+  const gone = model.goneOf(group).length > 0
+  const parcels = parcelsOfGroup(group, board.destinations)
   const items = parcels.flatMap((p) => p.items)
   const stored = items.reduce((n, item) => n + (item.size ?? 0), 0)
   const shareUrl = group.uploaded.shareUrl
@@ -347,7 +352,7 @@ const MontageBody = ({
           )}
           <div className='mt-auto'>
             <Mini
-              disabled={board.busy !== null || model.heldOf(group) !== null}
+              disabled={board.doing !== null || model.heldOf(group) !== null}
               title={t`Delete it from this machine — only once the storage is proved to hold every file`}
               onClick={() => model.setDialog({ kind: 'free', groupId: group.id })}>
               {t`Free up space…`}
@@ -379,8 +384,8 @@ const MontageMenu = ({
 }) => {
   const model = useBoard()
   const { board } = model
-  const facts = board.montageFacts[group.id]
-  const busy = board.busy !== null
+  const facts = board.montages[group.id]
+  const busy = board.doing !== null
   const held = model.heldOf(group)
   const heldSaid = held ? heldNote(held) : undefined
   const firstname = group.passenger?.firstname ?? ''

@@ -88,9 +88,9 @@ import {
   TILE_LOOP,
   trimClip
 } from '../helpers/filmTimeline'
-import { refusalSchema } from '../hooks/useBoardState'
+import { refusalOf } from '../../../packages/ui/forms'
 import { useJobRow, useJobs } from '../hooks/liveStore'
-import { useLiveJobs } from '../hooks/useLiveProgress'
+import { useLiveProgress } from '../hooks/useLiveProgress'
 import { useRoundedWindow } from '../hooks/useWindowFrame'
 import { routingEngine } from '../helpers/routing'
 import { Go, Mini, Seg } from './buttons'
@@ -1671,8 +1671,8 @@ const FilmEditor = ({
   const [renderAsked, setRenderAsked] = useState(false)
   const [offered, setOffered] = useState(false)
   const [watching, setWatching] = useState(false)
-  useLiveJobs(!scratch, () => {
-    if (watching || offered || !loaded || !groupId) return
+  useLiveProgress(({ kind }) => {
+    if (kind !== 'board' || watching || offered || !loaded || !groupId) return
     void routingEngine
       .loader({ url: '/api/edit-clips', searchParamsArgs: { groupId } })
       .then((raw) => candidatesSchema.safeParse(raw))
@@ -1683,7 +1683,7 @@ const FilmEditor = ({
         if (there.length !== now.size || there.some((key) => !now.has(key))) setOffered(true)
       })
       .catch(() => undefined)
-  })
+  }, !scratch)
   const followed = useJobs().find((job) => job.type === 'render' && job.groupIds?.includes(groupId))
   const [renderSeen, setRenderSeen] = useState<string | null>(null)
   if (followed && followed.id !== renderSeen) setRenderSeen(followed.id)
@@ -1798,13 +1798,11 @@ const FilmEditor = ({
         actionArgs: { intent, groupId, edit: current }
       })
       .catch((e: unknown) => ({ success: false as const, globalErrors: [String(e)] }))
-    const refused = refusalSchema.safeParse(answer)
-    if (!refused.success && latest.current === current) unsaved.current = false
-    if (refused.success || latest.current === current)
-      setSaving(refused.success ? 'failed' : 'saved')
-    if (refused.success)
-      setProblem(refused.data.globalErrors?.[0] ?? t`The film could not be saved.`)
-    return !refused.success
+    const refused = refusalOf(answer, t`The film could not be saved.`)
+    if (!refused && latest.current === current) unsaved.current = false
+    if (refused || latest.current === current) setSaving(refused ? 'failed' : 'saved')
+    if (refused) setProblem(refused)
+    return !refused
   }
 
   const apply = (next: FilmEdit) => {

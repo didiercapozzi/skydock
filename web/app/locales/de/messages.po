@@ -93,6 +93,16 @@ msgstr "{0, plural, one {# Clip} other {# Clips}}"
 msgid "{0, plural, one {# clip} other {# clips}} · {1}"
 msgstr "{0, plural, one {# Clip} other {# Clips}} · {1}"
 
+#. placeholder {0}: trimmed.length
+#: app/hooks/useBoardModel.ts
+msgid "{0, plural, one {# clip} other {# clips}} trimmed to the jump — {left, plural, one {# clip has} other {# clips have}} no exit found, and kept its trim."
+msgstr "{0, plural, one {# Clip} other {# Clips}} auf den Sprung gekürzt — bei {left, plural, one {# Clip wurde} other {# Clips wurde}} kein Absprung gefunden, die Kürzung bleibt."
+
+#. placeholder {0}: trimmed.length
+#: app/hooks/useBoardModel.ts
+msgid "{0, plural, one {# clip} other {# clips}} trimmed to the jump."
+msgstr "{0, plural, one {# Clip} other {# Clips}} auf den Sprung gekürzt."
+
 #. placeholder {0}: used.length
 #: app/components/upload-dialog.tsx
 msgid "{0, plural, one {# destination} other {# destinations}}"
@@ -104,8 +114,8 @@ msgid "{0, plural, one {# file, on the storage} other {# files, on the storage}}
 msgstr "{0, plural, one {# Datei, auf dem Speicher} other {# Dateien, auf dem Speicher}}"
 
 #. placeholder {0}: batch.files.length
-#. placeholder {0}: dialog.files.length
 #. placeholder {0}: files.length
+#. placeholder {0}: folder.files.length
 #: app/components/bin-files.tsx
 #: app/components/delivered-list.tsx
 #: app/components/dialog-host.tsx
@@ -401,6 +411,10 @@ msgid "{filename} is back on this machine, as it was shot."
 msgstr "{filename} ist wieder auf diesem Rechner, so wie es aufgenommen wurde."
 
 #: app/helpers/notes.ts
+msgid "{filename} is playing in this machine’s own player"
+msgstr "{filename} läuft im eigenen Player dieses Rechners"
+
+#: app/helpers/notes.ts
 msgid "{files, plural, one {Copied # file into the jump — it stays where it was as well} other {Copied # files into the jump — they stay where they were as well}}"
 msgstr "{files, plural, one {# Datei in den Sprung kopiert — sie bleibt auch, wo sie war} other {# Dateien in den Sprung kopiert — sie bleiben auch, wo sie waren}}"
 
@@ -572,10 +586,6 @@ msgstr "{place} ist kein Ziel mehr, unter dem Dateien abgelegt werden können"
 msgid "{place}: {files, plural, one {# file} other {# files}} freed from this machine — {size} given back. They are on the storage only now, listed below."
 msgstr "{place}: {files, plural, one {# Datei} other {# Dateien}} auf diesem Rechner freigegeben — {size} zurückgewonnen. Sie sind jetzt nur noch auf dem Speicher, unten aufgelistet."
 
-#: app/hooks/useBoardState.ts
-msgid "{playing} is playing in this machine’s own player"
-msgstr "{playing} läuft im eigenen Player dieses Rechners"
-
 #: app/routes/place.tsx
 msgid "{processed, plural, one {# file is ready to upload} other {# files are ready to upload}}"
 msgstr "{processed, plural, one {# Datei ist bereit zum Hochladen} other {# Dateien sind bereit zum Hochladen}}"
@@ -669,14 +679,6 @@ msgstr "{toRender} zu rendern"
 msgid "{toUpload} to upload"
 msgstr "{toUpload} hochzuladen"
 
-#: app/hooks/useBoardModel.ts
-msgid "{trimmed, plural, one {# clip} other {# clips}} trimmed to the jump — {left, plural, one {# clip has} other {# clips have}} no exit found, and kept its trim."
-msgstr "{trimmed, plural, one {# Clip} other {# Clips}} auf den Sprung gekürzt — bei {left, plural, one {# Clip wurde} other {# Clips wurde}} kein Absprung gefunden, die Kürzung bleibt."
-
-#: app/hooks/useBoardModel.ts
-msgid "{trimmed, plural, one {# clip} other {# clips}} trimmed to the jump."
-msgstr "{trimmed, plural, one {# Clip} other {# Clips}} auf den Sprung gekürzt."
-
 #: app/components/folder-owed.tsx
 msgid "{unnamed} to name"
 msgstr "{unnamed} zu benennen"
@@ -706,11 +708,7 @@ msgstr "{videos, plural, one {# Video} other {# Videos}} · {photos, plural, one
 msgid "{what} filed there come back to Fresh files, whole — every jump keeps its files, its name and its trims, and can be filed somewhere else"
 msgstr "{what}, dort eingeordnet, kommen vollständig zurück in Neue Dateien — jeder Sprung behält seine Dateien, seinen Namen und seine Kürzungen und kann woanders eingeordnet werden"
 
-#: app/helpers/notes.ts
-msgid "{who}: {files} of {of} files found here"
-msgstr "{who}: {files} von {of} Dateien hier gefunden"
-
-#: app/hooks/useLiveProgress.ts
+#: app/hooks/useBoardState.ts
 msgid "{who}’s film is rendered — ready to upload"
 msgstr "Der Film von {who} ist gerendert — bereit zum Hochladen"
 
@@ -1468,10 +1466,6 @@ msgstr "Wähle einen Ordner auf dem Speicher. Hier abgelegte Dateien werden dort
 msgid "Choose a folder…"
 msgstr "Einen Ordner wählen…"
 
-#: app/components/nas-folder-browser.tsx
-msgid "Choose a storage folder"
-msgstr "Ordner auf dem Speicher wählen"
-
 #: app/components/work-folder-dialog.tsx
 msgid "Choose another folder…"
 msgstr "Anderen Ordner wählen…"
@@ -2061,7 +2055,7 @@ msgstr "Als Querformat-Clip ausgeliefert: das Bild in der Mitte, die Seiten mit 
 msgid "Delivery"
 msgstr "Lieferung"
 
-#: app/hooks/useBoardModel.ts
+#: app/helpers/boardFacts.ts
 #: app/routes/place.tsx
 msgid "Destination"
 msgstr "Ziel"
@@ -3455,7 +3449,7 @@ msgstr "Prüft, was der Speicher enthält — {done} von {total}"
 msgid "Looking at what the storage holds…"
 msgstr "Prüfe, was der Speicher enthält…"
 
-#: app/hooks/useBoardModel.ts
+#: app/hooks/useBoardState.ts
 msgid "Looking at what was dropped…"
 msgstr "Sehe mir an, was abgelegt wurde…"
 
@@ -3645,7 +3639,7 @@ msgstr "Moment"
 #: app/components/delivered-list.tsx
 #: app/components/inspector.tsx
 #: app/components/montage-panel.tsx
-#: app/hooks/useBoardModel.ts
+#: app/helpers/boardFacts.ts
 msgid "Montage"
 msgstr "Montage"
 
@@ -4060,7 +4054,7 @@ msgstr "Hier ist noch nichts. Zieh einen Sprung auf diesen Ordner oder leg Datei
 msgid "Nothing here."
 msgstr "Hier ist nichts."
 
-#: app/hooks/useBoardModel.ts
+#: app/hooks/useBoardState.ts
 msgid "Nothing in that drop is a video or a photo SkyDock can show."
 msgstr "Nichts davon ist ein Video oder Foto, das SkyDock anzeigen kann."
 
@@ -4608,7 +4602,7 @@ msgstr "Aufbereitet, noch nicht auf dem Speicher"
 msgid "Processing"
 msgstr "Aufbereitung"
 
-#: app/hooks/useBoardState.ts
+#: app/helpers/notes.ts
 msgid "Processing cancelled. What was finished stays; the rest is left to process again."
 msgstr "Aufbereitung abgebrochen. Was fertig war, bleibt; der Rest muss erneut aufbereitet werden."
 
@@ -4841,11 +4835,11 @@ msgstr "ausgewählte Dateien entfernen — fragt, wohin sie sollen"
 msgid "Remove the snapshot at {0}"
 msgstr "Schnappschuss bei {0} entfernen"
 
-#: app/hooks/useBoardModel.ts
+#: app/helpers/boardFacts.ts
 msgid "Remove these copies (⌫)"
 msgstr "Diese Kopien entfernen (⌫)"
 
-#: app/hooks/useBoardModel.ts
+#: app/helpers/boardFacts.ts
 msgid "Remove this copy (⌫)"
 msgstr "Diese Kopie entfernen (⌫)"
 
@@ -4853,7 +4847,7 @@ msgstr "Diese Kopie entfernen (⌫)"
 msgid "Remove this key"
 msgstr "Diese Taste entfernen"
 
-#: app/hooks/useBoardModel.ts
+#: app/helpers/boardFacts.ts
 msgid "Remove… (⌫)"
 msgstr "Entfernen… (⌫)"
 
@@ -4925,7 +4919,9 @@ msgstr "Wieder öffnen"
 msgid "Replace it"
 msgstr "Ersetzen"
 
+#: app/components/nas-folder-browser.tsx
 #: app/hooks/useBoardState.ts
+#: app/hooks/useNas.ts
 msgid "Request failed"
 msgstr "Anfrage fehlgeschlagen"
 
@@ -4989,14 +4985,6 @@ msgstr "{corner} ändern"
 #: app/components/window-bar.tsx
 msgid "Restore"
 msgstr "Wiederherstellen"
-
-#: app/helpers/notes.ts
-msgid "Restored {count} montages from the storage’s list — named again, at the times they had; process them to carry on"
-msgstr "{count} Montagen aus der Liste des Speichers wiederhergestellt — wieder benannt, zu ihren früheren Zeiten; bereite sie auf, um weiterzumachen"
-
-#: app/helpers/notes.ts
-msgid "Restored {person}’s montage from the storage’s list — named again, at the times they had; process it to carry on"
-msgstr "Montage von {person} aus der Liste des Speichers wiederhergestellt — wieder benannt, zu ihren früheren Zeiten; bereite sie auf, um weiterzumachen"
 
 #: app/components/film-editor.tsx
 #: app/components/film-shortcuts.tsx
@@ -6386,7 +6374,7 @@ msgstr "Erneut hochladen"
 msgid "Upload again…"
 msgstr "Erneut hochladen…"
 
-#: app/hooks/useBoardState.ts
+#: app/helpers/notes.ts
 msgid "Upload cancelled — nothing was recorded; what already went up is found there next time."
 msgstr "Upload abgebrochen — nichts wurde vermerkt; was schon oben ist, wird beim nächsten Mal dort gefunden."
 

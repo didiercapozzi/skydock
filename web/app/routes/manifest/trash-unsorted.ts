@@ -16,8 +16,7 @@ const trashUnsortedIntent: Intent = async ({ data, manifest, manifestPath, outpu
   const busy = busyWithFiles(manifest, ids)
   if (busy) refuse(busySaid(busy))
   await trashUnsorted(manifest, ids, outputDir)
-  const { board } = await changeBoard(manifestPath, (saved) => dropFromBoard(saved, ids))
-  return { board }
+  await changeBoard(manifestPath, (saved) => dropFromBoard(saved, ids))
 }
 
 export { trashUnsortedIntent }

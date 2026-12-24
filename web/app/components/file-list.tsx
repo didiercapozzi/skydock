@@ -9,7 +9,7 @@ import { pictureWidthFor, stepTileSize, useTileSize } from '../hooks/useTileSize
 import { StatusChip, statusName } from './file-status'
 import type { ShownStatus } from './file-status'
 import { useLiveFile } from '../hooks/liveStore'
-import type { LiveFile } from '../hooks/useLiveProgress'
+import type { LiveFile } from '../hooks/liveStore'
 import type { ManifestFile } from './types'
 import { Mini } from './buttons'
 import { FileRow, Thumb } from './file-row'

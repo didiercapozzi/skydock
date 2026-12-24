@@ -8,7 +8,7 @@ import type {
 } from '../../../packages/skydock-scripts/src/storageEntry'
 import { dsmFolderUrl } from '../helpers/dsm'
 import { routingEngine } from '../helpers/routing'
-import { refusalSchema } from '../hooks/useBoardState'
+import { refusalOf } from '../../../packages/ui/forms'
 import { useStorageFolder } from '../hooks/useStorageFolder'
 import type { StorageWhere } from '../hooks/useStorageFolder'
 import { parcelOfFolder } from '../helpers/parcels'
@@ -140,12 +140,8 @@ const useFileActions = (listing: unknown, onProblem?: (problem: string) => void)
       setLinked((was) => ({ ...was, [done.data.path]: done.data.shareUrl }))
       return
     }
-    const refused = refusalSchema.safeParse(raw)
-    onProblem?.(
-      refused.success
-        ? (refused.data.globalErrors?.[0] ?? t`The storage would not do that.`)
-        : t`The storage would not do that.`
-    )
+    const wouldNot = t`The storage would not do that.`
+    onProblem?.(refusalOf(raw, wouldNot) ?? wouldNot)
   }
   return { playing, setPlaying, linked, asking, setLink }
 }

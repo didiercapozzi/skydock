@@ -273,7 +273,8 @@ const PreviewDrawer = ({
   onMomentsReset,
   onMomentsRedo,
   onPlayOutside,
-  montage = false
+  montage = false,
+  note
 }: {
   windowed?: boolean
   files: ManifestFile[]
@@ -294,10 +295,7 @@ const PreviewDrawer = ({
   onSeek: (time: number) => void
   onTime?: (time: number) => void
   onCropChange: (range: { cropStart: number | null; cropEnd: number | null }) => void
-  onApply: (
-    range: { cropStart: number | null; cropEnd: number | null },
-    options?: { close: boolean }
-  ) => void
+  onApply: (range: { cropStart: number | null; cropEnd: number | null }) => void | Promise<boolean>
   onZoomChange: (zoom: number) => void
   onDurationChange: (duration: number) => void
   onVideoRef: (ref: VideoRef) => void
@@ -314,6 +312,7 @@ const PreviewDrawer = ({
   onMomentsRedo?: () => void
   onPlayOutside?: () => void
   montage?: boolean
+  note?: React.ReactNode
 }) => {
   const file = files[index]
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -443,6 +442,9 @@ const PreviewDrawer = ({
     rotation !== (file?.rotation ?? 0) ||
     JSON.stringify(snapshots) !== JSON.stringify(file?.reframe?.keys ?? [])
   const leave = (go: () => void) => (dirty ? setLeaving(() => go) : go())
+  const saveThen = async (go: () => void) => {
+    if ((await onApply({ cropStart, cropEnd })) !== false) go()
+  }
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       if (leaving) setLeaving(null)
@@ -685,7 +687,7 @@ const PreviewDrawer = ({
               tabIndex={-1}
               aria-hidden='true'
               title={t`Close (Esc)`}
-              onClick={onClose}
+              onClick={() => leave(onClose)}
               className='grid h-7 w-7 flex-none place-items-center rounded-corner text-ink-2 hover:bg-well hover:text-ink'>
               <Icon name='close' />
             </button>
@@ -1014,7 +1016,6 @@ const PreviewDrawer = ({
                     }
                     onSeek={onSeek}
                     onCropChange={locked ? () => {} : onCropChange}
-                    onApply={locked ? () => {} : onApply}
                     onZoomChange={onZoomChange}
                     freeAt={freeAt}
                     onFree={setFreeAt}
@@ -1398,6 +1399,7 @@ const PreviewDrawer = ({
           </div>
         </div>
 
+        {note && <div className='flex-none bg-pane px-5 pb-3'>{note}</div>}
         <div className='flex flex-none flex-wrap items-center gap-2.5 border-t border-line-2 bg-pane px-5 py-3'>
           {locked ? (
             <span className='inline-flex items-center gap-1.5 text-micro text-ink-2'>
@@ -1463,7 +1465,7 @@ const PreviewDrawer = ({
           {!locked && (
             <Go
               disabled={!dirty}
-              onClick={() => onApply({ cropStart, cropEnd }, { close: true })}>
+              onClick={() => void saveThen(onClose)}>
               {t`Save`}
             </Go>
           )}
@@ -1489,8 +1491,7 @@ const PreviewDrawer = ({
                   onClick={() => {
                     const go = leaving
                     setLeaving(null)
-                    onApply({ cropStart, cropEnd })
-                    go()
+                    void saveThen(go)
                   }}>
                   {t`Save`}
                 </Go>

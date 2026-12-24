@@ -49,19 +49,15 @@ const MontagePanel = ({
   const from = startOfFiles(group.files)
   const to = group.files.reduce((n, f) => Math.max(n, f.mtime), 0)
   const emailed = model.emailedOn(group)
-  const parcels = group.uploaded ? parcelsOfGroup(group, board.places) : []
+  const parcels = group.uploaded ? parcelsOfGroup(group, board.destinations) : []
   const handed = parcels.find((p) => p.handed) ?? parcels[0]
   const originals = parcels.find((p) =>
     p.items.some((item) => item.what.includes(t`the originals`))
   )
   const shareUrl = group.uploaded?.shareUrl
   const link = (make: boolean) =>
-    handed &&
-    board.send(`link:${handed.dir}`, {
-      intent: 'montage-link',
-      link: { folder: handed.dir, make }
-    })
-  const busy = board.busy !== null
+    handed && board.send({ intent: 'montage-link', link: { folder: handed.dir, make } })
+  const busy = board.doing !== null
   const sub = group.freed
     ? t`Freed from this machine`
     : group.uploaded
@@ -268,7 +264,7 @@ const MontagePanel = ({
           </Part>
         </>
       )}
-      {!group.freed && !group.uploaded && <WaysBack who={who} />}
+      {named && !group.freed && !group.uploaded && <WaysBack who={who} />}
     </>
   )
 }
@@ -278,7 +274,7 @@ const WaysBack = ({ who }: { who: string }) => {
   const held = board.busyWith({
     groupIds: board.groups.filter((g) => passengerOf(g) === who).map((g) => g.id)
   })
-  const busy = board.busy !== null || held !== null
+  const busy = board.doing !== null || held !== null
   return (
     <div className='mt-auto flex flex-col gap-2 px-6 pt-4 pb-6'>
       <Heading>{t`Ways back`}</Heading>

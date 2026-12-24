@@ -39,16 +39,6 @@ const scanResultSchema = z.object({
   groupCount: z.number()
 })
 
-const importOutcomeSchema = z.object({
-  added: z.array(z.string()),
-  moved: z.array(z.object({ name: z.string(), from: z.string() })),
-  there: z.number(),
-  kept: z.array(z.string()),
-  failed: z.array(z.string()),
-  cancelled: z.number().optional(),
-  where: z.string()
-})
-
 const cameraCopiedSchema = z.object({
   camera: z.string(),
   state: z.enum(['done', 'gone', 'failed', 'copying', 'stopped']),
@@ -59,6 +49,7 @@ const cameraCopiedSchema = z.object({
 })
 
 const boardAnswerSchema = z.object({
+  at: z.number().optional(),
   groups: z.array(manifestGroupSchema),
   looseFiles: z.array(manifestFileSchema).optional(),
   destinations: z.array(destinationSchema).optional(),
@@ -76,17 +67,13 @@ const boardAnswerSchema = z.object({
   freedPlace: z
     .object({ place: z.string(), bytes: z.number(), files: z.number(), kept: z.number() })
     .optional(),
-  storage: z
-    .object({ dir: z.string(), montages: z.array(montageEntrySchema), lost: montageLostSchema })
-    .optional(),
+  storage: z.object({ montages: z.array(montageEntrySchema), lost: montageLostSchema }).optional(),
   storageProblem: z.string().optional(),
-  imported: importOutcomeSchema.optional(),
   cameraCopied: cameraCopiedSchema.optional(),
   reset: z
     .object({ files: z.number(), jumps: z.number(), what: z.enum(['times', 'everything']) })
     .optional(),
   copied: z.object({ files: z.number(), passedOver: z.number() }).optional(),
-  restored: z.array(z.object({ who: z.string(), files: z.number(), of: z.number() })).optional(),
   played: z.object({ filename: z.string() }).optional(),
   copiedBack: z.object({ copied: z.number(), skipped: z.number() }).optional(),
   fromBin: z.object({ back: z.number(), kept: z.array(z.string()) }).optional(),
@@ -97,7 +84,6 @@ const boardAnswerSchema = z.object({
 
 type BoardAnswer = z.infer<typeof boardAnswerSchema>
 type CameraCopied = z.infer<typeof cameraCopiedSchema>
-type ImportOutcome = z.infer<typeof importOutcomeSchema>
 type OutputFact = z.infer<typeof outputFactSchema>
 type ProxyFact = z.infer<typeof proxyFactSchema>
 type ScanResult = z.infer<typeof scanResultSchema>
@@ -106,16 +92,8 @@ type MontageFact = z.infer<typeof montageFactSchema>
 export {
   boardAnswerSchema,
   cameraCopiedSchema,
-  importOutcomeSchema,
   proxyFactSchema,
-  montageFactSchema
+  montageFactSchema,
+  remoteListingSchema
 }
-export type {
-  BoardAnswer,
-  CameraCopied,
-  ImportOutcome,
-  OutputFact,
-  ProxyFact,
-  ScanResult,
-  MontageFact
-}
+export type { BoardAnswer, CameraCopied, OutputFact, ProxyFact, ScanResult, MontageFact }

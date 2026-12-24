@@ -1,8 +1,8 @@
 import { copyFiles } from '../../../../packages/skydock-scripts/src/moveFiles'
 import { refuse, refuseFrozen } from './change'
-import type { Change } from './change'
+import type { Intent } from './change'
 
-const copyFilesIntent: Change = ({ data, manifest }) => {
+const copyFilesIntent: Intent = ({ data, manifest }) => {
   const ids = new Set(data.fileIds)
   const { targetGroupId } = data
   if (ids.size === 0 || !targetGroupId) refuse('Pick files and a jump to copy them into.')
