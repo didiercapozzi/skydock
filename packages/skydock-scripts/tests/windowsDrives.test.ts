@@ -1,6 +1,6 @@
 import * as path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { windowsDrives } from '../src/cameraWatch'
+import { windowsDrives } from '../src/cameraMounts'
 
 describe('the drives looked at on Windows for a camera', () => {
   const drive = (letter: string) => `${letter}:${path.sep}`

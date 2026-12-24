@@ -70,7 +70,8 @@ each time it is plugged in, and any camera again whenever asked while it stays p
 offers to copy what is not here yet, or with Rescan cameras, which copies every camera plugged in that has been answered for and
 then scans (a camera still waiting to be asked about is left out, and so is the scan that looks through a
 new work folder for the first time) — so what went missing here comes back across without unplugging anything; a camera asked
-for while it is already being copied is left to that copy. One unplugged half way keeps what was
+for while it is already being copied is left to that copy, unless that copy is only of files picked on it
+and more is asked for: what is asked for comes next, and passes over what the first one brought. One unplugged half way keeps what was
 copied whole, and plugging it in again copies the rest. Only one camera is copied at a time, in the order they came. A drive
 without a DCIM folder is not a camera and is never looked into, and copying never writes to a camera. The
 `._` files a Mac leaves beside each clip on a card it has touched are not media, and are neither copied

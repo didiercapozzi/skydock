@@ -1,3 +1,4 @@
+import { nowSeconds } from './lib/clock'
 import { loadNasSession, normalizeNasPath, saveNasSession } from './nas'
 import type { NasSession } from './nas'
 import { originIndexSchema as indexSchema } from './originEntry'
@@ -93,7 +94,7 @@ const learnStorage = async (
   session: NasSession,
   remote: { dirs: string[]; sizes: Record<string, number | null> }
 ) => {
-  const at = Math.floor(Date.now() / 1000)
+  const at = nowSeconds()
   return await recordOrigins(
     session,
     placeFolders(manifest),

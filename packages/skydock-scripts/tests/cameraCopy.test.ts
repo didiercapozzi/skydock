@@ -2,15 +2,9 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  answerCamera,
-  cameraCopying,
-  cameraKey,
-  copyAgain,
-  lookForCameras,
-  mountedCameras,
-  overMtp
-} from '../src/cameraWatch'
+import { cameraCopying } from '../src/cameraMemory'
+import { cameraKey, mountedCameras, overMtp } from '../src/cameraMounts'
+import { answerCamera, copyAgain, lookForCameras, stopCameraCopy } from '../src/cameraWatch'
 import { CameraGone, CopyStopped, copyBack, copyCamera } from '../src/copy'
 import { forgetCamera, knownCameras, rememberCamera } from '../src/knownCameras'
 import { subscribe } from '../src/live'
@@ -58,7 +52,7 @@ const mountinfo = (points: string[]) => {
 beforeEach(() => {
   media = createTmpDir('skydock-media-')
   outputDir = createTmpDir('skydock-copy-')
-  globalThis.skydockCameraWatch = undefined
+  globalThis.skydockCameras = undefined
   globalThis.skydockLive = undefined
 })
 
@@ -411,6 +405,57 @@ describe('copying a camera again while it stays plugged in', () => {
     expect(await copyAgain(outputDir, path.join(media, 'GONE'), [])).toBe(0)
   })
 
+  it('lists a file it could not copy once, as failed, beside the one it copied', async () => {
+    const root = card('GOPRO', {
+      'GX01.MP4': { bytes: 32, fill: 1, at: DAY },
+      'GX02.MP4': { bytes: 32, fill: 2, at: new Date(2026, 7, 2, 10, 0, 0) }
+    })
+    fs.mkdirSync(path.join(outputDir, 'original_files'), { recursive: true })
+    fs.writeFileSync(path.join(outputDir, 'original_files', '2026-08-01'), 'in the way')
+
+    await copyAgain(outputDir, root, [root])
+    await copied()
+
+    const [transfer] = await readTransfers(outputDir)
+    expect(transfer?.items.map((i) => [i.name, i.result])).toEqual([
+      ['GX01.MP4', 'failed'],
+      ['GX02.MP4', 'done']
+    ])
+  })
+
+  const picked = (root: string, clip: string) =>
+    new Set([path.join(root, 'DCIM', '100GOPRO', clip)])
+
+  it('copies files picked while others picked before them are being copied', async () => {
+    const root = card('GOPRO', {
+      'GX01.MP4': { bytes: 32, fill: 1, at: DAY },
+      'GX02.MP4': { bytes: 32, fill: 2, at: DAY }
+    })
+
+    await copyAgain(outputDir, root, [root], picked(root, 'GX01.MP4'))
+    await copyAgain(outputDir, root, [root], picked(root, 'GX02.MP4'))
+    await copied()
+
+    expect(fs.readdirSync(day()).sort()).toEqual(['GX01.MP4', 'GX02.MP4'])
+  })
+
+  it('copies the whole camera when asked, whatever was picked on it before a stop', async () => {
+    const first = card('GOPRO_A', { 'GX01.MP4': { bytes: 32, fill: 1, at: DAY } })
+    const second = card('GOPRO_B', {
+      'GX02.MP4': { bytes: 32, fill: 2, at: DAY },
+      'GX03.MP4': { bytes: 32, fill: 3, at: DAY }
+    })
+    await copyAgain(outputDir, first, [first])
+    await copyAgain(outputDir, second, [second], picked(second, 'GX02.MP4'))
+    stopCameraCopy()
+    await copied()
+
+    await copyAgain(outputDir, second, [second])
+    await copied()
+
+    expect(fs.readdirSync(day())).toEqual(expect.arrayContaining(['GX02.MP4', 'GX03.MP4']))
+  })
+
   it('does not queue a camera twice while it is being copied', async () => {
     const root = card('GOPRO', { 'GX01.MP4': { bytes: 32, fill: 1, at: DAY } })
 
@@ -584,6 +629,21 @@ describe('a camera plugged in', () => {
     const again = ending()
     await lookForCameras(outputDir, mountinfo([camera]))
     expect(await again).toMatchObject({ outcome: { copied: 1, skipped: 1 } })
+  })
+
+  it('is not copied any more when it was unplugged before its turn came', async () => {
+    await rememberCamera({ key: 'name:OSMO', name: 'OSMO', auto: true })
+    const first = card('GOPRO', { 'GX010001.MP4': { bytes: 32, fill: 1, at: DAY } })
+    const second = card('OSMO', { 'DJI_0001.MP4': { bytes: 32, fill: 2, at: DAY } })
+    subscribe((e) => heard.push(e))
+    await lookForCameras(outputDir, mountinfo([first, second]))
+    await lookForCameras(outputDir, mountinfo([first]))
+
+    await vi.waitFor(() => expect(cameraCopying()).toBe(false), { timeout: 5000 })
+
+    expect(
+      new Set(heard.flatMap((e) => (e.kind === 'job' && e.type === 'camera-copy' ? [e.label] : [])))
+    ).toEqual(new Set(['GOPRO']))
   })
 
   it('is left alone when it is not a camera', async () => {

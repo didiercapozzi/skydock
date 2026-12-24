@@ -394,7 +394,7 @@ const ensureProxies = async (
     making?.finish()
     return report
   } catch (e) {
-    making?.fail(e instanceof Error ? e.message : String(e))
+    making?.fail(messageOf(e))
     throw e
   }
 }

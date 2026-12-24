@@ -2,7 +2,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { isOnCamera } from '../src/cameraWatch'
+import { isOnCamera } from '../src/cameraMounts'
 import { createTmpDir } from './fixtures'
 
 let root: string
@@ -54,6 +54,15 @@ describe('whether a file is on a camera', () => {
 
   it('refuses everything when no camera is given', async () => {
     expect(await isOnCamera(path.join(card, 'DCIM', '100MEDIA', 'a.mp4'), [])).toBe(false)
+  })
+
+  it('accepts a file of one camera while another one can no longer be read', async () => {
+    expect(
+      await isOnCamera(path.join(card, 'DCIM', '100MEDIA', 'a.mp4'), [
+        path.join(root, 'pulled out'),
+        card
+      ])
+    ).toBe(true)
   })
 
   it('refuses a camera read through KDE', async () => {

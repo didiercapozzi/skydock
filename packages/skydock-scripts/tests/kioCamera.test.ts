@@ -2,7 +2,9 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { askKde, cameraName, lookForCameras, overMtp } from '../src/cameraWatch'
+import { cameras } from '../src/cameraMemory'
+import { cameraName, overMtp } from '../src/cameraMounts'
+import { askKde, lookForCameras } from '../src/cameraWatch'
 import { CameraGone } from '../src/copy'
 import { fileIn, namesIn, readerFor } from '../src/kio'
 import type { KioReader } from '../src/kio'
@@ -66,7 +68,7 @@ const filed = () => {
 beforeEach(() => {
   device = createTmpDir('skydock-kde-')
   outputDir = createTmpDir('skydock-kde-out-')
-  globalThis.skydockCameraWatch = undefined
+  globalThis.skydockCameras = undefined
   globalThis.skydockLive = undefined
 })
 
@@ -74,7 +76,7 @@ afterEach(() => {
   fs.rmSync(device, { recursive: true, force: true })
   fs.rmSync(outputDir, { recursive: true, force: true })
   delete process.env.SKYDOCK_CAMERA_ROOTS
-  globalThis.skydockCameraWatch = undefined
+  globalThis.skydockCameras = undefined
 })
 
 describe('what KDE says of a file on a camera', () => {
@@ -278,7 +280,7 @@ describe('a camera KDE reaches, plugged in', () => {
     await askKde(async () => [CAMERA])
     await lookForCameras(outputDir, path.join(device, 'no-mounts'))
 
-    expect(globalThis.skydockCameraWatch?.seen.has(CAMERA)).toBe(true)
+    expect(cameras().met.has(CAMERA)).toBe(true)
   })
 
   it('is not asked for at all where nowhere is set to look', async () => {
@@ -302,7 +304,7 @@ describe('a camera KDE reaches, plugged in', () => {
     }
 
     await askKde(ask)
-    globalThis.skydockCameraWatch!.askUntil = 0
+    cameras().kde.usbChangedAt = 0
     await askKde(ask)
 
     expect(asked).toBe(1)
@@ -337,7 +339,7 @@ describe('what the copy found on a camera read through KDE', () => {
     onCamera('DCIM/190GOPRO/GOPR0001.MP4')
     const clips = await copied()
     await askKde(async () => [CAMERA])
-    globalThis.skydockCameraWatch!.seenOn[CAMERA] = { done: true, clips }
+    cameras().kde.seen.set(CAMERA, { done: true, clips })
 
     const [listing] = await listCameras(outputDir, [], path.join(outputDir, 'bin'))
 
@@ -350,7 +352,7 @@ describe('what the copy found on a camera read through KDE', () => {
   it('says there is more to come while the copy is still going over it', async () => {
     process.env.SKYDOCK_CAMERA_ROOTS = device
     await askKde(async () => [CAMERA])
-    globalThis.skydockCameraWatch!.seenOn[CAMERA] = { done: false, clips: [] }
+    cameras().kde.seen.set(CAMERA, { done: false, clips: [] })
 
     const [listing] = await listCameras(outputDir, [], path.join(outputDir, 'bin'))
 

@@ -37,7 +37,7 @@ const ensureMoments = async (manifest: Manifest, onFound?: () => void | Promise<
       finding?.row({ key, at: 'done' })
     } catch (e) {
       reading.done(false)
-      finding?.row({ key, at: 'failed', note: e instanceof Error ? e.message : String(e) })
+      finding?.row({ key, at: 'failed', note: messageOf(e) })
     }
     finding?.step()
   }

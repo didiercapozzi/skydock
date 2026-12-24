@@ -1,6 +1,7 @@
 import * as crypto from 'node:crypto'
 import { mkdir, readFile, rm } from 'node:fs/promises'
 import * as path from 'node:path'
+import { nowSeconds } from './lib/clock'
 import { writeJsonAtomic } from './lib/fs'
 import { jsonText } from './lib/json'
 import { transfersFileSchema } from './transferShape'
@@ -57,7 +58,7 @@ const recordTransfer = (transfer: NewTransfer, outputDir?: string) =>
     const made: Transfer = {
       ...transfer,
       id: crypto.randomUUID(),
-      at: Math.floor(Date.now() / 1000),
+      at: nowSeconds(),
       items,
       ...(passedOver > 0 ? { passedOver } : {}),
       ...(more > 0 ? { more } : {})

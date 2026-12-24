@@ -14,7 +14,7 @@ describe('copying a camera again from its page', () => {
   beforeEach(() => {
     roots = process.env.SKYDOCK_CAMERA_ROOTS
     process.env.SKYDOCK_CAMERA_ROOTS = ''
-    globalThis.skydockCameraWatch = undefined
+    globalThis.skydockCameras = undefined
   })
 
   afterEach(() => {
@@ -60,7 +60,7 @@ describe('the cameras this machine has met', () => {
     process.env.SKYDOCK_CAMERA_ROOTS = ''
     dir = createTmpDir('skydock-cameras-')
     process.env.SKYDOCK_CONFIG_DIR = dir
-    globalThis.skydockCameraWatch = undefined
+    globalThis.skydockCameras = undefined
   })
 
   afterEach(() => {

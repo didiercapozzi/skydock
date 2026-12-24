@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { nowSeconds } from './lib/clock'
 import { inSettingsTurn, readSettings, writeSettings } from './settings'
 
 const knownCameraSchema = z.object({
@@ -10,8 +11,6 @@ const knownCameraSchema = z.object({
 })
 
 type KnownCamera = z.infer<typeof knownCameraSchema>
-
-const now = () => Math.floor(Date.now() / 1000)
 
 const knownCameras = (configDir?: string): KnownCamera[] => {
   const read = z.array(knownCameraSchema).safeParse(readSettings(configDir).cameras)
@@ -28,8 +27,8 @@ const rememberCamera = (camera: { key: string; name: string; auto: boolean }, co
       key: camera.key,
       name: camera.name,
       auto: camera.auto,
-      firstSeen: kept?.firstSeen ?? now(),
-      lastSeen: now()
+      firstSeen: kept?.firstSeen ?? nowSeconds(),
+      lastSeen: nowSeconds()
     }
     await keep([...all.filter((c) => c.key !== camera.key), next], configDir)
     return next
@@ -56,7 +55,7 @@ const touchCamera = (key: string, configDir?: string) =>
     const all = knownCameras(configDir)
     if (!all.some((c) => c.key === key)) return
     await keep(
-      all.map((c) => (c.key === key ? { ...c, lastSeen: now() } : c)),
+      all.map((c) => (c.key === key ? { ...c, lastSeen: nowSeconds() } : c)),
       configDir
     )
   })

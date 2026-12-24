@@ -13,6 +13,7 @@ import {
 } from './copy'
 import type { Copied, CopyProgress } from './copy'
 import { computeFileId } from './fileId'
+import { nowSeconds } from './lib/clock'
 import { watchGrowth } from './lib/growing'
 import { kioReader } from './kio'
 import type { KioFile, KioReader } from './kio'
@@ -191,7 +192,7 @@ const fetchInto = async (
     await rm(partial, { force: true })
     return { copied: false, at: twin.path, size, shot: 0 }
   }
-  const shot = (await shotTimes([partial])).get(partial) ?? Math.floor(Date.now() / 1000)
+  const shot = (await shotTimes([partial])).get(partial) ?? nowSeconds()
   const dest = await landingFor(outputDir, clip.name, shot)
   await rename(partial, dest)
   await here.add(dest)

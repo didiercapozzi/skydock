@@ -240,29 +240,6 @@ const startListStorage = async (
   }
 }
 
-const cameraWatching = (over: Partial<NonNullable<typeof globalThis.skydockCameraWatch>> = {}) => {
-  globalThis.skydockCameraWatch = {
-    timer: null,
-    seen: new Set(),
-    queue: [],
-    copying: false,
-    said: '',
-    kde: [],
-    asking: false,
-    askUntil: 0,
-    askedAt: 0,
-    seenOn: {},
-    keys: {},
-    fresh: {},
-    checking: new Set(),
-    looking: false,
-    prompts: [],
-    only: {},
-    saidKnown: '',
-    ...over
-  }
-}
-
 const CONTAINERS = new Set(['mp4', 'mov', 'mkv', 'webm', 'avi'])
 
 const ffmpegRefusal = (line: string, out: string) => {
@@ -301,7 +278,6 @@ const fakeTools =
   }
 
 export {
-  cameraWatching,
   createTmpDir,
   execFileSyncMock,
   execFileViaSyncMock,

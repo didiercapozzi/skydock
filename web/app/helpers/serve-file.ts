@@ -3,7 +3,7 @@ import { createReadStream } from 'node:fs'
 import * as path from 'node:path'
 import { Readable } from 'node:stream'
 import { z } from 'zod'
-import { isOnCamera } from '../../../packages/skydock-scripts/src/cameraWatch'
+import { isOnCamera } from '../../../packages/skydock-scripts/src/cameraMounts'
 import { statOrNull } from '../../../packages/skydock-scripts/src/lib/fs'
 
 const rangeSchema = z.object({

@@ -34,6 +34,9 @@ const pathExists = (where: string) =>
 
 const statOrNull = (where: string) => stat(where).catch(() => null)
 
+const isUnder = (file: string, dir: string) =>
+  path.resolve(file).startsWith(`${path.resolve(dir)}${path.sep}`)
+
 const incomingPartial = async (outputDir: string, filename: string) => {
   const incoming = path.join(outputDir, '.incoming')
   await mkdir(incoming, { recursive: true })
@@ -209,6 +212,7 @@ export {
   findMediaFilesAsync,
   hashFile,
   incomingPartial,
+  isUnder,
   moveFile,
   mtimeSeconds,
   openToHost,

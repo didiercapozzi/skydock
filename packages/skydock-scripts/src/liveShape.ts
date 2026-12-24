@@ -115,6 +115,7 @@ const liveEventSchema = z.discriminatedUnion('kind', [
 
 type LiveEvent = z.infer<typeof liveEventSchema>
 
+type JobOutcome = z.infer<typeof jobOutcomeSchema>
 type JobRow = z.infer<typeof jobRowSchema>
 type JobRowPatch = z.infer<typeof jobRowPatchSchema>
 
@@ -132,4 +133,4 @@ export {
   mergeRow,
   workSchema
 }
-export type { JobRow, JobRowPatch, LiveEvent }
+export type { JobOutcome, JobRow, JobRowPatch, LiveEvent }

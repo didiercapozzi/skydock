@@ -1,75 +1,37 @@
 import { access, constants, readdir, realpath } from 'node:fs/promises'
 import * as path from 'node:path'
+import { listBin } from './bin'
 import type { CameraFile } from './cameraEntry'
-import {
-  cameraCopying,
-  cameraName,
-  camerasSeenThroughKde,
-  mountedCameras,
-  overMtp,
-  seenOnCamera,
-  keyOfMount
-} from './cameraWatch'
+import { cameraCopying, camerasSeenThroughKde, keyOfMount, seenOnCamera } from './cameraMemory'
+import { cameraName, mountedCameras, overMtp } from './cameraMounts'
 import { alreadyAnywhere, copiesIndex, folderIndex, freedOnItsDay, givenBack } from './copy'
 import { computeFileId } from './fileId'
-import { listBin } from './bin'
-import { findMediaFilesAsync, moveFile, mtimeSeconds, statOrNull } from './lib/fs'
-import { inJob, job } from './live'
-import { loadManifestAsync } from './manifest'
+import { findMediaFilesAsync, isUnder, moveFile, mtimeSeconds, statOrNull } from './lib/fs'
 import { messageOf } from './lib/words'
+import { inJob } from './live'
+import type { job } from './live'
+import { loadManifestAsync } from './manifest'
 import { isNamedMontage } from './montageArtifacts'
 import type { Manifest, ManifestFile, ManifestGroup } from './types'
 import { getManifestPath, getTrashDir, isVideoFile, mapWithLimit } from './utils'
 
-type Uploaded = NonNullable<ManifestFile['uploaded']>
+const sentWithMontage = (
+  file: ManifestFile,
+  { originals = [], photoFiles = [], photos, rushes }: NonNullable<ManifestGroup['uploaded']>
+) => {
+  const named = (sent: { localPath: string }[], name: string) =>
+    sent.some(({ localPath }) => path.basename(localPath) === name)
+  if (isVideoFile(file.path)) return Boolean(rushes) || named(originals, file.filename)
+  const made = file.processed
+  if (made?.source.id !== file.id) return false
+  return Boolean(photos) || named(photoFiles, path.basename(made.path))
+}
 
-const inZip = (record: Uploaded, part: 'videos' | 'photos', name: string) =>
-  record.holds ? `${part}/${name}` : name
-
-type Claim =
-  | { kind: 'plain'; record: Uploaded }
-  | { kind: 'zip'; record: Uploaded; name: string }
-  | { kind: 'made'; record: Uploaded; name?: string; copy?: string }
-
-const claimsOf = (file: ManifestFile, group: ManifestGroup | undefined): Claim[] => {
-  const sent = group?.uploaded
-  if (group && sent && isNamedMontage(group)) {
-    if (isVideoFile(file.path)) {
-      const plain = sent.originals?.find(
-        (r) => r.localPath === file.path || path.basename(r.localPath) === file.filename
-      )
-      const rushes = sent.rushes
-      return [
-        ...(plain ? [{ kind: 'plain' as const, record: plain }] : []),
-        ...(rushes
-          ? [{ kind: 'zip' as const, record: rushes, name: inZip(rushes, 'videos', file.filename) }]
-          : [])
-      ]
-    }
-    const made = file.processed
-    if (!made || made.source.id !== file.id) return []
-    const name = path.basename(made.path)
-    const loose = sent.photoFiles?.find((r) => path.basename(r.localPath) === name)
-    return [
-      ...(loose ? [{ kind: 'made' as const, record: loose }] : []),
-      ...(sent.photos
-        ? [
-            {
-              kind: 'made' as const,
-              record: sent.photos,
-              name: inZip(sent.photos, 'photos', name),
-              copy: made.path
-            }
-          ]
-        : [])
-    ]
-  }
-  return file.uploaded &&
-    file.processed &&
-    file.uploaded.localPath === file.processed.path &&
-    file.processed.source.id === file.id
-    ? [{ kind: 'made', record: file.uploaded }]
-    : []
+const onStorage = (file: ManifestFile, group: ManifestGroup | undefined) => {
+  if (file.freed || group?.freed) return true
+  if (group?.uploaded && isNamedMontage(group)) return sentWithMontage(file, group.uploaded)
+  const made = file.processed
+  return made?.source.id === file.id && file.uploaded?.localPath === made.path
 }
 
 const boardOf = ({ files, groups }: Pick<Manifest, 'files' | 'groups'>) => {
@@ -118,9 +80,6 @@ const binnedBy =
     return false
   }
 
-const onStorage = (file: ManifestFile, group: ManifestGroup | undefined) =>
-  Boolean(file.freed || group?.freed) || claimsOf(file, group).length > 0
-
 const standingOf = (
   board: ReturnType<typeof boardOf>,
   original: string | null,
@@ -138,12 +97,7 @@ const LISTING_PARALLEL = 16
 const DELETING_PARALLEL = 4
 const CHUNK = 50
 
-const readCard = async (
-  mount: string,
-  outputDir: string,
-  trashDir: string,
-  onChunk: (files: CameraFile[]) => void
-) => {
+const openCard = async (mount: string, outputDir: string, trashDir: string) => {
   const found = await mapWithLimit(
     await findMediaFilesAsync(dcimOf(mount)),
     LISTING_PARALLEL,
@@ -155,105 +109,96 @@ const readCard = async (
   const board = await boardIn(outputDir)
   const binned = binnedBy(await binnedCopies(trashDir), contentOf)
   const index = await copiesIndex(outputDir)
-  for (let at = 0; at < newestFirst.length; at += CHUNK) {
-    const chunk = newestFirst.slice(at, at + CHUNK)
-    onChunk(
-      await mapWithLimit(chunk, LISTING_PARALLEL, async ({ file, stat }) => {
-        const original = await alreadyAnywhere(file, stat, index)
-        const freed =
-          !original && (await freedOnItsDay(board.inFolder, board.files, file, stat, outputDir))
-        const state = standingOf(board, original, () => freed)
-        return {
-          path: file,
-          name: path.relative(dcimOf(mount), file),
-          size: stat.size,
-          mtime: mtimeSeconds(stat),
-          state:
-            state === 'missing' && (await binned(file, stat.size)) ? ('binned' as const) : state
-        }
-      })
-    )
+  const read = async ({ file, stat }: (typeof newestFirst)[number]) => {
+    const original = await alreadyAnywhere(file, stat, index)
+    const freed =
+      !original && (await freedOnItsDay(board.inFolder, board.files, file, stat, outputDir))
+    const state = standingOf(board, original, () => freed)
+    return {
+      path: file,
+      name: path.relative(dcimOf(mount), file),
+      size: stat.size,
+      mtime: mtimeSeconds(stat),
+      state: state === 'missing' && (await binned(file, stat.size)) ? ('binned' as const) : state
+    }
   }
-}
-
-const describeCard = async (mount: string, files: CameraFile[], looking: boolean) => ({
-  camera: cameraName(mount),
-  mount,
-  key: await keyOfMount(mount),
-  over: overMtp(mount) ? ('mtp' as const) : ('drive' as const),
-  deletable: true,
-  looking,
-  files
-})
-
-const listCamera = async (mount: string, outputDir: string, trashDir: string) => {
-  const files: CameraFile[] = []
-  await readCard(mount, outputDir, trashDir, (chunk) => files.push(...chunk))
-  return describeCard(mount, files, false)
+  return Array.from({ length: Math.ceil(newestFirst.length / CHUNK) }, (_, at) => {
+    const chunk = newestFirst.slice(at * CHUNK, (at + 1) * CHUNK)
+    return () => mapWithLimit(chunk, LISTING_PARALLEL, read)
+  })
 }
 
 type Reading = {
   files: CameraFile[]
   done: boolean
   signature: string
-  ready: Promise<unknown>
+  first: Promise<void>
+  whole: Promise<void>
 }
 
 const reading = new Map<string, Reading>()
 
+const foldersIn = async (dir: string) =>
+  (await readdir(dir, { withFileTypes: true }).catch(() => []))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(dir, entry.name))
+
 const signatureOf = async (mount: string, outputDir: string, trashDir: string) => {
   const dcim = dcimOf(mount)
-  const inside = await readdir(dcim, { withFileTypes: true }).catch(() => [])
+  const originals = path.join(outputDir, 'original_files')
   const watched = [
     getManifestPath(outputDir),
     trashDir,
     dcim,
-    ...inside.filter((e) => e.isDirectory()).map((e) => path.join(dcim, e.name))
+    ...(await foldersIn(dcim)),
+    ...(await foldersIn(originals))
   ]
-  return (await Promise.all(watched.map((where) => statOrNull(where))))
+  return (await mapWithLimit(watched, LISTING_PARALLEL, statOrNull))
     .map((stat) => (stat ? `${stat.mtimeMs}:${stat.size}` : '-'))
     .join('|')
 }
 
-const startReading = (mount: string, outputDir: string, trashDir: string) => {
-  let reached = () => {}
-  const first = new Promise<void>((resolve) => {
-    reached = resolve
-  })
-  const held: Reading = { files: [], done: false, signature: '', ready: first }
-  const worker = (async () => {
-    held.signature = await signatureOf(mount, outputDir, trashDir)
-    await readCard(mount, outputDir, trashDir, (chunk) => {
-      held.files.push(...chunk)
-      reached()
-    })
-    held.done = true
-  })().catch((e: unknown) => {
-    if (reading.get(mount) === held) reading.delete(mount)
-    throw e
-  })
-  held.ready = Promise.race([first, worker])
+const startReading = (mount: string, outputDir: string, trashDir: string, signature: string) => {
+  const files: CameraFile[] = []
+  const chunks = openCard(mount, outputDir, trashDir)
+  const read = async (from: number, to?: number) => {
+    for (const chunk of (await chunks).slice(from, to)) files.push(...(await chunk()))
+  }
+  const first = read(0, 1)
+  const whole = first.then(() => read(1))
+  const held: Reading = { files, done: false, signature, first, whole }
   reading.set(mount, held)
+  whole.then(
+    () => {
+      held.done = true
+    },
+    () => {
+      if (reading.get(mount) === held) reading.delete(mount)
+    }
+  )
   return held
 }
 
-const listCameraProgressively = async (
-  mount: string,
-  outputDir: string,
-  trashDir: string
-): ReturnType<typeof listCamera> => {
+const listCard = async (mount: string, outputDir: string, trashDir: string, whole: boolean) => {
+  const key = await keyOfMount(mount)
+  const signature = await signatureOf(mount, outputDir, trashDir)
   const held = reading.get(mount)
-  if (
-    held?.done &&
-    !cameraCopying() &&
-    held.signature === (await signatureOf(mount, outputDir, trashDir))
-  )
-    return describeCard(mount, held.files, false)
-  if (reading.get(mount) !== held) return listCameraProgressively(mount, outputDir, trashDir)
-  const going = held && !held.done ? held : startReading(mount, outputDir, trashDir)
-  await going.ready
-  return describeCard(mount, going.files.slice(), !going.done)
+  const good = held && (held.signature === signature || (!whole && !held.done))
+  const going = good ? held : startReading(mount, outputDir, trashDir, signature)
+  await (whole ? going.whole : going.first)
+  return {
+    camera: cameraName(mount),
+    mount,
+    key,
+    over: overMtp(mount) ? ('mtp' as const) : ('drive' as const),
+    deletable: true,
+    looking: !going.done,
+    files: going.files.slice()
+  }
 }
+
+const listCamera = (mount: string, outputDir: string, trashDir: string) =>
+  listCard(mount, outputDir, trashDir, true)
 
 const listCameraThroughKde = async (camera: string, outputDir: string) => {
   const seen = seenOnCamera(camera)
@@ -280,25 +225,19 @@ const listCameraThroughKde = async (camera: string, outputDir: string) => {
   }
 }
 
-const listAll = async (
-  outputDir: string,
-  mounts: string[] | undefined,
-  trashDir: string,
-  listOne: typeof listCamera
-) => {
-  const mounted = mounts ?? (await mountedCameras())
-  for (const mount of reading.keys()) if (!mounted.includes(mount)) reading.delete(mount)
-  return Promise.all([
-    ...mounted.map((mount) => listOne(mount, outputDir, trashDir)),
-    ...camerasSeenThroughKde().map((camera) => listCameraThroughKde(camera, outputDir))
-  ])
-}
+const listAll =
+  (whole: boolean) =>
+  async (outputDir: string, mounts?: string[], trashDir = getTrashDir()) => {
+    const mounted = mounts ?? (await mountedCameras())
+    for (const mount of reading.keys()) if (!mounted.includes(mount)) reading.delete(mount)
+    return Promise.all([
+      ...mounted.map((mount) => listCard(mount, outputDir, trashDir, whole)),
+      ...camerasSeenThroughKde().map((camera) => listCameraThroughKde(camera, outputDir))
+    ])
+  }
 
-const listCameras = (outputDir: string, mounts?: string[], trashDir = getTrashDir()) =>
-  listAll(outputDir, mounts, trashDir, listCamera)
-
-const lookAtCameras = (outputDir: string, mounts?: string[], trashDir = getTrashDir()) =>
-  listAll(outputDir, mounts, trashDir, listCameraProgressively)
+const listCameras = listAll(true)
+const lookAtCameras = listAll(false)
 
 const canWriteIn = (dir: string) =>
   access(dir, constants.W_OK).then(
@@ -311,7 +250,7 @@ const deleteNow = async ({
   manifest,
   deleting,
   trashDir = getTrashDir(),
-  mounts: given,
+  mounts,
   writable = canWriteIn
 }: {
   paths: string[]
@@ -324,145 +263,101 @@ const deleteNow = async ({
   if (paths.length === 0) throw new Error('Select at least one file on the camera.')
   if (cameraCopying())
     throw new Error('A camera is being copied — wait for it to finish, then delete.')
-  const mounts = given ?? (await mountedCameras())
-  const dcims = await Promise.all(
-    mounts.map(async (mount) => ({ mount, dcim: await realpath(dcimOf(mount)).catch(() => null) }))
+  const cards = await mapWithLimit(
+    mounts ?? (await mountedCameras()),
+    LISTING_PARALLEL,
+    async (mount) => ({ mount, dcim: await realpath(dcimOf(mount)).catch(() => null) })
   )
-  const sizes = new Map<string, number>()
-  const mountOf = new Map<string, string>()
-  await mapWithLimit(paths, LISTING_PARALLEL, async (file) => {
-    sizes.set(file, (await statOrNull(file))?.size ?? 0)
+  const asked = await mapWithLimit(paths, LISTING_PARALLEL, async (file) => {
     const real = await realpath(file).catch(() => null)
-    const found = dcims.find(
-      ({ dcim }) => dcim !== null && real !== null && real.startsWith(`${dcim}${path.sep}`)
-    )
-    if (found) mountOf.set(file, found.mount)
+    const card = cards.find(({ dcim }) => real !== null && dcim !== null && isUnder(real, dcim))
+    return {
+      file,
+      name: path.basename(file),
+      size: (await statOrNull(file))?.size ?? 0,
+      mount: card?.mount
+    }
   })
-  const strangers = paths.filter((file) => !mountOf.has(file))
+  const strangers = asked.filter(({ mount }) => mount === undefined).map(({ name }) => name)
   if (strangers.length > 0)
     throw new Error(
-      `Nothing was deleted: ${strangers.map((f) => path.basename(f)).join(', ')} ${strangers.length === 1 ? 'is' : 'are'} not on a camera plugged in now.`
+      `Nothing was deleted: ${strangers.join(', ')} ${strangers.length === 1 ? 'is' : 'are'} not on a camera plugged in now.`
     )
-
-  const readOnly = (
-    await Promise.all(
-      paths.map(async (file) => ((await writable(path.dirname(file))) ? null : file))
-    )
-  ).filter((file) => file !== null)
-  if (readOnly.length > 0)
+  const folders = [...new Set(paths.map((file) => path.dirname(file)))]
+  if ((await Promise.all(folders.map(writable))).includes(false))
     throw new Error(
       `Nothing was deleted: the camera is mounted read-only here, so nothing can be taken off it from this app. Delete on the camera itself, or run SkyDock where the card can be written to.`
     )
+
   const onBoard = new Set(manifest.files.map((f) => f.copyOf ?? f.id))
-  const lastSaid = new Map<string, { at: number; part: number; stage: string }>()
-  const said = (
-    file: string,
-    stage: 'checking' | 'checked' | 'moving' | 'done' | 'failed',
-    part: number,
-    note?: string
-  ) => {
-    const before = lastSaid.get(file)
-    const now = Date.now()
-    if (
-      (stage === 'checking' || stage === 'moving') &&
-      before?.stage === stage &&
-      now - before.at < 150 &&
-      part - before.part < 0.02
-    )
-      return
-    lastSaid.set(file, { at: now, part, stage })
-    const ended = stage === 'done' || stage === 'failed'
-    deleting.row({
-      key: file,
-      at:
-        stage === 'done'
-          ? 'done'
-          : stage === 'failed'
-            ? 'failed'
-            : part > 0 || stage !== 'checking'
-              ? 'now'
-              : 'later',
-      part: ended ? undefined : part,
-      phase: stage,
-      ...(note ? { note } : {})
-    })
-    if (stage === 'done') deleting.step()
-  }
   const binned = binnedBy(await binnedCopies(trashDir), (file) =>
     computeFileId(file).catch(() => null)
   )
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-  const bins = new Set<string>()
   let queue: Promise<unknown> = Promise.resolve()
   const afterTheOthers = <T>(work: () => Promise<T>) => {
     const run = queue.then(work, work)
     queue = run.catch(() => undefined)
     return run
   }
-  type Outcome = { file: string; size: number; went: boolean; why?: string }
-  const handle = async (file: string): Promise<Outcome> => {
-    const size = sizes.get(file) ?? 0
-    const name = path.basename(file)
-    const refused = (why: string): Outcome => {
-      said(file, 'failed', 0, why)
-      return { file, size, went: false, why }
+  const handle = async ({ file, name, size, mount = '' }: (typeof asked)[number]) => {
+    const bin = path.join(trashDir, `camera-${cameraName(mount)}-${stamp}`)
+    const half = (phase: 'checking' | 'moving', bytes: number) =>
+      deleting.row({
+        key: file,
+        at: 'now',
+        phase,
+        part: (phase === 'moving' ? 0.5 : 0) + (size > 0 ? bytes / size : 0) / 2
+      })
+    const refused = (why: string) => {
+      deleting.row({ key: file, at: 'failed', phase: 'failed', part: undefined, note: why })
+      return { file, size, bin: null, why }
     }
     try {
-      const camera = await computeFileId(file, (read) =>
-        said(file, 'checking', size > 0 ? (read / size) * 0.5 : 0)
-      )
-      if (!onBoard.has(camera) && !(await binned(file, size)))
+      const id = await computeFileId(file, (read) => half('checking', read))
+      if (!onBoard.has(id) && !(await binned(file, size)))
         return refused(`${name} is neither on the board nor in the bin — copy it and scan first`)
-      said(file, 'checked', 0.5)
-      return await afterTheOthers(async () => {
-        const mount = mountOf.get(file)!
-        const bin = path.join(trashDir, `camera-${cameraName(mount)}-${stamp}`)
-        said(file, 'moving', 0.5)
-        await moveFile(file, path.join(bin, path.relative(mount, file)), (copied) =>
-          said(file, 'moving', 0.5 + (size > 0 ? (copied / size) * 0.5 : 0.5))
+      deleting.row({ key: file, at: 'now', phase: 'checked', part: 0.5 })
+      await afterTheOthers(() => {
+        half('moving', 0)
+        return moveFile(file, path.join(bin, path.relative(mount, file)), (moved) =>
+          half('moving', moved)
         )
-        bins.add(bin)
-        said(file, 'done', 1)
-        return { file, size, went: true }
       })
+      deleting.row({ key: file, at: 'done', phase: 'done', part: undefined })
+      deleting.step()
+      return { file, size, bin, why: null }
     } catch (e) {
       return refused(`${name}: ${messageOf(e)}`)
     }
   }
-  deleting.rows(
-    paths.map((file) => ({ key: file, name: path.basename(file), size: sizes.get(file) ?? 0 }))
-  )
-  const outcomes = await mapWithLimit(paths, DELETING_PARALLEL, handle)
-  const went = outcomes.filter((o) => o.went)
-  const stayed = outcomes.filter((o) => !o.went)
+  deleting.rows(asked.map(({ file, name, size }) => ({ key: file, name, size })))
+  const outcomes = await mapWithLimit(asked, DELETING_PARALLEL, handle)
+  const went = outcomes.filter(({ bin }) => bin !== null)
+  const stayed = outcomes.flatMap(({ file, why }) => (why === null ? [] : [{ file, why }]))
   if (went.length === 0)
-    throw new Error(`Nothing was deleted: ${stayed.map((o) => o.why).join('; ')}.`)
+    throw new Error(`Nothing was deleted: ${stayed.map(({ why }) => why).join('; ')}.`)
   return {
     count: went.length,
-    bytes: went.reduce((n, o) => n + o.size, 0),
-    bins: [...bins],
-    stayed: stayed.map((o) => ({ file: o.file, why: o.why ?? '' })),
-    outcomes
+    bytes: went.reduce((n, { size }) => n + size, 0),
+    bins: [...new Set(went.flatMap(({ bin }) => bin ?? []))],
+    stayed
   }
 }
 
-const deleteFromCameras = async (
-  options: Omit<Parameters<typeof deleteNow>[0], 'deleting'> & { outputDir?: string }
-) => {
-  const { outputDir, paths } = options
+const deleteFromCameras = async ({
+  outputDir,
+  ...options
+}: Omit<Parameters<typeof deleteNow>[0], 'deleting'> & { outputDir?: string }) => {
+  const { mounts, paths } = options
   return inJob(
     {
       type: 'camera-delete',
-      label: cameraName(options.mounts?.[0] ?? paths[0]?.split('/DCIM/')[0] ?? ''),
+      label: cameraName(mounts?.[0] ?? paths[0]?.split('/DCIM/')[0] ?? ''),
       total: paths.length,
       ...(outputDir && paths.length > 0 ? { record: { kind: 'delete' as const, outputDir } } : {})
     },
-    async (deleting) => {
-      reading.clear()
-      const { outcomes: _outcomes, ...result } = await deleteNow({ ...options, deleting })
-      reading.clear()
-      return result
-    }
+    (deleting) => deleteNow({ ...options, deleting }).finally(() => reading.clear())
   )
 }
 
