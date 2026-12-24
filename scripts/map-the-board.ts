@@ -1,29 +1,12 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import * as url from 'node:url'
 import { mapOfTheBoard } from '../packages/skydock-scripts/src/boardMap'
 import { asMarkdown } from '../packages/skydock-scripts/src/boardMapPage'
+import { UPLOADED_LOCKED } from '../packages/skydock-scripts/src/fileStatus'
+import { FREED_LOCKED } from '../packages/skydock-scripts/src/montageNames'
 
-const repo = path.join(path.dirname(url.fileURLToPath(import.meta.url)), '..')
+const repo = path.join(import.meta.dirname, '..')
 const read = (file: string) => fs.readFileSync(path.join(repo, file), 'utf-8')
-
-const constantIn = (file: string, name: string) => {
-  const said = new RegExp(`const ${name}\\s*=\\s*\\n?\\s*'([^']*)'`).exec(read(file))
-  return said?.[1]
-}
-
-const known = Object.fromEntries(
-  (
-    [
-      ['EDIT_LOCKED', constantIn('packages/skydock-scripts/src/montageNames.ts', 'EDIT_LOCKED')],
-      ['FREED_LOCKED', constantIn('packages/skydock-scripts/src/montageNames.ts', 'FREED_LOCKED')],
-      [
-        'UPLOADED_LOCKED',
-        constantIn('packages/skydock-scripts/src/fileStatus.ts', 'UPLOADED_LOCKED')
-      ]
-    ] as const
-  ).flatMap(([name, said]) => (said ? [[name, said]] : []))
-)
 
 const map = mapOfTheBoard({
   args: read('web/app/routes/manifest/args.ts'),
@@ -35,7 +18,7 @@ const map = mapOfTheBoard({
       return null
     }
   },
-  known
+  known: { FREED_LOCKED, UPLOADED_LOCKED }
 })
 
 const page = asMarkdown(map)

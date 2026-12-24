@@ -2,9 +2,8 @@ import * as asar from '@electron/asar'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import * as url from 'node:url'
 
-const root = path.join(path.dirname(url.fileURLToPath(import.meta.url)), '..')
+const root = path.join(import.meta.dirname, '..')
 const archive = path.join(root, 'build', 'installers', 'linux-unpacked', 'resources', 'app.asar')
 const built = path.join(root, 'build', 'electron')
 

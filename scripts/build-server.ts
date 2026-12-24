@@ -1,10 +1,8 @@
 import { build } from 'esbuild'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import * as url from 'node:url'
 
-const here = path.dirname(url.fileURLToPath(import.meta.url))
-const web = path.join(here, '..', 'web')
+const web = path.join(import.meta.dirname, '..', 'web')
 const out = path.join(web, 'build', 'skydock-server.mjs')
 
 const app = path.join(web, 'build', 'server', 'index.js')
