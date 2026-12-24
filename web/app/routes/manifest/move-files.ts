@@ -1,39 +1,23 @@
-import { saveManifest, UPLOADED_LOCKED, messageOf } from '@skydock/scripts'
+import { UPLOADED_LOCKED } from '@skydock/scripts'
 import { moveFiles } from '../../../../packages/skydock-scripts/src/moveFiles'
-import { boardAnswer } from '../../helpers/manifest'
-import type { Intent } from './change'
+import { refuse, refuseFrozen } from './change'
+import type { Change } from './change'
 
 /* Files go from wherever they are into a jump, a new jump or a place — the one move a drag on the
    board and a drop from the computer both make (RULES, Jumps). */
-const moveFilesIntent: Intent = async ({
-  data,
-  manifest,
-  manifestPath,
-  frozen,
-  frozenFiles,
-  refuse,
-  refuseFrozen
-}) => {
-  const ids = new Set(data.fileIds ?? [])
-  if (ids.size === 0) return refuse('Select at least one file to move.')
-  if ([...ids].some((id) => frozenFiles.has(id))) return refuseFrozen()
-  if (frozen.has(data.targetGroupId ?? '')) return refuseFrozen()
-  if (manifest.files.some((f) => ids.has(f.id) && (f.uploaded || f.freed)))
-    return refuse(UPLOADED_LOCKED)
-  try {
-    await moveFiles(manifest, ids, {
-      targetGroupId: data.targetGroupId,
-      newGroup: data.newGroup,
-      montage: data.montage,
-      destination: data.destination,
-      name: data.name,
-      startsAt: data.anchorEpoch
-    })
-  } catch (e) {
-    return refuse(messageOf(e))
-  }
-  await saveManifest(manifestPath, manifest)
-  return boardAnswer(manifest)
+const moveFilesIntent: Change = async ({ data, manifest }) => {
+  const ids = new Set(data.fileIds)
+  if (ids.size === 0) refuse('Select at least one file to move.')
+  refuseFrozen(manifest, [...ids, data.targetGroupId])
+  if (manifest.files.some((f) => ids.has(f.id) && (f.uploaded || f.freed))) refuse(UPLOADED_LOCKED)
+  await moveFiles(manifest, ids, {
+    targetGroupId: data.targetGroupId,
+    newGroup: data.newGroup,
+    montage: data.montage,
+    destination: data.destination,
+    name: data.name,
+    startsAt: data.anchorEpoch
+  })
 }
 
 export { moveFilesIntent }

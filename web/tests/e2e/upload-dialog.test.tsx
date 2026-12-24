@@ -643,7 +643,10 @@ describe('a montage that is set as done', () => {
   })
 
   test('leaves the montages for Montages done, listed as kept on this machine', async () => {
-    const Stub = createRoutesStub([boardRoute(() => withDone(1_785_030_000))])
+    const Stub = createRoutesStub([
+      boardRoute(() => withDone(1_785_030_000)),
+      { path: '/api/remote-files', loader: () => ({ ok: false, reason: 'test' }) }
+    ])
     await render(createElement(Stub, { initialEntries: ['/'] }))
     const menu = page.getByRole('navigation', { name: 'Folders' })
 

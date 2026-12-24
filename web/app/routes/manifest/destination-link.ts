@@ -1,49 +1,29 @@
-import {
-  createShareLink,
-  ensureNasSession,
-  messageOf,
-  removeShareLink,
-  saveManifest,
-  shareLinkFor
-} from '@skydock/scripts'
-import { normalizeNasPath } from '../../../../packages/skydock-scripts/src/nas'
+import { changeBoard } from '@skydock/scripts'
+import type { Manifest } from '@skydock/scripts'
+import { normalizeNasPath, setShareLink } from '../../../../packages/skydock-scripts/src/nas'
 import { withinStorage } from '../../../../packages/skydock-scripts/src/storageFolder'
-import { boardAnswer } from '../../helpers/manifest'
-import { connectFirst } from './change'
+import { connectFirst, refuse } from './change'
 import type { Intent } from './change'
+
+const placeAt = ({ destinations = [] }: Manifest, folder: string) =>
+  destinations.find((d) => d.path && normalizeNasPath(d.path) === normalizeNasPath(folder))
 
 /* A destination's folder on the storage handed out by a link — made, or taken away — by hand: uploading
    into a destination gives it none. Taking one away leaves the folder and its files where they were
    (RULES, Principles). A link the storage already has is handed back rather than a second one made. */
-const destinationLink: Intent = async ({ data, manifestPath, latest, refuse }) => {
-  const session = await ensureNasSession()
-  if (!session || !data.link) return refuse(connectFirst())
+const destinationLink: Intent = async ({ data, manifest, manifestPath }) => {
+  const session = await connectFirst()
+  if (!data.link) refuse('Say which folder the link is for.')
   const { folder, make } = data.link
-  const board = await latest()
-  const place = (board.destinations ?? []).find(
-    (d) => d.path && normalizeNasPath(d.path) === normalizeNasPath(folder)
-  )
-  if (!place) return refuse('That is not a destination of this board.')
-  if (!withinStorage(board, session, `${folder}/x`))
-    return refuse('That folder is not one SkyDock delivers into.')
-  try {
-    const had = await shareLinkFor(session.hostname, session.sessionId, folder)
-    if (make) {
-      place.shareUrl =
-        had?.url ?? (await createShareLink(session.hostname, session.sessionId, folder))
-    } else {
-      if (had) {
-        if (!had.id) return refuse('The storage did not say which link that is.')
-        if (!(await removeShareLink(session.hostname, session.sessionId, had.id)))
-          return refuse('The storage would not take that link away.')
-      }
-      delete place.shareUrl
-    }
-  } catch (e) {
-    return refuse(messageOf(e))
-  }
-  await saveManifest(manifestPath, board)
-  return boardAnswer(board)
+  if (!placeAt(manifest, folder)) refuse('That is not a destination of this board.')
+  if (!withinStorage(manifest, session, `${folder}/x`))
+    refuse('That folder is not one SkyDock delivers into.')
+  const shareUrl = await setShareLink(session, folder, make)
+  const { board } = await changeBoard(manifestPath, (saved) => {
+    const place = placeAt(saved, folder)
+    if (place) place.shareUrl = shareUrl
+  })
+  return { board }
 }
 
 export { destinationLink }

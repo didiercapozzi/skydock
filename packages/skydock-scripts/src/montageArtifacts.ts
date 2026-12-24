@@ -53,27 +53,10 @@ const secondsOf = (found: Awaited<ReturnType<typeof montageArtifacts>>) =>
       )
     : null
 
-type MontageLock = 'freed' | 'edit'
+const hasEdit = async (outputDir: string, group: ManifestGroup) =>
+  isNamedMontage(group) && (await montageArtifacts(outputDir, group)).edit
 
-const folderLock = async (outputDir: string, group: ManifestGroup) => {
-  if (!isNamedMontage(group)) return null
-  const found = await montageArtifacts(outputDir, group)
-  return found.edit ? 'edit' : null
-}
-
-const FROZEN_PARALLEL = 16
-
-const montageLocks = async (manifest: Manifest, outputDir: string) => {
-  const locks = await mapWithLimit(manifest.groups, FROZEN_PARALLEL, async (g) =>
-    g.freed ? ('freed' as const) : await folderLock(outputDir, g)
-  )
-  return new Map(
-    manifest.groups.flatMap((g, i) => {
-      const lock = locks[i]
-      return lock ? [[g.id, lock] as const] : []
-    })
-  )
-}
+const LOOKED_AT_ONCE = 16
 
 const editedShape = (group: ManifestGroup) =>
   JSON.stringify({
@@ -103,20 +86,18 @@ const factOf = (found: Awaited<ReturnType<typeof montageArtifacts>>) => ({
 
 const statMontageArtifacts = async (manifest: Manifest, outputDir: string) => {
   const named = manifest.groups.filter(isNamedMontage)
-  const founds = await mapWithLimit(named, FROZEN_PARALLEL, (g) => montageArtifacts(outputDir, g))
+  const founds = await mapWithLimit(named, LOOKED_AT_ONCE, (g) => montageArtifacts(outputDir, g))
   return Object.fromEntries(named.map((g, i) => [g.id, factOf(founds[i]!)]))
 }
 
 export {
   factOf,
   filmNameOf,
-  folderLock,
   FREED_LOCKED,
+  hasEdit,
   isNamedMontage,
-  montageLocks,
   sameEditedGroup,
   statMontageArtifacts,
   montageArtifacts,
   secondsOf
 }
-export type { MontageLock }

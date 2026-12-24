@@ -1,93 +1,67 @@
 import {
-  ensureNasSession,
+  busyWith,
+  changeBoard,
+  jumpsOfMontage,
   listRemoteFiles,
+  montageUploadKey,
   passengerName,
   pastCancelling,
-  planOf,
-  saveManifest,
-  earlierMontagesDirs,
-  montagesRemoteDir,
-  montageUploadKey,
-  busyWith,
-  jumpsOfMontage
+  planOf
 } from '@skydock/scripts'
-import { entryOfMontage, upsert } from '../../../../packages/skydock-scripts/src/montageIndex'
 import { uploadMontage } from '../../../../packages/skydock-scripts/src/uploadMontage'
-import { boardAnswer } from '../../helpers/manifest'
-import { connectFirst } from './change'
-import type { Change, Intent } from './change'
+import { connectFirst, refuse } from './change'
+import type { Intent } from './change'
 import { reportedUpload } from './progress'
-import type { UploadReport } from './progress'
-import { recordOnStorage } from './storage'
+import { recordMontage } from './storage'
 
 /* A montage goes up as its plan says — each item built once and sent to every destination it was put
    in — and the storage's own list of montages follows (RULES, Uploading a montage). */
-const sendMontage = async (
-  { data, manifest, manifestPath, outputDir, refuse, latest }: Change,
-  groupId: string | undefined
-) => {
-  const group = manifest.groups.find((g) => g.id === groupId)
-  if (!group) return refuse('Group not found.')
-  const jumps = jumpsOfMontage(manifest, outputDir, group.id)
-  const busy = busyWith({ groupIds: jumps }, ['process', 'render'])
+const uploadMontageIntent: Intent = async ({ data, manifest, manifestPath, outputDir }) => {
+  const group = manifest.groups.find((g) => g.id === data.groupId) ?? refuse('Group not found.')
+  const groupIds = jumpsOfMontage(manifest, outputDir, group.id)
+  const busy = busyWith({ groupIds }, ['process', 'render'])
   if (busy === 'processing')
-    return refuse('This montage is being processed — upload it once that is done.')
+    refuse('This montage is being processed — upload it once that is done.')
   if (busy === 'rendering')
-    return refuse(
+    refuse(
       'Its film is being rendered — upload it once the render is done, or cancel the render to send the film as it was.'
     )
-  const session = await ensureNasSession()
-  if (!session) return refuse(connectFirst())
-  const key = montageUploadKey(group.id)
+  const session = await connectFirst()
   const label = passengerName(group.passenger)
-  const send = async (report: UploadReport) => {
-    const result = await uploadMontage({
-      outputDir,
-      manifest,
-      group,
-      session,
-      plan: planOf(data.plan),
-      onArchive: report.onArchive,
-      onCheck: report.onCheck,
-      onPlan: report.onPlan,
-      onProgress: report.onProgress
-    })
-    const saved = await latest()
-    const target = saved.groups.find((g) => g.id === group.id)
-    if (target)
-      target.uploaded = {
-        ...result.record,
-        shareUrl: result.record.shareUrl ?? target.uploaded?.shareUrl
-      }
-    report.done()
-    await saveManifest(manifestPath, saved)
-    return pastCancelling(async () => {
-      const listed = target ? entryOfMontage(target, montagesRemoteDir(saved, session)) : null
-      const listing = listed
-        ? await recordOnStorage(
-            session,
-            listed.dir,
-            (index) => upsert(index, listed.entry),
-            earlierMontagesDirs(saved)
-          )
-        : {}
-      const problems = [
-        result.originsProblem,
-        'storageProblem' in listing ? listing.storageProblem : undefined
-      ].filter(Boolean)
-      return {
-        ...(await boardAnswer(saved)),
-        ...listing,
-        ...(problems.length > 0 ? { storageProblem: problems.join('; ') } : {}),
-        remote: await listRemoteFiles(saved, session),
-        uploaded: result.uploaded,
-        skipped: result.skipped
-      }
-    })
-  }
-  return reportedUpload({ key, label, groupIds: jumps, outputDir, latest, refuse }, send)
+  return reportedUpload(
+    { key: montageUploadKey(group.id), label, groupIds, outputDir },
+    async (report) => {
+      const { record, uploaded, skipped, originsProblem } = await uploadMontage({
+        outputDir,
+        manifest,
+        group,
+        session,
+        plan: planOf(data.plan),
+        ...report.hears
+      })
+      const { board } = await changeBoard(manifestPath, ({ groups }) => {
+        const target = groups.find((g) => g.id === group.id)
+        if (target)
+          target.uploaded = { ...record, shareUrl: record.shareUrl ?? target.uploaded?.shareUrl }
+      })
+      report.done()
+      return pastCancelling(async () => {
+        const { storageProblem, ...listing } = {
+          storageProblem: undefined,
+          ...(await recordMontage(session, board, group.id))
+        }
+        const problems = [originsProblem, storageProblem].filter(Boolean)
+        return {
+          board,
+          ...listing,
+          storageProblem: problems.join('; ') || undefined,
+          remote: await listRemoteFiles(board, session),
+          uploaded,
+          skipped
+        }
+      })
+    }
+  )
 }
-
-const uploadMontageIntent: Intent = (change) => sendMontage(change, change.data.groupId)
 
 export { uploadMontageIntent }

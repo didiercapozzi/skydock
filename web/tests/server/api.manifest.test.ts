@@ -1137,6 +1137,22 @@ describe('changes made on the board', () => {
       expect(saved?.files[0]?.moments?.opening).toBe(95.5)
     })
 
+    it('stays where it was put when another clip’s is moved at the same moment', async () => {
+      const moments = { exit: 38, opening: 94 }
+      await writeManifest([
+        group({ id: 'g1', files: [file({ id: 'a', moments }), file({ id: 'b', moments })] })
+      ])
+
+      await Promise.all(
+        ['a', 'b'].map((id) =>
+          send({ intent: 'set-moment', fileIds: [id], moment: { which: 'exit', seconds: 40 } })
+        )
+      )
+
+      const saved = await loadManifestAsync(path.join(tmpDir, 'manifest.json'))
+      expect(saved?.files.map((f) => f.moments?.exit)).toEqual([40, 40])
+    })
+
     it('is refused where it would put the jump out of order', async () => {
       await marked()
 

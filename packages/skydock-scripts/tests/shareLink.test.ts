@@ -1,10 +1,17 @@
 // @vitest-environment node
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { jsonResponse, stubFetch } from './fixtures'
-import { createShareLink, ensureShareLink, removeShareLink, shareLinkFor } from '../src/nas'
+import {
+  createShareLink,
+  ensureShareLink,
+  removeShareLink,
+  setShareLink,
+  shareLinkFor
+} from '../src/nas'
 
 const HOST = 'https://nas.local:5001'
 const CLIP = '/SkyDock/Yverdon/yverdon_20260920_100250.mp4'
+const session = { hostname: HOST, username: 'capo', sessionId: 'sid' }
 
 type Link = { id: string; url: string; path: string; status?: string }
 
@@ -93,5 +100,33 @@ describe('a link taken away', () => {
     stubFetch(() => jsonResponse({ success: false, error: { code: 408 } }))
 
     expect(await removeShareLink(HOST, 'sid', 'L1')).toBe(false)
+  })
+})
+
+describe('a link made or taken away', () => {
+  const live = { id: 'L1', url: '/sharing/abc', path: CLIP, status: 'valid' }
+
+  it('is the one the storage already has, or a new one', async () => {
+    const storage = storageWith([live])
+
+    expect(await setShareLink(session, CLIP, true)).toBe(`${HOST}/sharing/abc`)
+    expect(await setShareLink(session, '/SkyDock/Yverdon', true)).toBe(`${HOST}/sharing/new`)
+    expect(storage.links()).toHaveLength(2)
+  })
+
+  it('is gone from the storage once taken away, and there is nothing to do when it had none', async () => {
+    const storage = storageWith([live])
+
+    expect(await setShareLink(session, CLIP, false)).toBeUndefined()
+    expect(await setShareLink(session, CLIP, false)).toBeUndefined()
+    expect(storage.links()).toEqual([])
+  })
+
+  it('is not said to be gone when the storage does not say what links it has', async () => {
+    stubFetch(() => jsonResponse({ success: false, error: { code: 408 } }))
+
+    await expect(setShareLink(session, CLIP, false)).rejects.toThrow(
+      'would not list its share links'
+    )
   })
 })

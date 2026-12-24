@@ -629,6 +629,20 @@ const removeShareLink = async (host: string, sid: string, id: string) => {
 const ensureShareLink = async (host: string, sid: string, remotePath: string) =>
   (await findShareLink(host, sid, remotePath)) ?? (await createShareLink(host, sid, remotePath))
 
+const setShareLink = async (
+  { hostname: host, sessionId: sid }: NasSession,
+  remotePath: string,
+  make: boolean
+) => {
+  if (make) return ensureShareLink(host, sid, remotePath)
+  const links = liveShareLinks(host, await listShareLinks(host, sid))
+  const link = links.get(normalizeNasPath(remotePath))
+  if (!link) return
+  if (!link.id) throw new Error('The storage did not say which link that is.')
+  if (!(await removeShareLink(host, sid, link.id)))
+    throw new Error('The storage would not take that link away.')
+}
+
 type DsmAuth = {
   login: (config: DsmConfig) => Promise<{ sid: string; deviceId?: string }>
   validate: (host: string, sid: string) => Promise<boolean>
@@ -778,6 +792,7 @@ export {
   refreshStoredSession,
   removeShareLink,
   saveNasSession,
+  setShareLink,
   shareLinkFor,
   StorageUnreadable
 }

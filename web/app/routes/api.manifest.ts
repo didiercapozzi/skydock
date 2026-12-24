@@ -1,16 +1,19 @@
 import {
+  changeBoard,
   flushBoardChanges,
   getManifestPath,
   getOutputDir,
-  readRecordAsync,
-  RECORD_UNREADABLE
+  messageOf,
+  openBoard
 } from '@skydock/scripts'
+import type { Manifest } from '@skydock/scripts'
 import type { Route } from './+types/api.manifest'
 import { createValidatedFormAction } from '../../../packages/ui/forms/server'
+import { boardAnswer } from '../helpers/manifest'
 import { actionArgs } from './manifest/args'
 import type { ActionData } from './manifest/args'
-import { changeOn } from './manifest/change'
-import type { Intent } from './manifest/change'
+import { Refused } from './manifest/change'
+import type { Change, Intent } from './manifest/change'
 import { freeDropzoneIntent } from './manifest/free-dropzone'
 import { freeMontageIntent } from './manifest/free-montage'
 import { imported } from './manifest/imported'
@@ -47,63 +50,81 @@ import { cancelUpload, uploadWait } from './manifest/upload-wait'
 import { sendFilesIntent } from './manifest/send-files'
 import { uploadMontageIntent } from './manifest/upload-montage'
 
-const intents: Record<ActionData['intent'], Intent> = {
+const changes = {
   'save-groups': saveGroups,
   'merge-groups': mergeGroupsIntent,
-  'play-file': playFile,
-  'copy-back': copyBackIntent,
-  'bring-back': bringBackIntent,
-  'from-bin': fromBinIntent,
-  process: processIntent,
-  'cancel-process': cancelProcess,
-  'upload-group': uploadGroup,
-  'upload-wait': uploadWait,
-  'cancel-upload': cancelUpload,
-  'cancel-render': cancelRender,
-  'upload-montage': uploadMontageIntent,
-  'send-files': sendFilesIntent,
   'shift-group-time': shiftGroupTime,
   'retime-file': retimeFileIntent,
   'gather-files-time': gatherFilesTime,
   'set-moment': setMomentIntent,
   'reset-moments': resetMomentsIntent,
-  'redo-moments': redoMomentsIntent,
   'move-files': moveFilesIntent,
-  'delete-jump': deleteJumpIntent,
-  'mark-done': markDone,
-  'open-folder': openMontageFolder,
-  'remove-destination': removeDestinationIntent,
-  'regroup-loose': regroupLoose,
-  'trash-unsorted': trashUnsortedIntent,
-  'reset-montage': resetMontageIntent,
-  'start-edit-again': startEditAgainIntent,
-  'delete-montage': deleteMontageIntent,
-  'free-montage': freeMontageIntent,
-  'free-dropzone': freeDropzoneIntent,
-  imported,
-  'mark-emailed': markEmailed,
-  'montage-link': montageLink,
-  'destination-link': destinationLink,
   'copy-files': copyFilesIntent,
   'make-montage': makeMontageIntent,
+  'delete-jump': deleteJumpIntent,
+  'remove-destination': removeDestinationIntent,
+  'regroup-loose': regroupLoose,
   'reset-fresh': resetFreshIntent,
+  'reset-montage': resetMontageIntent,
+  'delete-montage': deleteMontageIntent,
+  'start-edit-again': startEditAgainIntent,
+  'mark-done': markDone
+} satisfies Partial<Record<ActionData['intent'], Change>>
+
+const intents = {
+  'look-at-board': lookAtBoard,
   'camera-copied': cameraCopied,
-  'look-at-board': lookAtBoard
+  imported,
+  'play-file': playFile,
+  'open-folder': openMontageFolder,
+  'redo-moments': redoMomentsIntent,
+  'copy-back': copyBackIntent,
+  'bring-back': bringBackIntent,
+  'from-bin': fromBinIntent,
+  'trash-unsorted': trashUnsortedIntent,
+  process: processIntent,
+  'cancel-process': cancelProcess,
+  'cancel-render': cancelRender,
+  'upload-group': uploadGroup,
+  'upload-montage': uploadMontageIntent,
+  'send-files': sendFilesIntent,
+  'upload-wait': uploadWait,
+  'cancel-upload': cancelUpload,
+  'free-montage': freeMontageIntent,
+  'free-dropzone': freeDropzoneIntent,
+  'mark-emailed': markEmailed,
+  'montage-link': montageLink,
+  'destination-link': destinationLink
+} satisfies Record<Exclude<ActionData['intent'], keyof typeof changes>, Intent>
+
+const isChange = (intent: ActionData['intent']): intent is keyof typeof changes => intent in changes
+
+const answerOf = async (data: ActionData) => {
+  const outputDir = getOutputDir()
+  const manifestPath = getManifestPath(outputDir)
+  const asked = (manifest: Manifest) => ({ data, manifest, manifestPath, outputDir })
+  const { intent } = data
+  if (isChange(intent)) {
+    const change: Change = changes[intent]
+    const { board, answer } = await changeBoard(manifestPath, (manifest) => change(asked(manifest)))
+    return { ...(await boardAnswer(board)), ...answer }
+  }
+  await flushBoardChanges(manifestPath)
+  const answer: Intent = intents[intent]
+  const { board, ...said } = (await answer(asked(await openBoard(manifestPath)))) ?? {}
+  return { ...(await boardAnswer(board ?? (await openBoard(manifestPath)))), ...said }
 }
 
 const action = createValidatedFormAction<Route.ActionArgs>()({
   schema: actionArgs,
   handler: async ({ data, errors }) => {
-    const refuse = (message: string) => {
-      errors.addGlobalError(message)
+    try {
+      return await answerOf(data)
+    } catch (e) {
+      if (!(e instanceof Refused)) console.warn(`[Board] ${data.intent} was not done:`, e)
+      errors.addGlobalError(messageOf(e))
       return errors.toResponse(422)
     }
-    const manifestPath = getManifestPath(getOutputDir())
-    await flushBoardChanges(manifestPath)
-    const { manifest, unreadable } = await readRecordAsync(manifestPath)
-    if (!manifest)
-      return refuse(unreadable ? RECORD_UNREADABLE : 'No manifest found. Run a scan first.')
-    return intents[data.intent](await changeOn(manifest, data, refuse))
   }
 })
 

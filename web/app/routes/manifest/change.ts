@@ -1,67 +1,49 @@
-import {
-  getManifestPath,
-  montageLocks,
-  getOutputDir,
-  loadManifestAsync,
-  busySaid,
-  busyWith,
-  idsOf,
-  FREED_LOCKED
-} from '@skydock/scripts'
-import type { BoardAnswer, BusyScope, Manifest, MontageLock } from '@skydock/scripts'
-import type { FormResult } from '../../../../packages/ui/forms/types'
-import type { ActionData, actionArgs } from './args'
+import { busySaid, busyWith, ensureNasSession, FREED_LOCKED } from '@skydock/scripts'
+import type { BoardAnswer, BusyScope, Manifest } from '@skydock/scripts'
+import type { ActionData } from './args'
 
-type Refusal = FormResult<typeof actionArgs>
+type Asked = { data: ActionData; manifest: Manifest; manifestPath: string; outputDir: string }
 
-type Change = {
-  data: ActionData
-  manifest: Manifest
-  manifestPath: string
-  outputDir: string
-  locks: Map<string, MontageLock>
-  frozen: Set<string>
-  frozenFiles: Set<string>
-  refuse: (message: string) => Refusal
-  refuseFrozen: () => Refusal
-  refuseBusy: (scope: BusyScope) => Refusal | null
-  latest: () => Promise<Manifest>
+type Said = Partial<BoardAnswer>
+
+type Change = (asked: Asked) => Said | void | Promise<Said | void>
+
+type IntentAnswer = (Said & { board?: Manifest }) | void
+
+type Intent = (asked: Asked) => IntentAnswer | Promise<IntentAnswer>
+
+class Refused extends Error {}
+
+const refuse: (message: string) => never = (message) => {
+  throw new Refused(message)
 }
 
-type Intent = (change: Change) => Promise<BoardAnswer | Refusal> | BoardAnswer | Refusal
+const refuseFrozen = ({ groups }: Manifest, ids: Iterable<string | undefined>) => {
+  const asked = new Set(ids)
+  if (groups.some((g) => g.freed && (asked.has(g.id) || g.files.some((f) => asked.has(f.id)))))
+    refuse(FREED_LOCKED)
+}
 
-const changeOn = async (
-  manifest: Manifest,
-  data: ActionData,
-  refuse: (message: string) => Refusal
-) => {
-  const outputDir = getOutputDir()
-  const locks = await montageLocks(manifest, outputDir)
-  const frozen = new Set([...locks].flatMap(([id, lock]) => (lock === 'freed' ? [id] : [])))
-  const frozenFiles = new Set(
-    manifest.groups.filter((g) => frozen.has(g.id)).flatMap((g) => idsOf(g.files))
-  )
-  return {
-    data,
-    manifest,
-    manifestPath: getManifestPath(outputDir),
-    outputDir,
-    locks,
-    frozen,
-    frozenFiles,
-    refuse,
-    refuseFrozen: () => refuse(FREED_LOCKED),
-    refuseBusy: (scope: BusyScope) => {
-      const busy = busyWith(scope)
-      return busy ? refuse(busySaid(busy)) : null
-    },
-    latest: async () => (await loadManifestAsync(getManifestPath(outputDir))) ?? manifest
-  }
+const refuseBusy = (scope: BusyScope) => {
+  const busy = busyWith(scope)
+  if (busy) refuse(busySaid(busy))
+}
+
+const scopeOf = ({ groupId, groupIds, destination }: ActionData) => {
+  const asked = groupIds ?? (groupId ? [groupId] : [])
+  return { groupIds: asked.length > 0 ? asked : undefined, destination }
+}
+
+const theFile = ({ data, manifest }: Asked, one: string) => {
+  const [id, ...others] = data.fileIds ?? []
+  if (!id || others.length > 0) refuse(one)
+  return manifest.files.find((f) => f.id === id) ?? refuse('That file is no longer on the board.')
 }
 
 /* what is said when the storage is needed and not connected, and why it is needed where that helps */
-const connectFirst = (because?: string) =>
-  `Connect the storage first${because ? ` — ${because}` : ''}.`
+const connectFirst = async (because?: string) =>
+  (await ensureNasSession()) ??
+  refuse(`Connect the storage first${because ? ` — ${because}` : ''}.`)
 
-export { changeOn, connectFirst }
-export type { Change, Intent, Refusal }
+export { connectFirst, refuse, Refused, refuseBusy, refuseFrozen, scopeOf, theFile }
+export type { Asked, Change, Intent }

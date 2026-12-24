@@ -38,18 +38,24 @@ const renameEditedMontage = async ({
   files: ManifestFile[]
 }) => {
   if (!hasCompletePassenger(after.passenger))
-    return 'A montage with an edit keeps a name — start the edit again to take its name away.'
+    throw new Error(
+      'A montage with an edit keeps a name — start the edit again to take its name away.'
+    )
   const from = getGroupProcessedDir(outputDir, before)
   const to = getGroupProcessedDir(outputDir, after)
-  if (from.dir === to.dir && from.baseName === to.baseName) return null
+  if (from.dir === to.dir && from.baseName === to.baseName) return
   const ids = sharing.map((g) => g.id)
   const busy = busyWith({ groupIds: ids })
-  if (busy === 'rendering') return 'Its film is being rendered — rename it once the render is done.'
-  if (busy === 'uploading') return 'It is being uploaded — rename it once the upload is done.'
-  if (busy) return 'It is being processed — rename it once that is done.'
+  if (busy === 'rendering')
+    throw new Error('Its film is being rendered — rename it once the render is done.')
+  if (busy === 'uploading')
+    throw new Error('It is being uploaded — rename it once the upload is done.')
+  if (busy) throw new Error('It is being processed — rename it once that is done.')
   const sameFolder = from.dir.toLowerCase() === to.dir.toLowerCase()
   if (!sameFolder && (await pathExists(to.dir)))
-    return `There is already a montage folder called ${path.basename(to.dir)} — choose another name.`
+    throw new Error(
+      `There is already a montage folder called ${path.basename(to.dir)} — choose another name.`
+    )
 
   const editPath = editPathOf(outputDir, before)
   const { edit } = await readOrSetAside(outputDir, editPath)
@@ -85,7 +91,6 @@ const renameEditedMontage = async ({
     made.path = path.join(to.dir, path.dirname(rest), renamed(path.basename(rest)))
     delete file.uploaded
   }
-  return null
 }
 
 export { renamedAs, renameEditedMontage }

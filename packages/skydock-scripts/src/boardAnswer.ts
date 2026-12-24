@@ -71,6 +71,7 @@ const boardAnswerSchema = z.object({
   scan: scanResultSchema.optional(),
   freed: z.object({ bytes: z.number(), files: z.number(), groupId: z.string() }).optional(),
   processCancelled: z.boolean().optional(),
+  renderCancelled: z.boolean().optional(),
   uploadCancelled: z.boolean().optional(),
   freedPlace: z
     .object({ place: z.string(), bytes: z.number(), files: z.number(), kept: z.number() })

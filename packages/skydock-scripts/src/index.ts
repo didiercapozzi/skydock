@@ -41,10 +41,13 @@ import {
   turnedSize,
   withRatio
 } from './frameCrop'
+import { nowSeconds } from './lib/clock'
 import {
+  changeBoard,
   flushAllBoardChanges,
   flushBoardChanges,
   loadManifestAsync,
+  openBoard,
   readRecordAsync,
   RECORD_UNREADABLE,
   saveManifest,
@@ -97,15 +100,12 @@ import { stopTools } from './tools'
 import { scanMedia } from './scan'
 import {
   filmNameOf,
-  folderLock,
   FREED_LOCKED,
   isNamedMontage,
   montageArtifacts,
-  montageLocks,
   sameEditedGroup,
   statMontageArtifacts
 } from './montageArtifacts'
-import type { MontageLock } from './montageArtifacts'
 import {
   DEFAULT_PLAN,
   itemsFrom,
@@ -274,11 +274,9 @@ export {
   goneSent,
   groupsInScope,
   hasCompletePassenger,
-  folderLock,
   saveUploadedFiles,
   FREED_LOCKED,
   montageArtifacts,
-  montageLocks,
   importOutcomeSchema,
   isoDay,
   isQuarterTurn,
@@ -295,6 +293,9 @@ export {
   loadManifestAsync,
   readRecordAsync,
   RECORD_UNREADABLE,
+  changeBoard,
+  openBoard,
+  nowSeconds,
   flushAllBoardChanges,
   flushBoardChanges,
   lostOf,
@@ -383,6 +384,5 @@ export type {
   MontageEntry,
   MontageLost,
   MontageFact,
-  MontageLock,
   UploadItem
 }

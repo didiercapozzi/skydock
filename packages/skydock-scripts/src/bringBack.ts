@@ -75,14 +75,12 @@ const bringBack = async ({
   manifest,
   session,
   fileId,
-  latest = () => manifest,
   onStart,
   onBytes
 }: {
   manifest: Manifest
   session: NasSession
   fileId: string
-  latest?: () => Manifest | Promise<Manifest>
   onStart?: (name: string, size: number) => void
   onBytes?: (landed: number, total: number) => void
 }) => {
@@ -97,8 +95,8 @@ const bringBack = async ({
   await fetchNasFile(session.hostname, session.sessionId, sent.remotePath, entry.path, onBytes)
   const id = await computeFileId(entry.path)
   const { size } = await stat(entry.path)
-  const board = restored(await latest(), fileId, { id, size })
-  return { filename: entry.filename, original: id === fileId, size, board }
+  restored(manifest, fileId, { id, size })
+  return { filename: entry.filename, original: id === fileId, size, found: { id, size } }
 }
 
 export { bringBack, restored }

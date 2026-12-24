@@ -1,7 +1,5 @@
-import { job, runUpload, UploadCancelled } from '@skydock/scripts'
+import { job, messageOf, runUpload, UploadCancelled } from '@skydock/scripts'
 import type { UploadItem } from '@skydock/scripts'
-import { boardAnswer } from '../../helpers/manifest'
-import type { Change } from './change'
 import type { ArchiveProgress } from '../../../../packages/skydock-scripts/src/archive'
 import type {
   CheckProgress,
@@ -31,23 +29,21 @@ const rowOf = (item: UploadItem) => ({
   ...(item.state === 'taken' ? { note: 'taken' } : {})
 })
 
-const uploadReporter = ({
-  label,
-  outputDir,
-  groupIds = [],
-  destinations = []
-}: {
+type Sending = {
+  key: string
   label: string
+  groupIds: string[]
+  destination?: string
   outputDir: string
-  groupIds?: string[]
-  destinations?: string[]
-}) => {
+}
+
+const uploadReporter = ({ label, groupIds, destination, outputDir }: Sending) => {
   const sending = job({
     type: 'upload',
     label,
     total: 0,
     record: { kind: 'upload', outputDir },
-    scope: { groupIds, destinations }
+    scope: { groupIds, destinations: destination ? [destination] : [] }
   })
   sending.phase('checking')
   const items = new Map<string, UploadItem>()
@@ -60,7 +56,7 @@ const uploadReporter = ({
     for (const item of items.values())
       if (item.state === from && item.key !== but) put({ ...item, state: to, part: undefined })
   }
-  return {
+  const hears = {
     onArchive: (archive: ArchiveProgress & { name: string }) => {
       const key = `zip:${archive.name}`
       settle('zipping', 'zipped', key)
@@ -112,7 +108,10 @@ const uploadReporter = ({
         state: whole ? 'sent' : 'sending',
         part: whole ? undefined : p.totalBytes > 0 ? p.bytesUploaded / p.totalBytes : 0
       })
-    },
+    }
+  }
+  return {
+    hears,
     done: () => {
       settle('sending', 'sent')
       sending.finish()
@@ -131,37 +130,22 @@ const uploadReporter = ({
 
 type UploadReport = ReturnType<typeof uploadReporter>
 
-const reportedUpload = async <T>(
-  {
-    key,
-    label,
-    groupIds,
-    outputDir,
-    latest,
-    refuse
-  }: { key: string; label: string; groupIds: string[] } & Pick<
-    Change,
-    'outputDir' | 'latest' | 'refuse'
-  >,
-  send: (report: UploadReport) => Promise<T>
-) => {
+const reportedUpload = async <T>(sending: Sending, send: (report: UploadReport) => Promise<T>) => {
   try {
-    return await runUpload({ key, label, groupIds }, async () => {
-      const report = uploadReporter({ label, outputDir, groupIds })
+    return await runUpload(sending, async () => {
+      const report = uploadReporter(sending)
       try {
         return await send(report)
-      } catch (err) {
-        if (err instanceof UploadCancelled) report.cancelled()
-        else report.failed(err instanceof Error ? err.message : 'Upload failed.')
-        throw err
+      } catch (e) {
+        if (e instanceof UploadCancelled) report.cancelled()
+        else report.failed(messageOf(e))
+        throw e
       }
     })
-  } catch (err) {
-    if (err instanceof UploadCancelled)
-      return { ...(await boardAnswer(await latest())), uploadCancelled: true }
-    return refuse(err instanceof Error ? err.message : 'Upload failed.')
+  } catch (e) {
+    if (e instanceof UploadCancelled) return { uploadCancelled: true }
+    throw e
   }
 }
 
-export { reportedUpload, uploadReporter }
-export type { UploadReport }
+export { reportedUpload }
