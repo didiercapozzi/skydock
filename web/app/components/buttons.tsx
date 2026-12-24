@@ -140,4 +140,10 @@ const Seg = <T extends string>({
   </span>
 )
 
-export { Danger, Go, Mini, Seg, ToBin }
+const Key = ({ children }: { children: React.ReactNode }) => (
+  <kbd className='rounded-corner bg-well px-1.5 font-sans text-micro leading-4 font-semibold text-ink-3'>
+    {children}
+  </kbd>
+)
+
+export { Danger, Go, Key, Mini, Seg, ToBin }

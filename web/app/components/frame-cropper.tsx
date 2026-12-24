@@ -56,7 +56,7 @@ const FrameCropper = ({
   crop: FrameCrop
   ratio: number | null
   frame: { width: number; height: number }
-  onChange: (crop: FrameCrop) => void
+  onChange?: (crop: FrameCrop) => void
 }) => {
   const box = useRef<HTMLDivElement>(null)
   const [dragging, setDragging] = useState<Handle | null>(null)
@@ -78,7 +78,7 @@ const FrameCropper = ({
   }
 
   const move = (e: React.PointerEvent) => {
-    if (!dragging) return
+    if (!dragging || !onChange) return
     const point = at(e)
     if (!point) return
     if (dragging === 'move') {
@@ -102,7 +102,7 @@ const FrameCropper = ({
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={end}
-      className='absolute inset-0 touch-none select-none'>
+      className={`absolute inset-0 touch-none select-none ${onChange ? '' : 'pointer-events-none'}`}>
       <div className='pointer-events-none absolute inset-0 bg-veil/55' />
       <div
         role='presentation'
@@ -116,15 +116,16 @@ const FrameCropper = ({
         }}
         className='absolute cursor-move rounded-corner border-2 border-white'>
         <div className='absolute inset-0 rounded-corner bg-transparent backdrop-brightness-[1.8]' />
-        {HANDLES.map(({ corner, style }) => (
-          <span
-            key={corner}
-            role='presentation'
-            aria-label={t`Resize ${corner}`}
-            onPointerDown={start(corner)}
-            className={`absolute h-2.5 w-2.5 rounded-corner bg-white shadow-ring-stage ${style}`}
-          />
-        ))}
+        {onChange &&
+          HANDLES.map(({ corner, style }) => (
+            <span
+              key={corner}
+              role='presentation'
+              aria-label={t`Resize ${corner}`}
+              onPointerDown={start(corner)}
+              className={`absolute h-2.5 w-2.5 rounded-corner bg-white shadow-ring-stage ${style}`}
+            />
+          ))}
       </div>
     </div>
   )

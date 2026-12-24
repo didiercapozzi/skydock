@@ -2,16 +2,15 @@ import { plural, t } from '@lingui/core/macro'
 import { useState } from 'react'
 import { binAnswerSchema } from '../../../packages/skydock-scripts/src/binEntry'
 import type { BinAnswer, BinBatch } from '../../../packages/skydock-scripts/src/binEntry'
-import { isVideoFile } from '@skydock/scripts/client'
 import { routingEngine } from '../helpers/routing'
 import { usePicked } from '../hooks/usePicked'
 import { useLoaded } from '../hooks/useLoaded'
 import { Go } from './buttons'
 import { Empty, Looking, Problem } from './blurbs'
-import { FileGroup, FileRow, Thumb } from './file-row'
+import { FileGroup, FileRow, FileThumb, pickLabel } from './file-row'
 import { Icon } from './icons'
 import { Spacer } from './modal'
-import { dateLabel, formatSize, getThumbUrl, hhmm } from './utils'
+import { dateLabel, formatSize, hhmm } from './utils'
 
 const fromWhere = (batch: BinBatch) => {
   const camera = batch.camera
@@ -31,8 +30,6 @@ const fromWhere = (batch: BinBatch) => {
             : t`Deleted from the camera`
           : batch.folder
 }
-
-const pickLabel = (name: string) => t`Pick ${name}`
 
 const BinFiles = ({
   stamp,
@@ -133,7 +130,7 @@ const BinFiles = ({
                 onClick={() => toggle(file.path)}
                 picked={picked.has(file.path)}
                 pick={{ label: pickLabel(file.name), onPick: () => toggle(file.path) }}
-                picture={<Thumb src={getThumbUrl(file.path, isVideoFile(file.path) ? 1 : 0, 64)} />}
+                picture={<FileThumb path={file.path} />}
                 name={file.name}
                 meta={
                   <span className='tabular-nums'>

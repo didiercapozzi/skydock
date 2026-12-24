@@ -1,5 +1,6 @@
 import { cameraWith, clipLength, speedOf } from './filmEditShape'
 import type { EditClip } from './filmEditShape'
+import { wrapped } from './sphere'
 
 const n = (value: number) => String(Math.round(value * 1000) / 1000)
 
@@ -23,8 +24,6 @@ const camera = (
     ['v_fov', verticalFov(fov, width, height)]
   ] as const
 
-const half = (angle: number) => ((angle + 540) % 360) - 180
-
 const reframeCommands = (
   clip: EditClip,
   { fps, width, height }: { fps: number; width: number; height: number }
@@ -33,9 +32,9 @@ const reframeCommands = (
     const at = image / fps
     const now = cameraWith(clip.reframe!, clip.follow, clip.start + (at + 1 / fps) * speedOf(clip))
     const lines = [
-      ['yaw', half(now.yaw)],
+      ['yaw', wrapped(now.yaw)],
       ['pitch', now.pitch],
-      ['roll', half(now.roll)],
+      ['roll', wrapped(now.roll)],
       ['h_fov', now.fov],
       ['v_fov', verticalFov(now.fov, width, height)]
     ] as const

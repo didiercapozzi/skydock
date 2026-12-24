@@ -7,9 +7,10 @@ import { BinFiles } from '../components/bin-files'
 import { Seg } from '../components/buttons'
 import { CameraBody } from '../components/camera-page'
 import { ComparisonDialog } from '../components/comparison-dialog'
+import type { Sides } from '../components/comparison-dialog'
 import { DeliveredList } from '../components/delivered-list'
 import { FileBrowser } from '../components/file-browser'
-import { lockReason } from '../components/file-list'
+import { lockReason } from '../components/file-status'
 import { Shell } from '../components/inspector'
 import { MontageBody, MontageStorage } from '../components/montage-view'
 import { Notice } from '../components/notice'
@@ -41,7 +42,9 @@ const PlacePage = ({ place }: { place: At }) => {
   const { fileId } = useParams()
   const folder = useFolder(place)
   const { groups, jump, look, looking, order, query } = folder
-  const [comparing, setComparing] = useState<[string, string] | null>(null)
+  const [asked, setAsked] = useState<Sides | null>(null)
+  const isHere = (jumpId: string) => groups.some(({ id }) => id === jumpId)
+  const comparing = asked && isHere(asked.left) && isHere(asked.right) ? asked : null
   const [lookIn, setLookIn] = useState<'local' | 'storage'>()
 
   const dropzone = place.kind === 'dz' ? place.name : undefined
@@ -216,7 +219,7 @@ const PlacePage = ({ place }: { place: At }) => {
                   : t`Nothing here yet. Drag a jump onto this folder, or drop files from the computer.`
             }
             onOpenFile={open}
-            onCompare={(left, right) => setComparing([left, right])}
+            onCompare={(left, right) => setAsked({ left, right })}
           />
         )}
       </PlacePane>
@@ -234,14 +237,14 @@ const PlacePage = ({ place }: { place: At }) => {
 
       {comparing && (
         <ComparisonDialog
-          groups={board.groups}
+          jumps={groups}
+          shown={comparing}
           labels={model.labels}
-          leftGroupId={comparing[0]}
-          rightGroupId={comparing[1]}
           statusOf={model.statusOf}
-          onClose={() => setComparing(null)}
+          onShow={setAsked}
+          onClose={() => setAsked(null)}
           onMerge={(leftId, rightId, anchorEpoch) => {
-            setComparing(null)
+            setAsked(null)
             selection.clear()
             void send({ intent: 'merge-groups', leftId, rightId, anchorEpoch })
           }}

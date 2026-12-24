@@ -1,137 +1,107 @@
-import { isVideoFile } from '@skydock/scripts/client'
+import { hasCompletePassenger, isVideoFile } from '@skydock/scripts/client'
 import type { ReframeKey } from '@skydock/scripts/client'
-import type { FrameCrop, Rotation } from '@skydock/scripts'
-import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
-import type { VideoRef } from '../components/preview-drawer'
-import type { ManifestFile, ManifestGroup } from '../components/types'
-import { placeHref } from '../helpers/places'
-import type { Place } from '../helpers/places'
+import type { FrameCrop, JumpMoments, Moment, Rotation } from '@skydock/scripts'
+import { useNavigate, useParams } from 'react-router'
+import { lockReason, shownStatus } from '../components/file-status'
+import type { ManifestFile } from '../components/types'
+import { placeFromParams, placeHref } from '../helpers/places'
 import { openFile } from '../helpers/previewWindow'
-import type { BoardView } from '../helpers/view'
+import { useSafeSearchParams } from '../helpers/routing'
+import type { Crop } from '../helpers/trim'
+import { boardViewSchema } from '../helpers/view'
+import { useBoard } from './useBoardModel'
+import type { Follow } from './useSnapshots'
+import { useStateOf } from './useStateOf'
 
-type CropRange = { cropStart: number | null; cropEnd: number | null }
-
-type Draft = CropRange & {
-  zoom: number
-  currentTime: number
-  duration: number
+type Draft = Crop & {
   frame: FrameCrop | null
   rotation: Rotation
-  snapshots: ReframeKey[]
-  follow: ManifestFile['follow']
+  currentTime: number
+  duration: number
+  moments: JumpMoments | null
 }
 
-const asItStands = (file: ManifestFile): Draft => ({
-  cropStart: file.cropStart ?? null,
-  cropEnd: file.cropEnd ?? null,
-  zoom: 1,
-  currentTime: file.cropStart ?? 0,
-  duration: 0,
-  frame: file.frame ?? null,
-  rotation: file.rotation ?? 0,
-  snapshots: file.reframe?.keys ?? [],
-  follow: file.follow ?? null
-})
-
-const reframeOf = (keys: ReframeKey[]) => (keys.length > 0 ? { keys } : null)
-
-const usePreview = ({
-  groups,
-  looseFiles,
-  place,
-  fileId,
-  view,
-  editFiles
-}: {
-  groups: ManifestGroup[]
-  looseFiles: ManifestFile[]
-  place: Place
-  fileId: string | undefined
-  view: BoardView
-  editFiles: (files: ManifestFile[]) => Promise<unknown>
-}) => {
+const usePreview = () => {
+  const { board, editFiles, statusContext } = useBoard()
+  const { groups, looseFiles, proxies, send } = board
   const goTo = useNavigate()
-  const [drafted, setDrafted] = useState<{ id: string } & Partial<Draft>>()
-  const video = useRef<VideoRef | null>(null)
+  const address = useParams()
+  const { searchParams: view } = useSafeSearchParams(boardViewSchema)
+  const [draft, setDraft] = useStateOf<Partial<Draft>>(address.fileId, {})
+  const edit = (next: Partial<Draft>) => setDraft((now) => ({ ...now, ...next }))
 
-  const has = ({ id }: ManifestFile) => id === fileId
+  const has = ({ id }: ManifestFile) => id === address.fileId
   const jump = groups.find(({ files }) => files.some(has))
   const files = jump?.files ?? looseFiles.filter(has)
   const index = files.findIndex(has)
   const file = files[index]
   if (!file) return null
 
-  const { id } = file
-  const draft = { ...asItStands(file), ...(drafted?.id === id ? drafted : {}) }
-  const { frame, rotation } = draft
-  const edit = (next: Partial<Draft>) =>
-    setDrafted((now) => ({ ...(now?.id === id ? now : {}), ...next, id }))
-
+  const { frame = file.frame ?? null, rotation = file.rotation ?? 0 } = draft
+  const { cropStart = file.cropStart ?? null, cropEnd = file.cropEnd ?? null } = draft
+  const moments = draft.moments ?? file.moments
+  const place = placeFromParams(address)
   const windowed = view.window === 'preview'
+  const context = statusContext(file)
+  const isVideo = isVideoFile(file.path)
+  const fileIds = [file.id]
   const step = (by: number) => () => {
     const next = files[index + by]
     if (next) openFile(goTo, place, next.id, view)
   }
+  const giveToJump = (kind: ManifestFile[], change: Partial<ManifestFile>) =>
+    void editFiles(kind.map((one) => ({ ...one, ...change })))
 
   return {
     windowed,
-    jump,
-    files,
+    files: files.map((one) => (one === file ? { ...file, moments } : one)),
     index,
-    file,
-    cropStart: draft.cropStart,
-    cropEnd: draft.cropEnd,
-    zoom: draft.zoom,
-    currentTime: draft.currentTime,
-    duration: draft.duration,
+    status: shownStatus(file, context),
+    proxy: proxies[file.path],
+    locked: lockReason(file, context),
+    montage: hasCompletePassenger(jump?.passenger),
+    cropStart,
+    cropEnd,
+    onCropChange: (crop: Crop) => edit(crop),
     frame,
-    rotation,
-    snapshots: draft.snapshots,
-    follow: draft.follow,
-    onCropChange: (range: CropRange) => edit(range),
-    onZoomChange: (zoom: number) => edit({ zoom }),
-    onDurationChange: (duration: number) => edit({ duration }),
     onFrameChange: (next: FrameCrop | null) => edit({ frame: next }),
-    onRotate: (next: Rotation) => edit({ rotation: next }),
-    onTime: (time: number) => {
-      if (draft.currentTime !== time) edit({ currentTime: time })
-    },
-    onSeek: (time: number) => {
-      edit({ currentTime: time })
-      video.current?.seek(time)
-    },
-    onVideoRef: (ref: VideoRef) => {
-      video.current = ref
-    },
-    onApply: async (range: CropRange) => {
-      const saved = await editFiles([
-        { ...file, ...range, frame, rotation, reframe: reframeOf(draft.snapshots) }
-      ])
-      return saved !== null
-    },
-    onSnapshotsChange: (snapshots: ReframeKey[]) => {
-      edit({ snapshots })
-      void editFiles([{ ...file, reframe: reframeOf(snapshots) }])
-    },
-    onFollowChange: (follow: Draft['follow']) => {
-      edit({ follow })
-      void editFiles([{ ...file, follow }])
-    },
     onFrameApplyToJump:
       jump &&
       (() =>
-        void editFiles(
-          files.filter(({ path }) => isVideoFile(path)).map((one) => ({ ...one, frame }))
+        giveToJump(
+          files.filter(({ path }) => isVideoFile(path)),
+          { frame }
         )),
+    rotation,
+    onRotate: (next: Rotation) => edit({ rotation: next }),
     onRotationApplyToJump:
       jump &&
       (() =>
-        void editFiles(
-          files
-            .filter(({ path }) => isVideoFile(path) === isVideoFile(file.path))
-            .map((one) => ({ ...one, rotation }))
+        giveToJump(
+          files.filter(({ path }) => isVideoFile(path) === isVideo),
+          { rotation }
         )),
+    currentTime: draft.currentTime ?? file.cropStart ?? 0,
+    duration: draft.duration ?? 0,
+    onSeek: (currentTime: number) => edit({ currentTime }),
+    onTime: (currentTime: number) => edit({ currentTime }),
+    onDurationChange: (duration: number) => edit({ duration }),
+    snapshots: file.reframe?.keys,
+    onSnapshotsChange: (keys: ReframeKey[]) =>
+      void editFiles([{ ...file, reframe: keys.length > 0 ? { keys } : null }]),
+    follow: file.follow,
+    onFollowChange: (follow: Follow | null) => void editFiles([{ ...file, follow }]),
+    onMomentChange: (which: Moment, seconds: number) =>
+      moments && edit({ moments: { ...moments, [which]: seconds } }),
+    onMomentDrop: async (which: Moment, seconds: number) => {
+      await send({ intent: 'set-moment', fileIds, moment: { which, seconds } })
+      edit({ moments: undefined })
+    },
+    onMomentsReset: () => void send({ intent: 'reset-moments', fileIds }),
+    onMomentsRedo: () => void send({ intent: 'redo-moments', fileIds }),
+    onPlayOutside: file.freed ? undefined : () => void send({ intent: 'play-file', fileIds }),
+    onApply: async () =>
+      (await editFiles([{ ...file, cropStart, cropEnd, frame, rotation }])) !== null,
     onPrevious: step(-1),
     onNext: step(1),
     onClose: () => {

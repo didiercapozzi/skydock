@@ -3,6 +3,7 @@ import {
   destinationSchema,
   manifestFileSchema,
   manifestGroupSchema,
+  MOMENTS,
   sendPlanSchema
 } from '@skydock/scripts/client'
 import { z } from 'zod'
@@ -99,7 +100,7 @@ const actionArgs = z.object({
   anchorEpoch: z.number().optional(),
   moment: z
     .object({
-      which: z.enum(['exit', 'opening', 'canopy', 'landing']),
+      which: z.enum(MOMENTS),
       seconds: z.number().min(0)
     })
     .optional(),

@@ -22,6 +22,7 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     plugins: [inertNodeModules()],
+    optimizeDeps: { include: ['react-dom/server'] },
     test: {
       include: ['tests/e2e/**/*.test.{ts,tsx}'],
       setupFiles: ['./tests/setup.ts'],

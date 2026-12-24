@@ -25,7 +25,6 @@ const Drawer = ({ file }: { file: typeof CLIP }) => {
     onNext: () => {},
     cropStart: null,
     cropEnd: null,
-    zoom: 1,
     currentTime: 0,
     duration: 10,
     onSeek: () => {},
@@ -33,9 +32,7 @@ const Drawer = ({ file }: { file: typeof CLIP }) => {
     onApply: () => {
       saved.rotation = rotation
     },
-    onZoomChange: () => {},
-    onDurationChange: () => {},
-    onVideoRef: () => {}
+    onDurationChange: () => {}
   })
 }
 

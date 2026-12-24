@@ -16,16 +16,25 @@ const bodySchema = z.discriminatedUnion('intent', [
   z.object({ intent: z.enum(['stop', 'pause', 'resume']), fileId: z.string() })
 ])
 
-type Following = {
-  asked: AbortController
-  held: { promise: Promise<void>; release: () => void } | null
+const pause = () => {
+  let release = () => {}
+  const promise = new Promise<void>((resolve) => (release = resolve))
+  return { promise, release }
 }
 
-declare global {
-  var skydockFollowing: Map<string, Following> | undefined
+type Following = { asked: AbortController; held?: ReturnType<typeof pause> }
+
+const following = new Map<string, Following>()
+
+const resume = (going: Following) => {
+  going.held?.release()
+  going.held = undefined
 }
 
-const following = () => (globalThis.skydockFollowing ??= new Map())
+const stop = (going: Following) => {
+  going.asked.abort()
+  resume(going)
+}
 
 const action = async ({ request }: Route.ActionArgs) => {
   const parsed = bodySchema.safeParse(await request.json())
@@ -33,28 +42,19 @@ const action = async ({ request }: Route.ActionArgs) => {
     return Response.json({ ok: false, error: 'Nothing to follow.' }, { status: 400 })
   const body = parsed.data
   if (body.intent !== 'start') {
-    const going = following().get(body.fileId)
-    if (body.intent === 'stop') {
-      going?.held?.release()
-      going?.asked.abort()
-    } else if (going && body.intent === 'pause' && !going.held) {
-      let release = () => {}
-      going.held = { promise: new Promise<void>((resolve) => (release = resolve)), release }
-    } else if (going && body.intent === 'resume') {
-      going.held?.release()
-      going.held = null
-    }
+    const going = following.get(body.fileId)
+    if (going && body.intent === 'pause') going.held ??= pause()
+    else if (going) (body.intent === 'stop' ? stop : resume)(going)
     return Response.json({ ok: true, paused: Boolean(going?.held) })
   }
   const manifest = await loadManifestAsync(getManifestPath(getOutputDir()))
   const file = manifest?.files.find((one) => one.id === body.fileId)
   if (!file) return Response.json({ ok: false, error: 'That file is not there.' }, { status: 404 })
-  if (following().has(body.fileId))
+  if (following.has(body.fileId))
     return Response.json({ ok: false, error: 'It is being followed already.' }, { status: 409 })
-  const going: Following = { asked: new AbortController(), held: null }
-  const asked = going.asked
-  following().set(body.fileId, going)
-  request.signal.addEventListener('abort', () => asked.abort(), { once: true })
+  const going: Following = { asked: new AbortController() }
+  following.set(body.fileId, going)
+  request.signal.addEventListener('abort', () => stop(going), { once: true })
   const lines = new TextEncoder()
   const stream = new ReadableStream({
     async start(controller) {
@@ -66,7 +66,7 @@ const action = async ({ request }: Route.ActionArgs) => {
           end: body.end ?? null,
           at: { yaw: body.yaw, pitch: body.pitch },
           size: body.size,
-          signal: asked.signal,
+          signal: going.asked.signal,
           hold: () => going.held?.promise,
           onStep: (step) => send({ step })
         })
@@ -74,13 +74,11 @@ const action = async ({ request }: Route.ActionArgs) => {
       } catch (e) {
         send({ done: { ok: false, error: messageOf(e) } })
       } finally {
-        following().delete(body.fileId)
+        following.delete(body.fileId)
         controller.close()
       }
     },
-    cancel() {
-      asked.abort()
-    }
+    cancel: () => stop(going)
   })
   return new Response(stream, { headers: { 'content-type': 'application/x-ndjson' } })
 }

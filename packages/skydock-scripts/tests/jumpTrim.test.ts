@@ -23,6 +23,10 @@ describe('trimming a clip to its jump', () => {
     expect(jumpTrim({ exit: 40 }, false, 120).cropEnd).toBe(120)
   })
 
+  it('drops the end it has when that end is before the exit', () => {
+    expect(jumpTrim({ exit: 40 }, false, 20)).toEqual({ cropStart: 40 - RUN_UP, cropEnd: null })
+  })
+
   it('runs to the clip’s own end when the clip stops sooner', () => {
     expect(jumpTrim({ exit: 40, landing: 209 }, false, null, 213.16).cropEnd).toBeNull()
   })

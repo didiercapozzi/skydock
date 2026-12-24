@@ -86,7 +86,7 @@ const montageSources = async (outputDir: string, group: ManifestGroup) => {
     if (seconds <= 0) return null
     const moments = file.moments ?? null
     const marks = moments
-      ? MOMENTS.flatMap(({ which }) => {
+      ? MOMENTS.flatMap((which) => {
           const second = moments[which]
           const at = second === undefined ? -1 : second - from
           return at >= 0 && at <= seconds ? [{ which, at }] : []

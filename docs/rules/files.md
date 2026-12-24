@@ -64,11 +64,13 @@ fast as it can be drawn and never left stuck when the pointer stops. Drag the en
 set the start and end at the playhead. The timeline zooms with the wheel up to ten times, and
 Reset brings it back to whole, shown only while it is zoomed; the playhead never leaves the clip. Either end on its own is a trim: an end with no start runs
 from the clip's beginning, a start with no end runs to the clip's end. Trimming moves no
-pixels: the clip is copied with its ends cut off, losing nothing.
+pixels: the clip is copied with its ends cut off, losing nothing. A trim always keeps half a
+second at least: an end dragged stops that far from the other, and a start set at the playhead after the end
+takes that end off, as an end set before the start takes that start off.
 
 **Trimming to the jump.** A clip whose exit was found (Where the jump is in a clip) is trimmed to its
 jump in one press: from the exit, with the second before it a cut is made from, to eight seconds after
-the landing, or its own end when it stops sooner — or to the end it had, when no landing was found. A jump's panel does it to every clip
+the landing, or its own end when it stops sooner — or to the end it had, when no landing was found and that end comes after the exit. A jump's panel does it to every clip
 in it at once; clips with no exit found keep their trim, and the board says how many that was.
 
 **Framing.** A mount, a strut or a finger in a corner is cut away by dragging a rectangle over the

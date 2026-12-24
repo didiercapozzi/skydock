@@ -1,186 +1,328 @@
 import { plural, t } from '@lingui/core/macro'
 import { startOfFiles } from '@skydock/scripts/client'
 import { useEffect, useRef, useState } from 'react'
-import { Go, Mini } from './buttons'
-import { FileRow, Thumb } from './file-row'
-import { Icon } from './icons'
-import { INPUT, Modal, Spacer } from './modal'
-import type { VideoRef } from './preview-drawer'
 import type { FileStatus } from '@skydock/scripts'
+import { WHOLE } from '../helpers/trim'
+import { Go, Mini } from './buttons'
+import { FileRow, FileThumb } from './file-row'
+import { Icon } from './icons'
+import type { IconName } from './icons'
+import { fromLocalInput, toLocalInput } from './jump-time'
+import { INPUT, Modal, Spacer } from './modal'
 import type { ManifestFile, ManifestGroup } from './types'
-import { VideoCropper } from './video-cropper'
 import {
   dateLabel,
   formatSize,
-  getPlaybackUrl,
   getGroupDate,
+  getPlaybackUrl,
   getThumbUrl,
   hhmm,
-  isVideoFile,
-  toDateInputValue
+  isVideoFile
 } from './utils'
+import { VideoCropper } from './video-cropper'
 
-const fullWhen = (epoch: number) => `${dateLabel(epoch)} ${hhmm(epoch)}`
+type Side = 'left' | 'right'
 
-const runOf = (files: ManifestGroup['files']) => {
-  const first = files[0]?.mtime ?? 0
-  const last = files[files.length - 1]?.mtime ?? 0
-  const sameDay = dateLabel(first) === dateLabel(last)
-  return `${fullWhen(first)} — ${sameDay ? hhmm(last) : fullWhen(last)}`
+type Sides = Record<Side, string>
+
+const OTHER = { left: 'right', right: 'left' } as const satisfies Record<Side, Side>
+
+const written = (epoch: number) => `${dateLabel(epoch)} ${hhmm(epoch)}`
+
+const spanOf = (files: ManifestFile[]) => {
+  const times = files.map(({ mtime }) => mtime)
+  const [first, last] = [Math.min(...times), Math.max(...times)]
+  return `${written(first)} — ${dateLabel(first) === dateLabel(last) ? hhmm(last) : written(last)}`
 }
 
-const ComparisonDialog = ({
-  groups,
-  labels,
-  leftGroupId,
-  rightGroupId,
-  statusOf,
-  onClose,
-  onMerge
+const Clip = ({ file }: { file: ManifestFile }) => {
+  const video = useRef<HTMLVideoElement>(null)
+  const [duration, setDuration] = useState(0)
+  const [time, setTime] = useState(0)
+  const [zoom, setZoom] = useState(1)
+  return (
+    <>
+      <video
+        ref={video}
+        controls
+        src={getPlaybackUrl(file)}
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+        className='h-50 max-w-full self-center rounded-corner bg-stage'
+      />
+      <VideoCropper
+        {...WHOLE}
+        readOnly
+        duration={Number.isFinite(duration) ? duration : 0}
+        currentTime={time}
+        zoom={zoom}
+        thumbSrc={(seek) => getThumbUrl(file.proxy ?? file.path, seek)}
+        onSeek={(to) => {
+          setTime(to)
+          if (video.current) video.current.currentTime = to
+        }}
+        onCropChange={() => {}}
+        onZoomChange={setZoom}
+      />
+    </>
+  )
+}
+
+const Turn = ({
+  icon,
+  label,
+  action,
+  onClick
 }: {
-  groups: ManifestGroup[]
-  labels: Map<string, string>
-  statusOf: (file: ManifestFile) => FileStatus
-  leftGroupId: string
-  rightGroupId: string
-  onClose: () => void
-  onMerge: (leftId: string, rightId: string, anchorEpoch: number) => void
+  icon: IconName
+  label: string
+  action: string
+  onClick: () => void
+}) => (
+  <button
+    type='button'
+    aria-label={label}
+    title={label}
+    data-action={action}
+    onClick={onClick}
+    className='grid h-7 w-7 place-items-center rounded-corner border border-line-strong bg-pane text-ink-2 hover:bg-well hover:text-ink'>
+    <Icon
+      name={icon}
+      size={15}
+    />
+  </button>
+)
+
+const JumpSide = ({
+  side,
+  jump: { files },
+  label,
+  place,
+  onTurn
+}: {
+  side: Side
+  jump: ManifestGroup
+  label: string
+  place: string
+  onTurn: (by: -1 | 1) => void
 }) => {
-  const [currentLeftId, setCurrentLeftId] = useState(leftGroupId)
-  const [currentRightId, setCurrentRightId] = useState(rightGroupId)
+  const list = useRef<HTMLDivElement>(null)
+  const [chosen, setChosen] = useState<string>()
+  const at = Math.max(
+    0,
+    files.findIndex(({ id }) => id === chosen)
+  )
+  const file = files[at]
+  const run = spanOf(files)
+  const position = at + 1
 
-  const leftGroup = groups.find((j) => j.id === currentLeftId) ?? groups[0]
-  const rightGroup = groups.find((j) => j.id === currentRightId) ?? groups[1]
-
-  const leftFileIndexDefault = 0
-  const rightFileIndexDefault = 0
-
-  const [leftFileIndex, setLeftFileIndex] = useState(leftFileIndexDefault)
-  const [rightFileIndex, setRightFileIndex] = useState(rightFileIndexDefault)
-
-  const [leftDuration, setLeftDuration] = useState(0)
-  const [leftCurrentTime, setLeftCurrentTime] = useState(0)
-  const [leftZoom, setLeftZoom] = useState(1)
-  const leftVideoRefRef = useRef<VideoRef | null>(null)
-
-  const [rightDuration, setRightDuration] = useState(0)
-  const [rightCurrentTime, setRightCurrentTime] = useState(0)
-  const [rightZoom, setRightZoom] = useState(1)
-  const rightVideoRefRef = useRef<VideoRef | null>(null)
-
-  useEffect(() => {
-    document
-      .querySelector<HTMLElement>('[data-compare-side="left"] [data-compare-file][tabindex="0"]')
-      ?.focus()
-  }, [])
-
-  const [showDatePopup, setShowDatePopup] = useState(false)
-  const [dateChoice, setDateChoice] = useState<'left' | 'right' | 'custom'>('left')
-  const [customDate, setCustomDate] = useState('')
-  const [customTime, setCustomTime] = useState('')
-
-  const leftGroupIndex = groups.findIndex((j) => j.id === currentLeftId)
-  const rightGroupIndex = groups.findIndex((j) => j.id === currentRightId)
-
-  const navigate = (
-    direction: -1 | 1,
-    currentId: string,
-    currentIdx: number,
-    otherSideId: string,
-    setSideId: (id: string) => void,
-    setFileIndex: (i: number) => void,
-    setDuration: (d: number) => void,
-    setCurrentTime: (t: number) => void,
-    setZoom: (z: number) => void
-  ) => {
-    const startIdx = currentIdx
-    let newIdx = startIdx
-    do {
-      newIdx = newIdx + direction
-      if (newIdx < 0) newIdx = groups.length - 1
-      if (newIdx >= groups.length) newIdx = 0
-      if (groups[newIdx].id !== otherSideId) {
-        setSideId(groups[newIdx].id)
-        setFileIndex(0)
-        setDuration(0)
-        setCurrentTime(0)
-        setZoom(1)
-        return
-      }
-    } while (newIdx !== startIdx)
+  const rows = () => [...(list.current?.querySelectorAll<HTMLElement>('[data-compare-file]') ?? [])]
+  const focusRow = (to: number) => {
+    const all = rows()
+    const row = all[Math.max(0, Math.min(all.length - 1, to))]
+    row?.focus()
+    row?.scrollIntoView({ block: 'nearest' })
+  }
+  const turn = (by: -1 | 1) => {
+    onTurn(by)
+    requestAnimationFrame(() => focusRow(0))
+  }
+  const choose = (which: number) => setChosen(files[which]?.id)
+  const keys: Record<string, (from: number) => void> = {
+    ArrowDown: (from) => focusRow(from + 1),
+    ArrowUp: (from) => focusRow(from - 1),
+    Home: () => focusRow(0),
+    End: () => focusRow(files.length - 1),
+    ArrowLeft: () => turn(-1),
+    ArrowRight: () => turn(1),
+    Enter: choose,
+    ' ': choose
   }
 
-  const handleMergeClick = () => {
-    setDateChoice('left')
-    setCustomDate(toDateInputValue(startOfFiles(leftGroup.files)))
-    setCustomTime(hhmm(startOfFiles(leftGroup.files)))
-    setShowDatePopup(true)
-  }
+  return (
+    <div
+      data-compare-side={side}
+      className='flex min-w-0 flex-1 flex-col overflow-hidden'>
+      <div className='border-b border-line-2 bg-well px-3 py-2.5'>
+        <div className='mb-2 flex items-center gap-2'>
+          <Turn
+            icon='previous'
+            label={t`Previous jump`}
+            action={`group-prev-${side}`}
+            onClick={() => onTurn(-1)}
+          />
+          <h3 className='min-w-0 truncate text-body font-semibold'>{label}</h3>
+          <Turn
+            icon='next'
+            label={t`Next jump`}
+            action={`group-next-${side}`}
+            onClick={() => onTurn(1)}
+          />
+          <span className='ml-auto font-mono text-micro text-ink-3 tabular-nums'>{place}</span>
+        </div>
+        <p className='text-small text-ink-2'>
+          {plural(files.length, { one: `# file • ${run}`, other: `# files • ${run}` })}
+        </p>
+      </div>
 
-  const resolveAnchor = () => {
-    if (dateChoice === 'left' || dateChoice === 'right') {
-      const target = dateChoice === 'left' ? leftGroup : rightGroup
-      return startOfFiles(target.files)
-    }
-    if (!customDate) return null
-    const parsed = new Date(`${customDate}T${customTime || '00:00'}:00`).getTime()
-    if (!Number.isFinite(parsed)) return null
-    return Math.round(parsed / 1000)
-  }
+      <div
+        role='listbox'
+        aria-label={t`Files of ${label}`}
+        ref={list}
+        onKeyDown={(e) => {
+          const go = keys[e.key]
+          if (!go) return
+          e.preventDefault()
+          go(rows().findIndex((row) => row === document.activeElement))
+        }}
+        className='flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2'>
+        {files.map((one, index) => (
+          <FileRow
+            key={one.id}
+            data-compare-file='true'
+            role='option'
+            aria-selected={index === at}
+            tabIndex={index === at ? 0 : -1}
+            onClick={() => setChosen(one.id)}
+            previewed={index === at}
+            picture={<FileThumb path={one.path} />}
+            name={one.filename}
+            meta={<span className='tabular-nums'>{formatSize(one.size)}</span>}
+          />
+        ))}
+      </div>
 
-  const anchor = resolveAnchor()
-
-  const handleMergeConfirm = () => {
-    if (anchor === null) return
-    setShowDatePopup(false)
-    onMerge(currentLeftId, currentRightId, anchor)
-  }
-
-  const renderPreview = (
-    file: ManifestGroup['files'][number],
-    duration: number,
-    currentTime: number,
-    zoom: number,
-    onSeek: (time: number) => void,
-    onDurationChange: (duration: number) => void,
-    onZoomChange: (zoom: number) => void,
-    onVideoRef: (ref: VideoRef) => void
-  ) => {
-    if (!file) return null
-    const fileUrl = getPlaybackUrl(file)
-    return (
-      <div className='flex flex-col gap-2'>
-        <div className='flex h-50 items-center justify-center overflow-hidden rounded-corner bg-stage'>
+      {file && (
+        <div className='flex h-80 shrink-0 flex-col gap-2 border-t border-line-2 px-4 py-3'>
           {isVideoFile(file.filename) ? (
-            <PreviewVideo
-              src={fileUrl}
-              onDurationChange={onDurationChange}
-              onVideoRef={onVideoRef}
+            <Clip
+              key={file.id}
+              file={file}
             />
           ) : (
             <img
-              src={fileUrl}
+              src={getPlaybackUrl(file)}
               alt={file.filename}
-              className='max-h-50 max-w-full rounded-corner object-contain'
+              className='min-h-0 max-w-full flex-1 self-center rounded-corner object-contain'
             />
           )}
+          <p className='mt-auto shrink-0 text-small text-ink-2'>
+            {t`File ${position} of ${files.length}:`}{' '}
+            <span className='font-mono text-ink'>{file.filename}</span>
+            {' · '}
+            <span className='text-ink'>{written(file.mtime)}</span>
+          </p>
         </div>
-        {isVideoFile(file.filename) && (
-          <VideoCropper
-            duration={duration}
-            currentTime={currentTime}
-            cropStart={null}
-            cropEnd={null}
-            zoom={zoom}
-            readOnly
-            thumbSrc={(seek) => getThumbUrl(file.proxy ?? file.path, seek)}
-            onSeek={onSeek}
-            onCropChange={() => {}}
-            onZoomChange={onZoomChange}
+      )}
+    </div>
+  )
+}
+
+const MergeDate = ({
+  sides,
+  onMerge,
+  onClose
+}: {
+  sides: { side: Side; label: string; jump: ManifestGroup }[]
+  onMerge: (anchorEpoch: number) => void
+  onClose: () => void
+}) => {
+  const [choice, setChoice] = useState<Side | 'custom'>('left')
+  const [typed, setTyped] = useState(() => toLocalInput(startOfFiles(sides[0]?.jump.files ?? [])))
+  const [day = '', time = ''] = typed.split('T')
+  const picked = sides.find(({ side }) => side === choice)
+  const anchor = picked ? startOfFiles(picked.jump.files) : fromLocalInput(typed)
+  const row = (which: Side | 'custom', name: string) => (
+    <label
+      key={which}
+      className='flex cursor-pointer items-center gap-2 rounded-corner border border-line-2 px-3 py-2 text-body text-ink hover:bg-well has-checked:border-pick has-checked:bg-pick-soft'>
+      <input
+        type='radio'
+        name='merge-date'
+        data-date-choice={which}
+        checked={choice === which}
+        onChange={() => setChoice(which)}
+      />
+      {name}
+    </label>
+  )
+  return (
+    <Modal
+      label={t`Merge date`}
+      title={t`Merge date`}
+      onClose={onClose}
+      footer={
+        <>
+          <Spacer />
+          <Mini onClick={onClose}>{t`Cancel`}</Mini>
+          <Go
+            disabled={anchor === null}
+            onClick={() => anchor !== null && onMerge(anchor)}>
+            {t`Confirm merge`}
+          </Go>
+        </>
+      }>
+      <p className='m-0 text-body text-ink-2'>
+        {t`When did the merged jump start? Every file moves by the same amount.`}
+      </p>
+      {sides.map(({ side, label, jump }) => row(side, `${label} — ${getGroupDate(jump)}`))}
+      {row('custom', t`Custom`)}
+      {choice === 'custom' && (
+        <div className='flex gap-2 pl-7'>
+          <input
+            type='date'
+            aria-label={t`Day`}
+            data-custom-date='true'
+            value={day}
+            onChange={(e) => setTyped(`${e.target.value}T${time}`)}
+            className={INPUT}
           />
-        )}
-      </div>
-    )
+          <input
+            type='time'
+            aria-label={t`Time`}
+            data-custom-time='true'
+            value={time.slice(0, 5)}
+            onChange={(e) => setTyped(`${day}T${e.target.value}`)}
+            className={INPUT}
+          />
+        </div>
+      )}
+    </Modal>
+  )
+}
+
+const ComparisonDialog = ({
+  jumps,
+  shown,
+  labels,
+  statusOf,
+  onShow,
+  onClose,
+  onMerge
+}: {
+  jumps: ManifestGroup[]
+  shown: Sides
+  labels: Map<string, string>
+  statusOf: (file: ManifestFile) => FileStatus
+  onShow: (shown: Sides) => void
+  onClose: () => void
+  onMerge: (leftId: string, rightId: string, anchorEpoch: number) => void
+}) => {
+  const box = useRef<HTMLDivElement>(null)
+  const [dating, setDating] = useState(false)
+  const sides = (['left', 'right'] as const).flatMap((side) => {
+    const jump = jumps.find(({ id }) => id === shown[side])
+    return jump ? [{ side, jump, label: labels.get(jump.id) ?? jump.label }] : []
+  })
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>('[data-compare-file][tabindex="0"]')?.focus()
+  }, [])
+
+  const turn = (side: Side, by: -1 | 1) => {
+    const others = jumps.filter(({ id }) => id !== shown[OTHER[side]])
+    const from = others.findIndex(({ id }) => id === shown[side])
+    const next = others[(from + by + others.length) % others.length]
+    if (next) onShow({ ...shown, [side]: next.id })
   }
 
   return (
@@ -195,393 +337,38 @@ const ComparisonDialog = ({
           <Spacer />
           <Mini onClick={onClose}>{t`Close`}</Mini>
           <Go
-            disabled={[...leftGroup.files, ...rightGroup.files].some(
-              (file) => statusOf(file) !== 'local'
+            disabled={sides.some(({ jump }) =>
+              jump.files.some((file) => statusOf(file) !== 'local')
             )}
-            onClick={handleMergeClick}>
+            onClick={() => setDating(true)}>
             {t`Merge`}
           </Go>
         </>
       }>
-      <div className='flex-1 flex overflow-hidden'>
-        <ComparePanel
-          group={leftGroup}
-          label={labels.get(leftGroup.id) ?? leftGroup.label}
-          groups={groups}
-          fileIndex={leftFileIndex}
-          onFileIndexChange={setLeftFileIndex}
-          duration={leftDuration}
-          currentTime={leftCurrentTime}
-          zoom={leftZoom}
-          onSeek={(time) => {
-            setLeftCurrentTime(time)
-            leftVideoRefRef.current?.seek(time)
-          }}
-          onDurationChange={setLeftDuration}
-          onZoomChange={setLeftZoom}
-          onVideoRef={(ref) => {
-            leftVideoRefRef.current = ref
-          }}
-          onGroupPrev={() =>
-            navigate(
-              -1,
-              currentLeftId,
-              leftGroupIndex,
-              currentRightId,
-              setCurrentLeftId,
-              setLeftFileIndex,
-              setLeftDuration,
-              setLeftCurrentTime,
-              setLeftZoom
-            )
-          }
-          onGroupNext={() =>
-            navigate(
-              1,
-              currentLeftId,
-              leftGroupIndex,
-              currentRightId,
-              setCurrentLeftId,
-              setLeftFileIndex,
-              setLeftDuration,
-              setLeftCurrentTime,
-              setLeftZoom
-            )
-          }
-          side='left'
-          renderPreview={renderPreview}
-        />
-
-        <div className='w-px bg-line' />
-
-        <ComparePanel
-          group={rightGroup}
-          label={labels.get(rightGroup.id) ?? rightGroup.label}
-          groups={groups}
-          fileIndex={rightFileIndex}
-          onFileIndexChange={setRightFileIndex}
-          duration={rightDuration}
-          currentTime={rightCurrentTime}
-          zoom={rightZoom}
-          onSeek={(time) => {
-            setRightCurrentTime(time)
-            rightVideoRefRef.current?.seek(time)
-          }}
-          onDurationChange={setRightDuration}
-          onZoomChange={setRightZoom}
-          onVideoRef={(ref) => {
-            rightVideoRefRef.current = ref
-          }}
-          onGroupPrev={() =>
-            navigate(
-              -1,
-              currentRightId,
-              rightGroupIndex,
-              currentLeftId,
-              setCurrentRightId,
-              setRightFileIndex,
-              setRightDuration,
-              setRightCurrentTime,
-              setRightZoom
-            )
-          }
-          onGroupNext={() =>
-            navigate(
-              1,
-              currentRightId,
-              rightGroupIndex,
-              currentLeftId,
-              setCurrentRightId,
-              setRightFileIndex,
-              setRightDuration,
-              setRightCurrentTime,
-              setRightZoom
-            )
-          }
-          side='right'
-          renderPreview={renderPreview}
-        />
+      <div
+        ref={box}
+        className='flex flex-1 divide-x divide-line overflow-hidden'>
+        {sides.map(({ side, jump, label }) => (
+          <JumpSide
+            key={side}
+            side={side}
+            jump={jump}
+            label={label}
+            place={`${jumps.indexOf(jump) + 1} / ${jumps.length}`}
+            onTurn={(by) => turn(side, by)}
+          />
+        ))}
       </div>
-
-      {showDatePopup && (
-        <div
-          data-merge-date-popup='true'
-          className='fixed inset-0 z-50 grid place-items-center bg-scrim p-4 '>
-          <div className='flex w-95 flex-col overflow-hidden rounded-corner bg-pane text-ink shadow-float'>
-            <h3 className='font-display m-0 border-b border-line-2 px-6.5 pt-5 pb-4 text-heading leading-title font-bold tracking-display'>
-              {t`Merge date`}
-            </h3>
-            <div className='px-6.5 pt-5'>
-              <p className='mb-3.5 text-body text-ink-2'>
-                {t`Which date should the merged jump have? The chosen jump keeps its times.`}
-              </p>
-              <div className='space-y-2 mb-4'>
-                <label className='flex cursor-pointer flex-row items-center gap-2 rounded-corner border border-line-2 px-3 py-2 hover:bg-well has-checked:border-pick has-checked:bg-pick-soft'>
-                  <input
-                    type='radio'
-                    name='merge-date'
-                    data-date-choice='left'
-                    checked={dateChoice === 'left'}
-                    onChange={() => setDateChoice('left')}
-                  />
-                  <span className='text-body text-ink'>
-                    {labels.get(leftGroup.id) ?? leftGroup.label} — {getGroupDate(leftGroup)}
-                  </span>
-                </label>
-                <label className='flex cursor-pointer flex-row items-center gap-2 rounded-corner border border-line-2 px-3 py-2 hover:bg-well has-checked:border-pick has-checked:bg-pick-soft'>
-                  <input
-                    type='radio'
-                    name='merge-date'
-                    data-date-choice='right'
-                    checked={dateChoice === 'right'}
-                    onChange={() => setDateChoice('right')}
-                  />
-                  <span className='text-body text-ink'>
-                    {labels.get(rightGroup.id) ?? rightGroup.label} — {getGroupDate(rightGroup)}
-                  </span>
-                </label>
-                <label className='flex cursor-pointer flex-row items-center gap-2 rounded-corner border border-line-2 px-3 py-2 hover:bg-well has-checked:border-pick has-checked:bg-pick-soft'>
-                  <input
-                    type='radio'
-                    name='merge-date'
-                    data-date-choice='custom'
-                    checked={dateChoice === 'custom'}
-                    onChange={() => setDateChoice('custom')}
-                  />
-                  <span className='text-body text-ink'>{t`Custom`}</span>
-                </label>
-                {dateChoice === 'custom' && (
-                  <div className='flex gap-2 pl-7'>
-                    <input
-                      type='date'
-                      data-custom-date='true'
-                      value={customDate}
-                      onChange={(e) => setCustomDate(e.target.value)}
-                      className={INPUT}
-                    />
-                    <input
-                      type='time'
-                      data-custom-time='true'
-                      value={customTime}
-                      onChange={(e) => setCustomTime(e.target.value)}
-                      className={INPUT}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className='flex items-center justify-end gap-3 bg-well px-6.5 py-3.5'>
-              <Mini onClick={() => setShowDatePopup(false)}>{t`Cancel`}</Mini>
-              <Go
-                disabled={anchor === null}
-                onClick={handleMergeConfirm}>
-                {t`Confirm merge`}
-              </Go>
-            </div>
-          </div>
-        </div>
+      {dating && (
+        <MergeDate
+          sides={sides}
+          onMerge={(anchor) => onMerge(shown.left, shown.right, anchor)}
+          onClose={() => setDating(false)}
+        />
       )}
     </Modal>
   )
 }
 
-const ComparePanel = ({
-  group,
-  label,
-  groups,
-  fileIndex,
-  onFileIndexChange,
-  duration,
-  currentTime,
-  zoom,
-  onSeek,
-  onDurationChange,
-  onZoomChange,
-  onVideoRef,
-  onGroupPrev,
-  onGroupNext,
-  side,
-  renderPreview
-}: {
-  group: ManifestGroup
-  label: string
-  groups: ManifestGroup[]
-  fileIndex: number
-  onFileIndexChange: (i: number) => void
-  duration: number
-  currentTime: number
-  zoom: number
-  onSeek: (time: number) => void
-  onDurationChange: (d: number) => void
-  onZoomChange: (z: number) => void
-  onVideoRef: (ref: VideoRef) => void
-  onGroupPrev: () => void
-  onGroupNext: () => void
-  side: 'left' | 'right'
-  renderPreview: (
-    file: ManifestGroup['files'][number],
-    duration: number,
-    currentTime: number,
-    zoom: number,
-    onSeek: (time: number) => void,
-    onDurationChange: (d: number) => void,
-    onZoomChange: (z: number) => void,
-    onVideoRef: (ref: VideoRef) => void
-  ) => React.ReactNode
-}) => {
-  const file = group.files[fileIndex]
-  const groupIndex = groups.findIndex((j) => j.id === group.id)
-  const list = useRef<HTMLDivElement | null>(null)
-  const jump = label
-  const fileCount = group.files.length
-  const run = runOf(group.files)
-  const position = fileIndex + 1
-
-  const rowsIn = () => [
-    ...(list.current?.querySelectorAll<HTMLElement>('[data-compare-file]') ?? [])
-  ]
-
-  const focusRow = (e: React.KeyboardEvent, to: number) => {
-    e.preventDefault()
-    const rows = rowsIn()
-    const row = rows[Math.max(0, Math.min(rows.length - 1, to))]
-    row?.focus()
-    row?.scrollIntoView({ block: 'nearest' })
-  }
-
-  const toAnotherJump = (e: React.KeyboardEvent, go: () => void) => {
-    e.preventDefault()
-    go()
-    requestAnimationFrame(() => rowsIn()[0]?.focus())
-  }
-
-  return (
-    <div
-      data-compare-side={side}
-      className='flex-1 flex flex-col overflow-hidden min-w-0'>
-      <div className='border-b border-line-2 bg-well px-3 py-2.5'>
-        <div className='flex items-center justify-between mb-2'>
-          <div className='flex items-center gap-2'>
-            <button
-              type='button'
-              data-action={`group-prev-${side}`}
-              onClick={onGroupPrev}
-              className='grid h-7 w-7 place-items-center rounded-corner border border-line-strong bg-pane text-ink-2 hover:bg-well hover:text-ink'>
-              <Icon
-                name='previous'
-                size={15}
-              />
-            </button>
-            <h3 className='min-w-0 truncate text-body font-semibold'>{label}</h3>
-            <button
-              type='button'
-              data-action={`group-next-${side}`}
-              onClick={onGroupNext}
-              className='grid h-7 w-7 place-items-center rounded-corner border border-line-strong bg-pane text-ink-2 hover:bg-well hover:text-ink'>
-              <Icon
-                name='next'
-                size={15}
-              />
-            </button>
-          </div>
-          <span className='font-mono text-micro text-ink-3 tabular-nums'>
-            {groupIndex + 1} / {groups.length}
-          </span>
-        </div>
-        <p className='text-small text-ink-2'>
-          {plural(fileCount, { one: `# file • ${run}`, other: `# files • ${run}` })}
-        </p>
-      </div>
-
-      <div
-        role='listbox'
-        aria-label={t`Files of ${jump}`}
-        ref={list}
-        onKeyDown={(e) => {
-          const rows = rowsIn()
-          const at = rows.indexOf(document.activeElement as HTMLElement)
-          if (e.key === 'ArrowDown') focusRow(e, at + 1)
-          else if (e.key === 'ArrowUp') focusRow(e, at - 1)
-          else if (e.key === 'Home') focusRow(e, 0)
-          else if (e.key === 'End') focusRow(e, rows.length - 1)
-          else if (e.key === 'ArrowLeft') toAnotherJump(e, onGroupPrev)
-          else if (e.key === 'ArrowRight') toAnotherJump(e, onGroupNext)
-        }}
-        className='flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2'>
-        {group.files.map((f, i) => (
-          <FileRow
-            key={f.path}
-            data-compare-file='true'
-            role='option'
-            aria-selected={i === fileIndex}
-            tabIndex={i === fileIndex ? 0 : -1}
-            onClick={() => onFileIndexChange(i)}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter' && e.key !== ' ') return
-              e.preventDefault()
-              onFileIndexChange(i)
-            }}
-            previewed={i === fileIndex}
-            picture={<Thumb src={getThumbUrl(f.path, isVideoFile(f.filename) ? 1 : 0, 64)} />}
-            name={f.filename}
-            meta={<span className='tabular-nums'>{formatSize(f.size)}</span>}
-          />
-        ))}
-      </div>
-
-      {file && (
-        <div className='flex h-80 shrink-0 flex-col border-t border-line-2 px-4 py-3'>
-          <div className='flex-1 min-h-0'>
-            {renderPreview(
-              file,
-              duration,
-              currentTime,
-              zoom,
-              onSeek,
-              onDurationChange,
-              onZoomChange,
-              onVideoRef
-            )}
-          </div>
-          <p className='mt-2 shrink-0 text-small text-ink-2'>
-            {t`File ${position} of ${fileCount}:`}{' '}
-            <span className='font-mono text-ink'>{file.filename}</span>
-            {' · '}
-            <span className='text-ink'>{fullWhen(file.mtime)}</span>
-          </p>
-        </div>
-      )}
-    </div>
-  )
-}
-
-const PreviewVideo = ({
-  src,
-  onDurationChange,
-  onVideoRef
-}: {
-  src: string
-  onDurationChange: (d: number) => void
-  onVideoRef: (ref: VideoRef) => void
-}) => {
-  return (
-    <video
-      ref={(el) =>
-        onVideoRef({
-          seek: (time: number) => {
-            if (el) el.currentTime = time
-          }
-        })
-      }
-      controls
-      src={src}
-      onLoadedMetadata={(e) => {
-        const v = e.currentTarget
-        if (v.duration && Number.isFinite(v.duration)) onDurationChange(v.duration)
-      }}
-      className='max-h-50 max-w-full rounded-corner'
-    />
-  )
-}
-
 export { ComparisonDialog }
+export type { Sides }

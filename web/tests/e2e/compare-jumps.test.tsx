@@ -143,6 +143,84 @@ describe('the keyboard in the comparison', () => {
   })
 })
 
+describe('what the comparison shows', () => {
+  const compared = async (shown: unknown = board) => {
+    const Stub = createRoutesStub([
+      boardRoute(() => shown),
+      { path: '/api/manifest', action: async () => ({ groups: [board.groups[0]] }) }
+    ])
+    await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
+    await userEvent.click(card(/^Jump 1, /))
+    await userEvent.keyboard('{Control>}')
+    await userEvent.click(card(/^Jump 2, /))
+    await userEvent.keyboard('{/Control}')
+    await expect.element(comparison()).toBeInTheDocument()
+  }
+  const left = () => document.querySelector<HTMLElement>('[data-compare-side=left]')!
+  const playhead = () =>
+    Number.parseFloat(left().querySelector<HTMLElement>('[data-playhead]')!.style.left)
+  const plays = (seconds: number) => {
+    const video = left().querySelector('video')!
+    Object.defineProperty(video, 'duration', { configurable: true, value: 10 })
+    Object.defineProperty(video, 'currentTime', { configurable: true, writable: true, value: seconds })
+    video.dispatchEvent(new Event('loadedmetadata'))
+    video.dispatchEvent(new Event('timeupdate'))
+  }
+
+  test('the strip goes along with the clip, and the next clip starts at its own beginning', async () => {
+    await compared()
+    plays(5)
+    await expect.poll(playhead).toBeCloseTo(50, 0)
+
+    await userEvent.click(comparison().getByRole('option', { name: /g1b/ }))
+
+    await expect.poll(() => left().querySelector('video')?.getAttribute('src')).toContain('g1b')
+    expect(playhead()).toBe(0)
+  })
+
+  test('says when each jump starts and ends, whatever the order of its files', async () => {
+    const [first, second] = board.groups
+    await compared({ ...board, groups: [{ ...first, files: [...first!.files].reverse() }, second] })
+
+    await expect
+      .element(comparison().getByText(/2 files • 1 August 2026 10:00 — 10:00/).first())
+      .toBeVisible()
+  })
+
+  test('walks only through the jumps of the place it was opened on', async () => {
+    const filed = { ...jump('g9', AT + 7200), destination: 'Tandems' }
+    await compared({ ...board, groups: [...board.groups, filed], destinations: [{ name: 'Tandems' }] })
+
+    await userEvent.click(comparison().getByRole('button', { name: 'Next jump' }).first())
+
+    await expect.element(comparison().getByRole('listbox', { name: 'Files of Jump 1' })).toBeVisible()
+    expect(left().textContent).toContain('1 / 2')
+  })
+
+  test('closes when one of its jumps is gone, and the page goes on', async () => {
+    await compared()
+
+    const peer = new BroadcastChannel('skydock-board')
+    peer.postMessage('saved')
+    peer.close()
+
+    await expect.element(comparison()).not.toBeInTheDocument()
+    await expect.element(card(/^Jump 1, /)).toBeInTheDocument()
+  })
+
+  test('is still there when the question on the date is closed with Escape', async () => {
+    await compared()
+    await userEvent.click(comparison().getByRole('button', { name: 'Merge' }))
+    await expect.element(page.getByRole('dialog', { name: 'Merge date' })).toBeVisible()
+
+    await userEvent.keyboard('{Escape}')
+
+    await expect.element(page.getByRole('dialog', { name: 'Merge date' })).not.toBeInTheDocument()
+    await expect.element(comparison()).toBeInTheDocument()
+  })
+})
+
 describe('the jump whose card is open', () => {
   test('is the one the panel describes', async () => {
     await renderBoard()
@@ -289,6 +367,20 @@ describe('resetting Fresh files', () => {
 
     await expect.element(page.getByText(/jumps? (is|are) waiting for a home/)).toBeVisible()
     await expect.element(page.getByRole('button', { name: /^Group \d+ loose file/ })).not.toBeInTheDocument()
+  })
+
+  test('counts a file with a 360 camera among those that have something set', async () => {
+    const [first, ...others] = board.groups[0]!.files
+    const keys = [{ at: 0, yaw: 0, pitch: 0, roll: 0, fov: 90 }]
+    await renderWithRequests({
+      ...board,
+      groups: [{ ...board.groups[0], files: [{ ...first, reframe: { keys } }, ...others] }]
+    })
+
+    await userEvent.click(page.getByRole('button', { name: 'More' }))
+    await userEvent.click(page.getByRole('button', { name: 'Reset Fresh files…' }))
+
+    await expect.element(dialog().getByText(/1 file has one set/)).toBeVisible()
   })
 
   test('does nothing when the dialog is closed', async () => {

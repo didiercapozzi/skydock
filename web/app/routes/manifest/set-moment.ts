@@ -1,4 +1,4 @@
-import { changeBoard } from '@skydock/scripts'
+import { changeBoard, MOMENTS } from '@skydock/scripts'
 import { buildMissingMoments } from '../../../../packages/skydock-scripts/src/momentPass'
 import { refuse, theFile } from './change'
 import type { Intent } from './change'
@@ -17,9 +17,7 @@ const setMomentIntent: Intent = (asked) => {
 
   const held = file.moments ?? { exit: 0 }
   const moved = { ...held, [moment.which]: moment.seconds }
-  const inOrder = [moved.exit, moved.opening, moved.canopy, moved.landing].filter(
-    (at) => at !== undefined
-  )
+  const inOrder = MOMENTS.flatMap((which) => moved[which] ?? [])
   if (inOrder.some((at, index) => index > 0 && at <= inOrder[index - 1]))
     refuse('A jump goes door, opening, canopy, ground — the marks have to say the same.')
 

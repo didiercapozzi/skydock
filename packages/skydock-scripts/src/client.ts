@@ -2,9 +2,9 @@ export { boardAnswerSchema, cameraCopiedSchema, remoteListingSchema } from './bo
 export { busyAmong } from './busyScope'
 export type { Busy, BusyScope, Work } from './busyScope'
 export { groupableCount, offGap, startOfFiles } from './clustering'
-export { MOMENTS, nameOfMoment } from './moments'
+export { MOMENTS } from './moments'
 export { springStep } from './recentre'
-export { lookingAt, seenAt } from './sphere'
+export { clampPitch, lookingAt, seenAt, wrapped } from './sphere'
 export { UPLOADED_LOCKED, copiesOwed, fileChanged, fileStatus, uploadGate } from './fileStatus'
 export { isFiled, isMontage } from './filed'
 export {
@@ -98,7 +98,7 @@ export { idsOf } from './lib/words'
 export { liveEventSchema, mergeRow } from './liveShape'
 export { folderOfUpload, lostOf } from './montageEntry'
 export { editNameOf, filmNameOf, FREED_LOCKED } from './montageNames'
-export { changedOnBoard, editsOf, handedOver } from './boardChange'
+export { editsOf, handedOver, reshapedOnBoard, sameEdits } from './boardChange'
 export { furthestBehind, montageSteps } from './montageSteps'
 export {
   DEFAULT_TEMPLATES,

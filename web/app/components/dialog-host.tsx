@@ -3,7 +3,8 @@ import {
   isMontage,
   isVideoFile,
   lostOf,
-  passengerOf
+  passengerOf,
+  reshapedOnBoard
 } from '@skydock/scripts/client'
 import { plural, t } from '@lingui/core/macro'
 import { filesIn } from '../helpers/places'
@@ -29,7 +30,7 @@ import { ShortcutsDialog } from './shortcuts-dialog'
 import { StartAgainDialog } from './start-again-dialog'
 import { TakeBackDialog } from './take-back-dialog'
 import type { TakeBackMode } from './take-back-dialog'
-import type { ManifestFile, ManifestGroup } from './types'
+import type { ManifestGroup } from './types'
 import { UploadDialog } from './upload-dialog'
 import { WorkFolderDialog } from './work-folder-dialog'
 
@@ -56,9 +57,6 @@ type BoardDialog =
   | { kind: 'forget-camera'; key: string }
   | { kind: 'shortcuts' }
   | { kind: 'about' }
-
-const isDecided = ({ cropStart, cropEnd, frame, rotation }: ManifestFile) =>
-  cropStart != null || cropEnd != null || Boolean(frame) || Boolean(rotation)
 
 const DialogHost = ({
   model,
@@ -316,7 +314,7 @@ const DialogHost = ({
       return (
         <ResetFreshDialog
           files={files.length}
-          decided={files.filter(isDecided).length}
+          decided={files.filter(reshapedOnBoard).length}
           onClose={close}
           onReset={closeThen((resetWhat) => {
             model.clearSelection()

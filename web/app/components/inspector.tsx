@@ -1,6 +1,6 @@
 import { afterNote } from '../helpers/sizes'
 import { plural, t } from '@lingui/core/macro'
-import { isVideoFile, startOfFiles, UPLOADED_LOCKED } from '@skydock/scripts/client'
+import { isVideoFile, startOfFiles } from '@skydock/scripts/client'
 import type { FileStatus, ProxyFact } from '@skydock/scripts'
 import { useState } from 'react'
 import { dsmFolderUrl } from '../helpers/dsm'
@@ -675,7 +675,8 @@ const FilePanel = ({
               [
                 file.cropStart != null || file.cropEnd != null ? t`trimmed` : null,
                 video && file.frame ? t`framed` : null,
-                file.rotation ? t`turned ${turned}°` : null
+                file.rotation ? t`turned ${turned}°` : null,
+                file.reframe ? t`360°` : null
               ]
                 .filter(Boolean)
                 .join(' · ') || t`as shot`
@@ -689,13 +690,12 @@ const FilePanel = ({
           <JumpMarks moments={file.moments} />
         </Part>
       )}
-      {locked ? (
-        locked !== UPLOADED_LOCKED && (
-          <Part>
-            <Lock>{locked}</Lock>
-          </Part>
-        )
-      ) : (
+      {file.freed && (
+        <Part>
+          <Lock>{locked}</Lock>
+        </Part>
+      )}
+      {!locked && (
         <Part>
           <Acts>
             <Pair>
@@ -719,7 +719,7 @@ const FilePanel = ({
           </Acts>
         </Part>
       )}
-      {(!locked || locked === UPLOADED_LOCKED) && (
+      {!file.freed && (
         <div className='mt-auto px-6 pt-4 pb-6'>
           <BinButton onClick={onSendBack}>{backLabel}</BinButton>
         </div>

@@ -2,11 +2,11 @@ import { afterNote } from '../helpers/sizes'
 import { i18n } from '@lingui/core'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
-import { fileChanged, fileStatus, isWholeFrame, UPLOADED_LOCKED } from '@skydock/scripts/client'
+import { isWholeFrame } from '@skydock/scripts/client'
 import type { ProxyFact, StatusContext } from '@skydock/scripts'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { pictureWidthFor, stepTileSize, useTileSize } from '../hooks/useTileSize'
-import { StatusChip, statusName } from './file-status'
+import { lockReason, shownStatus, StatusChip, statusName } from './file-status'
 import type { ShownStatus } from './file-status'
 import { useLiveFile } from '../hooks/liveStore'
 import type { LiveFile } from '../hooks/liveStore'
@@ -75,18 +75,6 @@ const lanesOf = (files: ManifestFile[], kind: Kind, key: SortKey) => {
   const photos = sorted.filter((f) => kindOf(f) === 'photo')
   return kind === 'all' && videos.length > 0 && photos.length > 0 ? [videos, photos] : [sorted]
 }
-
-const FREED_LOCKED = msg`Freed from this machine — it is on the storage only now.`
-
-const lockReason = (file: ManifestFile, context: StatusContext) =>
-  file.freed
-    ? i18n._(FREED_LOCKED)
-    : fileStatus(file, context) === 'uploaded'
-      ? UPLOADED_LOCKED
-      : null
-
-const shownStatus = (file: ManifestFile, context: StatusContext): ShownStatus =>
-  fileChanged(file, context) ? 'changed' : fileStatus(file, context)
 
 const Adj = ({
   applied,
@@ -674,5 +662,5 @@ const FileList = ({ files, kind, sortKey, ...rest }: Props) => {
   )
 }
 
-export { FileList, kindOf, lanesOf, lockReason, newestFirst, shownStatus }
+export { FileList, kindOf, lanesOf, newestFirst }
 export type { FileShape, Kind, Modifiers }

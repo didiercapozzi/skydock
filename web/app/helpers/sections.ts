@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { passengerOf, startOfFiles } from '@skydock/scripts/client'
 import type { ManifestFile, ManifestGroup } from '../components/types'
 import { dayOf, dayOfFile } from './jumps'
@@ -13,9 +14,10 @@ const oldestFirst = (a: ManifestGroup, b: ManifestGroup) =>
 
 const jumpLabels = (groups: ManifestGroup[]) =>
   new Map(
-    [...groups]
-      .sort(oldestFirst)
-      .map((g, i) => [g.id, passengerOf(g) || g.name || `Jump ${i + 1}`] as const)
+    [...groups].sort(oldestFirst).map((group, at) => {
+      const number = at + 1
+      return [group.id, passengerOf(group) || group.name || t`Jump ${number}`] as const
+    })
   )
 
 const daysOf = (groups: ManifestGroup[], loose: ManifestFile[]): DayOfFiles[] =>

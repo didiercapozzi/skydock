@@ -6,7 +6,6 @@ import {
   camerasAnswerSchema
 } from '../../../packages/skydock-scripts/src/cameraEntry'
 import type { CameraFile } from '../../../packages/skydock-scripts/src/cameraEntry'
-import { isVideoFile } from '@skydock/scripts/client'
 import { routingEngine } from '../helpers/routing'
 import { forgetJobsOf, useJobRow, useJobRows } from '../hooks/liveStore'
 import { useLoaded } from '../hooks/useLoaded'
@@ -15,10 +14,10 @@ import { refusalOf, whyNot } from '../../../packages/ui/forms'
 import { CameraPreview, previewable } from './camera-preview'
 import { Go, Mini, ToBin } from './buttons'
 import { Empty, Looking, Problem } from './blurbs'
-import { FileRow, State, Thumb } from './file-row'
+import { FileRow, FileThumb, pickLabel, State } from './file-row'
 import { Icon } from './icons'
 import { Modal, Spacer } from './modal'
-import { dateLabel, formatFilmSize, formatSize, getThumbUrl, hhmm } from './utils'
+import { dateLabel, formatFilmSize, formatSize, hhmm } from './utils'
 
 const STANDING = {
   missing: {
@@ -55,8 +54,6 @@ const STANDING = {
 const STATES = ['missing', 'copied', 'binned', 'stored'] as const
 
 const LOOKING_POLL_MS = 1000
-
-const pickLabel = (name: string) => t`Pick ${name}`
 
 const DeleteBar = ({ path }: { path: string }) => {
   const live = useJobRow('camera-delete', path)
@@ -379,7 +376,7 @@ const CameraFiles = ({
                   ? { label: pickLabel(file.name), onPick: () => toggle(file.path) }
                   : undefined
               }
-              picture={<Thumb src={getThumbUrl(file.path, isVideoFile(file.path) ? 1 : 0, 64)} />}
+              picture={<FileThumb path={file.path} />}
               name={file.name}
               meta={
                 <span className='tabular-nums'>

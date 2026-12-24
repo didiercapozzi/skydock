@@ -2,6 +2,10 @@ type Camera = { yaw: number; pitch: number; roll: number; fov: number }
 
 const RAD = Math.PI / 180
 
+const wrapped = (angle: number) => (((angle % 360) + 540) % 360) - 180
+
+const clampPitch = (pitch: number) => Math.max(-89, Math.min(89, pitch))
+
 const lookingAt = (x: number, y: number, camera: Camera, aspect: number) => {
   const reach = Math.tan((camera.fov / 2) * RAD)
   const [px, py] = [x * reach, (y * reach) / aspect]
@@ -35,5 +39,5 @@ const seenAt = (lon: number, lat: number, camera: Camera, aspect: number) => {
   return { x: px / reach, y: (py * aspect) / reach }
 }
 
-export { lookingAt, seenAt }
+export { clampPitch, lookingAt, seenAt, wrapped }
 export type { Camera }

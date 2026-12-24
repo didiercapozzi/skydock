@@ -42,4 +42,15 @@ describe('the size after processing', () => {
     expect(afterNote(file({ cropStart: 10, processed: made }))).toBe(' → 480 MB')
     expect(afterNote(file({ cropStart: 20, processed: made }), { kept: 0.5 })).toBe(' → ~500 MB')
   })
+
+  it('is estimated again once the 360 camera of the file is not the one it was processed with', () => {
+    const source = { id: 'a', size: 1000 * MB, mtime: 1 }
+    const processed = { path: '/p/a.mp4', size: 480 * MB, at: 1, source }
+    const reframe = { keys: [{ at: 0, yaw: 90, pitch: 0, roll: 0, fov: 90 }] }
+
+    expect(afterNote(file({ reframe, processed }), { kept: 0.5 })).toBe(' → ~500 MB')
+    expect(
+      afterNote(file({ reframe, processed: { ...processed, source: { ...source, reframe } } }))
+    ).toBe(' → 480 MB')
+  })
 })

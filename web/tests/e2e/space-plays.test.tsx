@@ -19,15 +19,12 @@ const Drawer = ({ onRotate = () => {} }: { onRotate?: () => void }) =>
     onNext: () => {},
     cropStart: null,
     cropEnd: null,
-    zoom: 1,
     currentTime: 0,
     duration: 10,
     onSeek: () => {},
     onCropChange: () => {},
     onApply: () => {},
-    onZoomChange: () => {},
-    onDurationChange: () => {},
-    onVideoRef: () => {}
+    onDurationChange: () => {}
   })
 
 const player = () => document.querySelector('video')!

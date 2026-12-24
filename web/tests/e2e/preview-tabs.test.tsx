@@ -41,15 +41,12 @@ const Drawer = ({
     onNext: () => {},
     cropStart: null,
     cropEnd,
-    zoom: 1,
     currentTime: 0,
     duration: 100,
     onSeek,
     onCropChange: () => {},
     onApply: () => {},
-    onZoomChange: () => {},
-    onDurationChange: () => {},
-    onVideoRef: () => {}
+    onDurationChange: () => {}
   })
 }
 

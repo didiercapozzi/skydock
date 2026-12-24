@@ -86,15 +86,12 @@ const Drawer = ({ saved }: { saved?: FrameCrop | null }) => {
     onNext: () => {},
     cropStart: null,
     cropEnd: null,
-    zoom: 1,
     currentTime: 0,
     duration: 10,
     onSeek: () => {},
     onCropChange: () => {},
     onApply: () => {},
-    onZoomChange: () => {},
-    onDurationChange: () => {},
-    onVideoRef: () => {}
+    onDurationChange: () => {}
   })
 }
 

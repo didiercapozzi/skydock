@@ -89,7 +89,7 @@ import type { JobRow, LiveEvent } from './live'
 import { lastSegment, parentOf } from './paths'
 import { cancelProcessing, getGroupProcessedDir, processingNow, processJumps } from './process'
 import { cutFrom, jumpTrim } from './jumpMoments'
-import { MOMENTS, nameOfMoment } from './moments'
+import { MOMENTS } from './moments'
 import type { Moment } from './moments'
 import { jumpTrack } from './jumpTrack'
 import { ORIGINAL_MISSING, statProxies } from './proxy'
@@ -307,7 +307,6 @@ export {
   mergeGroups,
   montageCalled,
   MOMENTS,
-  nameOfMoment,
   parentOf,
   passengerFrom,
   passengerName,

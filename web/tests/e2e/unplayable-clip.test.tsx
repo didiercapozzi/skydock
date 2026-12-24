@@ -20,15 +20,12 @@ const Drawer = ({ proxy }: { proxy?: { state: 'ready' | 'own' | 'none'; play: st
     onNext: () => {},
     cropStart: null,
     cropEnd: null,
-    zoom: 1,
     currentTime: 0,
     duration: 10,
     onSeek: () => {},
     onCropChange: () => {},
     onApply: () => {},
-    onZoomChange: () => {},
-    onDurationChange: () => {},
-    onVideoRef: () => {}
+    onDurationChange: () => {}
   })
 
 const notice = () => expect.poll(() => document.querySelector('[role=status]')?.textContent ?? '')

@@ -109,6 +109,11 @@ msgid "{0, plural, one {# destination} other {# destinations}}"
 msgstr "{0, plural, one {# destination} other {# destinations}}"
 
 #. placeholder {0}: files.length
+#: app/components/comparison-dialog.tsx
+msgid "{0, plural, one {# file • {run}} other {# files • {run}}}"
+msgstr "{0, plural, one {# fichier • {run}} other {# fichiers • {run}}}"
+
+#. placeholder {0}: files.length
 #: app/components/file-browser.tsx
 msgid "{0, plural, one {# file, on the storage} other {# files, on the storage}}"
 msgstr "{0, plural, one {# fichier, sur le stockage} other {# fichiers, sur le stockage}}"
@@ -231,17 +236,16 @@ msgstr "{0} · double-cliquez pour choisir le passage"
 msgid "{0} new"
 msgstr "{0} nouveaux"
 
-#. placeholder {0}: index + 1
-#. placeholder {1}: files.length
-#: app/components/preview-drawer.tsx
-msgid "{0} of {1}"
-msgstr "{0} sur {1}"
-
 #. placeholder {0}: job.done
 #. placeholder {1}: job.total
 #: app/components/jobs-panel.tsx
 msgid "{0} of {1} steps"
 msgstr "{0} étapes sur {1}"
+
+#. placeholder {0}: index + 1
+#: app/components/preview-drawer.tsx
+msgid "{0} of {count}"
+msgstr "{0} sur {count}"
 
 #. placeholder {0}: formatSize(stored)
 #: app/components/montage-view.tsx
@@ -386,10 +390,6 @@ msgstr "{done} sur {total} copiés dans les originaux"
 #: app/helpers/notes.ts
 msgid "{file} has been added to {where}"
 msgstr "{file} a été ajouté à {where}"
-
-#: app/components/comparison-dialog.tsx
-msgid "{fileCount, plural, one {# file • {run}} other {# files • {run}}}"
-msgstr "{fileCount, plural, one {# fichier • {run}} other {# fichiers • {run}}}"
 
 #: app/components/take-back-dialog.tsx
 msgid "{fileCount, plural, one {# file} other {# files}}, loose, to be sorted again"
@@ -631,7 +631,7 @@ msgstr "{there} déjà dans {where}"
 msgid "{there} already there"
 msgstr "{there} déjà là"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "{times}× upscale, will look soft"
 msgstr "agrandi {times}×, sera flou"
 
@@ -787,7 +787,7 @@ msgstr "✓ Envoyé par e-mail · à nouveau…"
 msgid "✓ uploaded {0}"
 msgstr "✓ envoyé {0}"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "✕ Leave full screen"
 msgstr "✕ Quitter le plein écran"
 
@@ -796,11 +796,12 @@ msgid "2-step verification code"
 msgstr "Code de validation en deux étapes"
 
 #: app/components/film-part.tsx
+#: app/components/inspector.tsx
 #: app/components/preview-drawer.tsx
 msgid "360°"
 msgstr "360°"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "360° view"
 msgstr "Vue 360°"
 
@@ -937,7 +938,7 @@ msgstr "À propos de SkyDock"
 msgid "About SkyDock…"
 msgstr "À propos de SkyDock…"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "across"
 msgstr "en largeur"
 
@@ -1077,7 +1078,7 @@ msgstr "Alt ou Ctrl en déposant"
 msgid "An open clip"
 msgstr "Un clip ouvert"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Applied the next time this file is processed."
 msgstr "Appliqué la prochaine fois que ce fichier sera préparé."
 
@@ -1094,7 +1095,7 @@ msgstr "Taille d'origine"
 msgid "as shot"
 msgstr "tel que filmé"
 
-#: app/components/preview-drawer.tsx
+#: app/components/framing-choices.tsx
 msgid "As shot"
 msgstr "Tel que filmé"
 
@@ -1130,7 +1131,7 @@ msgstr "Auto"
 msgid "Back into the originals, under the day each was shot, and into Fresh files"
 msgstr "Retour dans les originaux, sous le jour où chacun a été filmé, et dans Nouveaux fichiers"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 msgid "Back ten seconds"
 msgstr "Reculer de dix secondes"
 
@@ -1138,8 +1139,7 @@ msgstr "Reculer de dix secondes"
 msgid "Back to as drawn"
 msgstr "Revenir à la taille d'origine"
 
-#: app/components/film-part.tsx
-#: app/components/preview-drawer.tsx
+#: app/components/framing-choices.tsx
 msgid "Back to as shot"
 msgstr "Revenir tel que filmé"
 
@@ -1163,7 +1163,7 @@ msgstr "Revenir au premier modèle"
 msgid "Back to the flat picture"
 msgstr "Revenir à l'image à plat"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Back to the measured marks"
 msgstr "Revenir aux repères mesurés"
 
@@ -1291,7 +1291,7 @@ msgstr "Caméra {camera} : rien de nouveau"
 msgid "Camera {camera}: nothing new — all {skipped} files already here"
 msgstr "Caméra {camera} : rien de nouveau — les {skipped} fichiers sont déjà ici"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Camera snapshots kept."
 msgstr "Instantanés de caméra gardés."
 
@@ -1356,6 +1356,10 @@ msgstr "Annulé"
 #: app/components/jobs-panel.tsx
 msgid "Cancelling…"
 msgstr "Annulation…"
+
+#: app/helpers/moments.ts
+msgid "canopy"
+msgstr "voile"
 
 #: app/components/film-timeline.tsx
 msgid "Canopy"
@@ -1864,7 +1868,7 @@ msgstr "Personnalisée"
 msgid "Cut"
 msgstr "Coupe"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Cut a mount or a finger out of the corner. Same keeps the shape the clip already has."
 msgstr "Retirez un support ou un doigt du coin de l’image. Identique garde la forme que le clip a déjà."
 
@@ -1884,6 +1888,7 @@ msgstr "couper à la tête de lecture ; Coupe est désactivée ici, cette touche
 msgid "Dark"
 msgstr "Sombre"
 
+#: app/components/comparison-dialog.tsx
 #: app/components/delivered-list.tsx
 #: app/components/jump-time.tsx
 msgid "Day"
@@ -2016,7 +2021,7 @@ msgstr "Suppression de ce qui est ici, et de tout son dossier"
 msgid "Deleting what is here, file by file"
 msgstr "Suppression de ce qui est ici, fichier par fichier"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Delivered as a landscape clip: the picture in the middle, the sides filled with it blurred — nothing cut away"
 msgstr "Livré en clip paysage : l’image au milieu, les côtés remplis de sa version floutée — rien n’est retiré"
 
@@ -2038,7 +2043,7 @@ msgstr "Destinations"
 msgid "Details"
 msgstr "Détails"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Development only: forget the marks, moved ones too, and find them again from the footage"
 msgstr "Développement seulement : oublier les repères, même déplacés, et les retrouver à partir des images"
 
@@ -2097,7 +2102,7 @@ msgstr "Terminés — seul le stockage les garde maintenant"
 msgid "Done editing"
 msgstr "Terminé"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "down"
 msgstr "en hauteur"
 
@@ -2129,7 +2134,7 @@ msgstr "Glissez-en un sur une destination dans la barre latérale — ou ouvrez-
 msgid "Drag onto a zip, or press one to make a new zip."
 msgstr "Glisser sur un zip, ou appuyer sur un élément pour faire un nouveau zip."
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Drag the corners to any shape"
 msgstr "Glissez les coins pour une forme quelconque"
 
@@ -2141,7 +2146,7 @@ msgstr "Faites glisser les extrémités de la partie sur ce que le film montre, 
 msgid "Drag the picture to look around and use the wheel to zoom, then press Add a snapshot to keep this view at this moment. Between two snapshots the camera glides from one to the other. Q and E tilt the view."
 msgstr "Faites glisser l'image pour regarder autour de vous et utilisez la molette pour zoomer, puis appuyez sur Ajouter un instantané pour garder cette vue à ce moment. Entre deux instantanés, la caméra glisse de l'un à l'autre. Q et E inclinent la vue."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Drag the rectangle to move it, a corner to resize. What is dimmed is cut away."
 msgstr "Glissez le rectangle pour le déplacer, un coin pour le redimensionner. Ce qui est assombri est retiré."
 
@@ -2288,16 +2293,16 @@ msgstr "envoyé le {0}"
 msgid "Empty"
 msgstr "Vide"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "End"
 msgstr "Fin"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 #: app/components/video-cropper.tsx
 msgid "End here"
 msgstr "Finir ici"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 msgid "End the clip at the playhead"
 msgstr "Terminer le clip à la tête de lecture"
 
@@ -2394,6 +2399,7 @@ msgid "Everything, as just scanned"
 msgstr "Tout, tel qu’analysé à l’instant"
 
 #: app/components/file-list.tsx
+#: app/helpers/moments.ts
 msgid "exit"
 msgstr "sortie"
 
@@ -2440,11 +2446,11 @@ msgstr "Fondu de sortie de {name}"
 msgid "failed"
 msgstr "échec"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Felt, least"
 msgstr "Ressenti, au plus bas"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Felt, most"
 msgstr "Ressenti, au plus haut"
 
@@ -2460,9 +2466,10 @@ msgstr "Récupération"
 msgid "file"
 msgstr "fichier"
 
+#. placeholder {0}: files.length
 #: app/components/comparison-dialog.tsx
-msgid "File {position} of {fileCount}:"
-msgstr "Fichier {position} sur {fileCount} :"
+msgid "File {position} of {0}:"
+msgstr "Fichier {position} sur {0} :"
 
 #: app/components/inspector.tsx
 msgid "File it to"
@@ -2478,8 +2485,8 @@ msgid "Files"
 msgstr "Fichiers"
 
 #: app/components/comparison-dialog.tsx
-msgid "Files of {jump}"
-msgstr "Fichiers de {jump}"
+msgid "Files of {label}"
+msgstr "Fichiers de {label}"
 
 #: app/components/jobs-panel.tsx
 msgid "Files prepared"
@@ -2554,7 +2561,7 @@ msgstr "tout retrouver"
 msgid "Find anything"
 msgstr "Tout chercher"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Find the marks again"
 msgstr "Retrouver les repères"
 
@@ -2570,7 +2577,7 @@ msgstr "Recherche des sauts"
 msgid "Finish the edit and render the film. The board notices the film by itself."
 msgstr "Terminez le montage et faites le rendu du film. Le tableau remarque le film tout seul."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "Flat picture"
 msgstr "Image à plat"
 
@@ -2613,11 +2620,11 @@ msgstr "Suivi en cours… appuyez sur Entrée pour mettre en pause, ou sur Arrê
 msgid "Font"
 msgstr "Police"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "For a camera mounted sideways or upside down — a quarter turn makes it portrait."
 msgstr "Pour une caméra montée de côté ou à l’envers — un quart de tour la met en portrait."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "For a camera mounted sideways or upside down."
 msgstr "Pour une caméra montée de côté ou à l’envers."
 
@@ -2653,7 +2660,7 @@ msgstr "Oublier ce qui est listé ici — rien de ce qui a été envoyé ou copi
 msgid "Format"
 msgstr "Format"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 msgid "Forward ten seconds"
 msgstr "Avancer de dix secondes"
 
@@ -2667,7 +2674,9 @@ msgid "frame"
 msgstr "cadre"
 
 #: app/components/film-part.tsx
+#: app/components/framing-choices.tsx
 #: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Frame"
 msgstr "Cadre"
 
@@ -2679,11 +2688,11 @@ msgstr "Images par seconde"
 msgid "Frame saved — about {kept}% of the picture, keeping its shape. Applied at the next Process."
 msgstr "Cadre enregistré — environ {kept} % de l’image, en gardant sa forme. Appliqué à la prochaine préparation."
 
-#: app/components/preview-drawer.tsx
-msgid "frame: {shown}"
-msgstr "cadre : {shown}"
+#: app/components/preview-stage.tsx
+msgid "frame: {shape}"
+msgstr "cadre : {shape}"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "frame: whole"
 msgstr "cadre : entier"
 
@@ -2700,11 +2709,11 @@ msgstr "Recadré"
 msgid "Framed when this file was processed — about {kept}% of the picture, keeping its shape"
 msgstr "Recadré lors de la préparation de ce fichier — environ {kept} % de l’image, en gardant sa forme"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Framed."
 msgstr "Recadré."
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Free"
 msgstr "Libre"
 
@@ -2740,7 +2749,7 @@ msgstr "{bytes} libérés le {0}"
 msgid "Freed from this machine"
 msgstr "Libéré de cette machine"
 
-#: app/components/file-list.tsx
+#: app/components/file-status.tsx
 #: app/components/montage-panel.tsx
 msgid "Freed from this machine — it is on the storage only now."
 msgstr "Libéré de cette machine — il n’est plus que sur le stockage."
@@ -2801,11 +2810,11 @@ msgstr "Venant des caméras"
 msgid "From the computer…"
 msgstr "Depuis l’ordinateur…"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 msgid "From the exit to a few seconds after the landing"
 msgstr "De la sortie d’avion à quelques secondes après l’atterrissage"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "From the exit to a few seconds after the landing."
 msgstr "De la sortie d’avion à quelques secondes après l’atterrissage."
 
@@ -2833,7 +2842,7 @@ msgstr "écart"
 msgid "Gather the loose files here into jumps, by the gap rule — nothing is forgotten"
 msgstr "Regrouper ici les fichiers en vrac en sauts, selon la règle des écarts — rien n’est oublié"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Give every other clip in this jump the same rectangle — a badly mounted camera is badly mounted for the whole jump"
 msgstr "Appliquer le même rectangle à tous les autres clips de ce saut — une caméra mal montée l’est pour tout le saut"
 
@@ -2853,20 +2862,20 @@ msgstr "Donnez un nom au dossier du projet"
 msgid "Give this one file a link — anybody holding it can fetch it, and nothing else in the folder"
 msgstr "Donner un lien à ce seul fichier — quiconque a le lien peut le récupérer, et rien d’autre du dossier"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Give to every clip in the jump"
 msgstr "Appliquer à chaque clip du saut"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Give to every photo in the jump"
 msgstr "Appliquer à chaque photo du saut"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 #: app/components/snapshots.tsx
 msgid "Go to"
 msgstr "Aller à"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Go to the {moment}"
 msgstr "Aller à : {moment}"
 
@@ -2894,6 +2903,10 @@ msgstr "Parcours de la caméra — ses fichiers apparaissent ici au fur et à me
 #: app/components/email-dialog.tsx
 msgid "Greet by first name"
 msgstr "Saluer par le prénom"
+
+#: app/helpers/moments.ts
+msgid "ground"
+msgstr "sol"
 
 #: app/components/film-editor.tsx
 #: app/components/place-head.tsx
@@ -3142,6 +3155,10 @@ msgstr "Rejoint le montage de {joined}{copied}"
 msgid "Jump · {0}"
 msgstr "Saut · {0}"
 
+#: app/helpers/sections.ts
+msgid "Jump {number}"
+msgstr "Saut {number}"
+
 #: app/components/montage-view.tsx
 msgid "Jump of {day} · {what} · {size}"
 msgstr "Saut du {day} · {what} · {size}"
@@ -3181,11 +3198,11 @@ msgstr "Moins de 60 caractères"
 msgid "Keep the edit aside and take it away — the copies and the film stay"
 msgstr "Mettre le montage de côté et le retirer — les copies et le film restent"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Keep the shape this clip already has"
 msgstr "Garder la forme que ce clip a déjà"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Keeps"
 msgstr "Garde"
 
@@ -3195,8 +3212,8 @@ msgstr "Garde"
 msgid "Keeps {0, plural, one {# text} other {# texts}}, {1, plural, one {# piece of music} other {# pieces of music}} and the camera-sound level. The clips stay with this film."
 msgstr "Conserve {0, plural, one {# texte} other {# textes}}, {1, plural, one {# morceau de musique} other {# morceaux de musique}} et le niveau du son de la caméra. Les clips restent avec ce film."
 
-#. placeholder {0}: percent(frame.width * frame.height)
-#: app/components/preview-drawer.tsx
+#. placeholder {0}: percent(cut.width * cut.height)
+#: app/components/preview-stage.tsx
 msgid "keeps {0} of the picture"
 msgstr "garde {0} de l’image"
 
@@ -3247,7 +3264,7 @@ msgstr "Mis en forme comme affiché, à coller dans n’importe quel e-mail"
 msgid "Landing"
 msgstr "Atterrissage"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Landscape, blurred sides"
 msgstr "Paysage, côtés floutés"
 
@@ -3277,7 +3294,7 @@ msgstr "Laisser {0} de côté — le reste continue"
 msgid "Leave {0} out of this upload"
 msgstr "Retirer {0} de cet envoi"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "Leave full screen (Esc)"
 msgstr "Quitter le plein écran (Esc)"
 
@@ -3367,7 +3384,7 @@ msgstr "Local"
 msgid "Look again"
 msgstr "Regarder à nouveau"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "Look around inside the 360 picture: drag to turn, wheel to zoom"
 msgstr "Regarder autour dans l'image 360 : glisser pour tourner, molette pour zoomer"
 
@@ -3740,6 +3757,10 @@ msgstr "Suivant"
 msgid "Next clip"
 msgstr "Clip suivant"
 
+#: app/components/comparison-dialog.tsx
+msgid "Next jump"
+msgstr "Saut suivant"
+
 #: app/components/montage-steps.tsx
 msgid "Next up"
 msgstr "À suivre"
@@ -3760,7 +3781,7 @@ msgstr "Aucun clip ne correspond."
 msgid "No destination yet."
 msgstr "Pas encore de destination."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "No exit found — nothing to hang a cut on."
 msgstr "Aucune sortie d’avion trouvée — rien sur quoi caler une coupe."
 
@@ -3839,7 +3860,7 @@ msgstr "Pas encore de proxy — il est créé après l’analyse. En attendant, 
 msgid "No sound"
 msgstr "Pas de son"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "None"
 msgstr "Aucun"
 
@@ -3941,7 +3962,7 @@ msgstr "Pas envoyé"
 msgid "Not sent: it stays to email"
 msgstr "Pas envoyé : il reste à envoyer"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Not trimmed, framed or turned — the file goes out as shot."
 msgstr "Ni coupé, ni recadré, ni pivoté — le fichier part tel que filmé."
 
@@ -4046,7 +4067,7 @@ msgstr "Rien n’a été supprimé."
 msgid "Noting the email…"
 msgstr "Enregistrement de l'e-mail…"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "of"
 msgstr "sur"
 
@@ -4054,7 +4075,7 @@ msgstr "sur"
 msgid "of {total} shown"
 msgstr "sur {total} affichés"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "of the picture"
 msgstr "de l’image"
 
@@ -4083,12 +4104,17 @@ msgid "On the camera {camera}"
 msgstr "Sur la caméra {camera}"
 
 #: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "On the file now"
 msgstr "Sur le fichier actuellement"
 
 #: app/components/jump-graph.tsx
 msgid "on the ground"
 msgstr "au sol"
+
+#: app/components/file-status.tsx
+msgid "On the NAS — cropping, re-timing and moving are closed. Take it off the NAS to change it."
+msgstr "Sur le NAS — la coupe, l’heure et le déplacement sont fermés. Retirez-le du NAS pour le modifier."
 
 #: app/components/camera-files.tsx
 msgid "on the storage"
@@ -4132,7 +4158,7 @@ msgstr "Sur cette machine : tout, gardé tel quel."
 msgid "On this machine: nothing — everything is on the storage."
 msgstr "Sur cette machine : rien — tout est sur le stockage."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Only for a clip that stands upright. This one is landscape."
 msgstr "Seulement pour un clip vertical. Celui-ci est en paysage."
 
@@ -4209,6 +4235,10 @@ msgstr "Déplier les lignes empilées de {label}"
 msgid "Open this stack: {label}"
 msgstr "Ouvrir cette pile : {label}"
 
+#: app/helpers/moments.ts
+msgid "opening"
+msgstr "ouverture"
+
 #: app/components/film-timeline.tsx
 #: app/components/inspector.tsx
 msgid "Opening"
@@ -4250,7 +4280,7 @@ msgstr "Ou en faire un film"
 msgid "original"
 msgstr "original"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "Original"
 msgstr "Original"
 
@@ -4332,8 +4362,7 @@ msgstr "Photos"
 msgid "Pick"
 msgstr "Sélectionner"
 
-#: app/components/bin-files.tsx
-#: app/components/camera-files.tsx
+#: app/components/file-row.tsx
 msgid "Pick {name}"
 msgstr "Sélectionner {name}"
 
@@ -4445,7 +4474,7 @@ msgstr "Branchée"
 msgid "Pop"
 msgstr "Pop"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Portrait"
 msgstr "Portrait"
 
@@ -4495,6 +4524,10 @@ msgstr "Précédent"
 #: app/components/film-shortcuts.tsx
 msgid "Previous clip"
 msgstr "Clip précédent"
+
+#: app/components/comparison-dialog.tsx
+msgid "Previous jump"
+msgstr "Saut précédent"
 
 #: app/components/place-head.tsx
 msgid "Process {toProcess, plural, one {# file} other {# files}}"
@@ -4550,7 +4583,7 @@ msgid "proxy"
 msgstr "proxy"
 
 #: app/components/file-list.tsx
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "Proxy"
 msgstr "Proxy"
 
@@ -4574,7 +4607,7 @@ msgstr "Proxy prêt"
 msgid "Put at least one thing in a destination"
 msgstr "Placez au moins un élément dans une destination"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Put every mark back where the camera measured it"
 msgstr "Remettre chaque repère là où la caméra l’a mesuré"
 
@@ -4644,11 +4677,11 @@ msgid "QR code of the link"
 msgstr "QR code du lien"
 
 #: app/components/film-editor.tsx
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "Quality"
 msgstr "Qualité"
 
-#: app/components/preview-drawer.tsx
+#: app/components/framing-choices.tsx
 msgid "Quarter turn"
 msgstr "Quart de tour"
 
@@ -4919,7 +4952,7 @@ msgstr "Lignes"
 msgid "safe"
 msgstr "en sécurité"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Same"
 msgstr "Identique"
 
@@ -4995,7 +5028,7 @@ msgstr "Analyse de {label}"
 msgid "Scanning…"
 msgstr "Analyse…"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 msgid "Scroll on the timeline to zoom · the graph follows"
 msgstr "Molette sur la ligne de temps pour zoomer · le graphique suit"
 
@@ -5119,7 +5152,7 @@ msgid "Shorter than when it was put in the film: {0} — look at its part again.
 msgstr "Plus court que lorsqu’il a été mis dans le film : {0} — revoyez la partie choisie."
 
 #: app/components/inspector.tsx
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Shot"
 msgstr "Pris le"
 
@@ -5202,15 +5235,15 @@ msgstr "Signature"
 msgid "Size"
 msgstr "Taille"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Size after"
 msgstr "Taille après"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Size after processing"
 msgstr "Taille après traitement"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Size now"
 msgstr "Taille actuelle"
 
@@ -5274,6 +5307,7 @@ msgid "Snapshots"
 msgstr "Instantanés"
 
 #: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Solid is saved, dashed is not yet."
 msgstr "Plein : enregistré ; pointillé : pas encore."
 
@@ -5298,11 +5332,11 @@ msgstr "Espace"
 msgid "Speed"
 msgstr "Vitesse"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Square"
 msgstr "Carré"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Start"
 msgstr "Début"
 
@@ -5318,12 +5352,12 @@ msgstr "Recommencer"
 msgid "Start from a film template"
 msgstr "Partir d’un modèle de film"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 #: app/components/video-cropper.tsx
 msgid "Start here"
 msgstr "Commencer ici"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 msgid "Start the clip at the playhead"
 msgstr "Commencer le clip à la tête de lecture"
 
@@ -5359,7 +5393,7 @@ msgstr "début à {starts}"
 msgid "Starts at"
 msgstr "Commence à"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "State"
 msgstr "État"
 
@@ -5399,7 +5433,7 @@ msgstr "L’arrêter maintenant — les copies déjà terminées restent, et rie
 msgid "Stop this film’s render now — the film as it was before stays as it is"
 msgstr "Arrêter le rendu de ce film maintenant — le film tel qu’il était reste inchangé"
 
-#: app/components/snapshots.tsx
+#: app/hooks/useFollowing.ts
 msgid "Stopped: the part was lost."
 msgstr "Arrêté : l'élément a été perdu."
 
@@ -5548,15 +5582,15 @@ msgstr "le tableau s’ouvre sur ce que contient ce dossier — vide, ou le trav
 msgid "The board’s record could not be read, so nothing is shown from it. Nothing has been changed — mend or put back manifest.json in the work folder."
 msgstr "Le relevé du tableau n’a pas pu être lu, donc rien n’en est affiché. Rien n’a été modifié — réparez ou remettez manifest.json dans le dossier de travail."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "The browser cannot show this clip’s picture — it is in a format only the editor reads, such as 4K HEVC. Its proxy is being made, and the preview plays it as soon as it is ready."
 msgstr "Le navigateur ne peut pas afficher l’image de ce clip — elle est dans un format que seul le logiciel de montage lit, comme le HEVC 4K. Son proxy est en cours de création, et l’aperçu le lira dès qu’il sera prêt."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "The browser cannot show this clip’s picture, and its proxy could not be made: {proxyFailure}. It is copied, processed and uploaded all the same."
 msgstr "Le navigateur ne peut pas afficher l’image de ce clip, et son proxy n’a pas pu être créé : {proxyFailure}. Il est tout de même copié, préparé et envoyé."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "The browser cannot show this clip’s picture. It is copied, processed and uploaded all the same."
 msgstr "Le navigateur ne peut pas afficher l’image de ce clip. Il est tout de même copié, préparé et envoyé."
 
@@ -5625,11 +5659,11 @@ msgid "the edit, and the record of what went where"
 msgstr "le montage, et la trace de ce qui est allé où"
 
 #: app/components/camera-preview.tsx
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "The file"
 msgstr "Le fichier"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "The file itself, at the quality it was shot in"
 msgstr "Le fichier lui-même, dans la qualité où il a été filmé"
 
@@ -5701,7 +5735,7 @@ msgid "The folder SkyDock keeps its work in — the originals, what is handed ov
 msgstr "Le dossier où SkyDock garde son travail — les originaux, ce qui est livré, le tableau — et un autre où travailler"
 
 #: app/components/inspector.tsx
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "The jump"
 msgstr "Le saut"
 
@@ -5741,7 +5775,7 @@ msgstr "Le message a été ouvert dans Gmail depuis ici. Indiquez-le une fois pa
 msgid "The mail was opened in the mail program from here. Say so once it went, and the storage’s list records it."
 msgstr "Le message a été ouvert dans le logiciel de messagerie depuis ici. Indiquez-le une fois parti, et la liste du stockage l’enregistre."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "The marks have not been found yet."
 msgstr "Les repères n’ont pas encore été trouvés."
 
@@ -5802,11 +5836,11 @@ msgstr "les originaux"
 msgid "the originals are exactly what the backup holds"
 msgstr "les originaux sont exactement ceux de la sauvegarde"
 
-#: app/components/snapshots.tsx
+#: app/hooks/useFollowing.ts
 msgid "The part could not be followed from here."
 msgstr "L'élément n'a pas pu être suivi à partir d'ici."
 
-#: app/components/snapshots.tsx
+#: app/hooks/useFollowing.ts
 msgid "The part could not be followed."
 msgstr "L'élément n'a pas pu être suivi."
 
@@ -5840,7 +5874,7 @@ msgstr "Le même peut aller dans plusieurs zips."
 msgid "The saved edit could not be read ({0}), so it was kept aside as {1} and the film starts again from its first edit."
 msgstr "Le montage enregistré n’a pas pu être lu ({0}) : il a été mis de côté sous {1}, et le film repart de son premier montage."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "The small copy, which plays at once"
 msgstr "La petite copie, qui se lit tout de suite"
 
@@ -5942,11 +5976,11 @@ msgstr "Ils partent sur le stockage, dans {0}."
 msgid "this"
 msgstr "ceci"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "This browser cannot play H.264 video — the format every proxy is made in — so no clip can be shown here. Open the board in Chrome, Edge or Safari, or in Firefox with its video codecs installed, and the clips play."
 msgstr "Ce navigateur ne sait pas lire la vidéo H.264 — le format de tous les proxys — donc aucun clip ne peut être affiché ici. Ouvrez le tableau dans Chrome, Edge ou Safari, ou dans Firefox avec ses codecs vidéo installés, et les clips se liront."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "This browser has no decoder for the clip itself — the small copy is playing"
 msgstr "Ce navigateur n’a pas de décodeur pour le clip lui-même — c’est la petite copie qui est lue"
 
@@ -6036,6 +6070,7 @@ msgstr "Cocher tous les fichiers pas encore copiés pour les copier tous — ou 
 msgid "Tilt"
 msgstr "Inclinaison"
 
+#: app/components/comparison-dialog.tsx
 #: app/components/jump-time.tsx
 msgid "Time"
 msgstr "Heure"
@@ -6113,7 +6148,7 @@ msgstr "Transition depuis le morceau précédent"
 msgid "trim"
 msgstr "coupe"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Trim"
 msgstr "Couper"
 
@@ -6138,7 +6173,7 @@ msgstr "Couper la fin"
 msgid "Trim the start"
 msgstr "Couper le début"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 msgid "Trim to the jump"
 msgstr "Couper au saut"
 
@@ -6150,11 +6185,11 @@ msgstr "Couper, cadrer ou tourner…"
 msgid "trimmed"
 msgstr "coupé"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Trimmed to {trimmedFrom} – {trimmedTo}."
 msgstr "Coupé à {trimmedFrom} – {trimmedTo}."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Trimming moves no pixels."
 msgstr "Couper ne déplace aucun pixel."
 
@@ -6164,15 +6199,17 @@ msgid "turn"
 msgstr "rotation"
 
 #: app/components/film-part.tsx
+#: app/components/framing-choices.tsx
 #: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Turn"
 msgstr "Tourner"
 
-#: app/components/film-part.tsx
+#: app/components/framing-choices.tsx
 msgid "Turn a quarter clockwise"
 msgstr "Tourner d’un quart de tour vers la droite"
 
-#: app/components/preview-drawer.tsx
+#: app/components/framing-choices.tsx
 msgid "Turn a quarter clockwise (R)"
 msgstr "Pivoter d’un quart de tour dans le sens horaire (R)"
 
@@ -6180,11 +6217,11 @@ msgstr "Pivoter d’un quart de tour dans le sens horaire (R)"
 msgid "turn by a quarter"
 msgstr "tourner d’un quart de tour"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Turn every clip in this jump the same way — a camera on its side is on its side for the whole jump"
 msgstr "Faire pivoter chaque clip de ce saut de la même façon — une caméra couchée l’est pour tout le saut"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Turn every photo in this jump the same way — a camera on its side is on its side for the whole jump"
 msgstr "Faire pivoter chaque photo de ce saut de la même façon — une caméra couchée l’est pour tout le saut"
 
@@ -6196,8 +6233,7 @@ msgstr "activer ou désactiver la propagation"
 msgid "turn Snap on or off"
 msgstr "activer ou désactiver le magnétisme"
 
-#: app/components/film-part.tsx
-#: app/components/preview-drawer.tsx
+#: app/components/framing-choices.tsx
 msgid "Turn upside down"
 msgstr "Retourner"
 
@@ -6217,7 +6253,7 @@ msgstr "Pivoté de {turn}° lors de la préparation de ce fichier"
 msgid "turned {turned}°"
 msgstr "pivoté de {turned}°"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Turned {turnedBy}°."
 msgstr "Pivoté de {turnedBy}°."
 
@@ -6366,11 +6402,11 @@ msgstr "Envoi de {uploadLabel} en cours — attendez-le, ou annulez-le"
 msgid "Uploading…"
 msgstr "Envoi…"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Upright, for a phone"
 msgstr "Vertical, pour un téléphone"
 
-#: app/components/preview-drawer.tsx
+#: app/components/framing-choices.tsx
 msgid "Upside down"
 msgstr "À l’envers"
 
@@ -6510,6 +6546,10 @@ msgstr "Ce qui a été envoyé et copié, et comment cela s’est passé — mê
 msgid "what was uploaded stays there until someone removes it by hand."
 msgstr "ce qui a été envoyé y reste jusqu’à ce que quelqu’un le retire à la main."
 
+#: app/components/comparison-dialog.tsx
+msgid "When did the merged jump start? Every file moves by the same amount."
+msgstr "Quand le saut fusionné a-t-il commencé ? Chaque fichier est décalé de la même durée."
+
 #: app/components/camera-page.tsx
 msgid "When it is connected again, SkyDock checks it for new files. What was copied from it stays on this machine either way."
 msgstr "Quand elle est reconnectée, SkyDock cherche de nouveaux fichiers. Ce qui en a été copié reste sur cette machine dans tous les cas."
@@ -6543,10 +6583,6 @@ msgstr "Où est le saut"
 msgid "Where to look"
 msgstr "Où regarder"
 
-#: app/components/comparison-dialog.tsx
-msgid "Which date should the merged jump have? The chosen jump keeps its times."
-msgstr "Quelle date le saut fusionné doit-il avoir ? Le saut choisi garde ses heures."
-
 #: app/components/film-editor.tsx
 msgid "White background"
 msgstr "Fond blanc"
@@ -6555,11 +6591,11 @@ msgstr "Fond blanc"
 msgid "Who it is for"
 msgstr "Pour qui c’est"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Whole frame — the whole picture goes out as shot"
 msgstr "Image entière — toute l’image part telle que filmée"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Widescreen"
 msgstr "Grand écran"
 

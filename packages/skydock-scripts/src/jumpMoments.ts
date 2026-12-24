@@ -15,11 +15,10 @@ const jumpTrim = (
   cropEnd: number | null,
   duration?: number
 ) => {
-  const landed = moments.landing !== undefined ? moments.landing + AFTER_LANDING : null
-  return {
-    cropStart: cutFrom(moments, montage),
-    cropEnd: landed === null ? cropEnd : duration && landed >= duration ? null : landed
-  }
+  const cropStart = cutFrom(moments, montage)
+  const end = moments.landing === undefined ? cropEnd : moments.landing + AFTER_LANDING
+  const cuts = end !== null && end > cropStart && !(duration && end >= duration)
+  return { cropStart, cropEnd: cuts ? end : null }
 }
 
 const LEAVING = 0.82 * GRAVITY

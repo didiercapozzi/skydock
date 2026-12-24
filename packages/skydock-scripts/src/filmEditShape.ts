@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { MOMENTS } from './moments'
 import { followSchema, reframeKeySchema, reframeSchema } from './reframeShape'
+import { wrapped } from './sphere'
 import { frameCropSchema, rotationSchema } from './types'
 
 const TEXT_EFFECTS = ['fade', 'rise', 'pop', 'lower-third'] as const
@@ -129,7 +131,7 @@ const filmEditSchema = z.object({
 })
 
 const editMarkSchema = z.object({
-  which: z.enum(['exit', 'opening', 'canopy', 'landing']),
+  which: z.enum(MOMENTS),
   at: seconds
 })
 
@@ -288,9 +290,9 @@ const sourcesByName = (images: ImageSource[], sources: EditSource[]) =>
 type ReframeKey = z.infer<typeof reframeKeySchema>
 
 const aroundTo = (from: number, to: number, share: number) => {
-  const turn = ((to - from + 540) % 360) - 180
+  const turn = wrapped(to - from)
   const delta = turn === -180 ? 180 : turn
-  return ((from + delta * share + 540) % 360) - 180
+  return wrapped(from + delta * share)
 }
 
 const cameraAt = (keys: ReframeKey[], at: number) => {

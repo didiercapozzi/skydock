@@ -23,15 +23,12 @@ const Drawer = ({ file = CLIP, proxy }: { file?: typeof CLIP; proxy?: typeof PRO
     onNext: () => {},
     cropStart: null,
     cropEnd: null,
-    zoom: 1,
     currentTime: 0,
     duration: 10,
     onSeek: () => {},
     onCropChange: () => {},
     onApply: () => {},
-    onZoomChange: () => {},
-    onDurationChange: () => {},
-    onVideoRef: () => {}
+    onDurationChange: () => {}
   })
 
 const Watching = () => {
@@ -49,16 +46,13 @@ const Watching = () => {
     onNext: () => {},
     cropStart: null,
     cropEnd: null,
-    zoom: 1,
     currentTime: time,
     duration: 10,
     onSeek: setTime,
     onTime: setTime,
     onCropChange: () => {},
     onApply: () => {},
-    onZoomChange: () => {},
-    onDurationChange: () => {},
-    onVideoRef: () => {}
+    onDurationChange: () => {}
   })
 }
 
