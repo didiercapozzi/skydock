@@ -9,7 +9,7 @@ import { Mini } from './buttons'
 import { Icon, Mark } from './icons'
 import type { IconName } from './icons'
 import { PlaceLink } from './place-link'
-import { StepMeter } from './montage-steps'
+import { StepMeter, todoOf } from './montage-steps'
 import type { Destination, ManifestFile, ManifestGroup } from './types'
 
 type Props = {
@@ -299,7 +299,6 @@ const PlacesTree = ({
       {passengers.map((name) => {
         const p: Place = { kind: 'pax', name }
         const progress = passengerProgress(name)
-        const todo = progress?.next?.todo
         return (
           <Row
             key={placeKey(p)}
@@ -312,7 +311,7 @@ const PlacesTree = ({
                         progress={progress}
                         className={lit ? 'flex-1 [&>i.bg-line]:bg-accent/20' : 'flex-1'}
                       />
-                      {todo && <span className='whitespace-nowrap'>{todo}</span>}
+                      <span className='whitespace-nowrap'>{todoOf(progress)}</span>
                     </>
                   )
                 : null

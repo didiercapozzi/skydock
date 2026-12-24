@@ -9,7 +9,7 @@ import {
   passengerName,
   passengerOf
 } from '@skydock/scripts/client'
-import type { BusyScope, MontageStep, SendPlan } from '@skydock/scripts'
+import type { BusyScope, SendPlan } from '@skydock/scripts'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useNavigate, useOutletContext, useParams } from 'react-router'
 import type { BoardDialog } from '../components/dialog-host'
@@ -116,12 +116,6 @@ const useBoardModel = ({
     )
   const toMontage = (ids: string[], passenger: Passenger) =>
     editJumps(ids, { destination: undefined, montageJump: true, passenger })
-  const setPassenger = (groupId: string, firstname: string, lastname: string) => {
-    if (frozen.has(groupId)) return setProblem(FREED_LOCKED)
-    void editJumps([groupId], {
-      passenger: firstname || lastname ? { firstname, lastname } : undefined
-    })
-  }
   const renameJump = (groupId: string, name: string) => {
     if (!frozen.has(groupId)) void editJumps([groupId], { name: name.trim() || undefined })
   }
@@ -235,29 +229,37 @@ const useBoardModel = ({
       )
     return held
   }
-  const sayMade = (who: string, { joining = false, copied = false, follow = true }) => {
+  const follow = async (who: string, saved: Promise<unknown>) => {
+    const theirs = { kind: 'pax', name: who } as const
+    goTo(placeHref(theirs))
+    if (!(await saved) && opened.current === placeKey(theirs)) goTo(placeHref(place, looking))
+  }
+  const sayMade = (who: string, { joining = false, copied = false }) => {
     const made = joining ? t`Joined ${who}’s montage` : t`Made ${who}’s montage`
     setNote(copied ? `${made} — ${t`copied, the destination keeps its own`}` : made)
     flash({ kind: 'pax', name: who })
-    if (follow) goTo(placeHref({ kind: 'pax', name: who }))
   }
-  const nameMontage = (groupId: string, passenger: Passenger, follow = true) => {
+  const nameMontage = (groupId: string, passenger: Passenger, open = true) => {
     const who = passengerName(passenger)
     if (freedMontageOf(who)) return
-    void toMontage([groupId], passenger)
-    sayMade(who, { joining: montagesOf(who).some(({ id }) => id !== groupId), follow })
+    const saved = toMontage([groupId], passenger)
+    sayMade(who, { joining: montagesOf(who).some(({ id }) => id !== groupId) })
+    if (open) void follow(who, saved)
   }
-  const montageOf = async (files: ManifestFile[], passenger: Passenger, follow = true) => {
+  const renameMontage = (groupId: string, passenger: Passenger) => {
+    const who = passengerName(passenger)
+    if (freedMontageOf(who)) return
+    flash({ kind: 'pax', name: who })
+    void follow(who, editJumps([groupId], { passenger }))
+  }
+  const montageOf = async (files: ManifestFile[], passenger: Passenger, open = true) => {
     const who = passengerName(passenger)
     if (files.length === 0 || freedMontageOf(who)) return
     clearSelection()
     const made = await send({ intent: 'make-montage', fileIds: idsOf(files), name: who })
     if (!made) return
-    sayMade(who, {
-      joining: montagesOf(who).length > 0,
-      copied: !files.every(inUnsorted),
-      follow
-    })
+    sayMade(who, { joining: montagesOf(who).length > 0, copied: !files.every(inUnsorted) })
+    if (open) goTo(placeHref({ kind: 'pax', name: who }))
   }
   const nameDropped = (what: { groupId?: string; fileIds?: string[] }, passenger: Passenger) =>
     what.groupId
@@ -321,11 +323,6 @@ const useBoardModel = ({
   }
 
   const openEditor = (group: ManifestGroup) => goTo(editHref(group.id))
-  const takeStep = (group: ManifestGroup, step: MontageStep) => {
-    if (step === 'Edited' || step === 'Rendered') openEditor(group)
-    if (step === 'Uploaded') askUpload(group)
-    if (step === 'Emailed') setDialog({ kind: 'email', groupId: group.id })
-  }
   const freeMontage = async (group: ManifestGroup) => {
     setDialog(null)
     const answer = await send({ intent: 'free-montage', groupId: group.id })
@@ -380,7 +377,7 @@ const useBoardModel = ({
     drag,
     editFiles,
     trimToJump,
-    setPassenger,
+    renameMontage,
     renameJump,
     addPlace,
     chooseFolder,
@@ -401,7 +398,6 @@ const useBoardModel = ({
     askSend,
     confirmSend,
     openEditor,
-    takeStep,
     freeMontage,
     cancelProcess,
     scopeOfPlace,

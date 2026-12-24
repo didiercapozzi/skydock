@@ -5,13 +5,6 @@ const MONTAGE_STEPS = ['Edited', 'Rendered', 'Uploaded', 'Emailed'] as const
 
 type MontageStep = (typeof MONTAGE_STEPS)[number]
 
-const NEXT: Record<MontageStep, { todo: string; how: string }> = {
-  Edited: { todo: 'to edit', how: 'Edit the film' },
-  Rendered: { todo: 'to render', how: 'Render the film' },
-  Uploaded: { todo: 'to upload', how: 'Upload it' },
-  Emailed: { todo: 'to email', how: 'Email the link' }
-}
-
 /* A montage is of use from the moment it has a name: its clips are edited where they are, and nothing is
    made until something is handed over. The steps are what can be done with it, and none is forced. A
    montage is finished when the person says so, or when it has been freed from this machine; until then it
@@ -35,8 +28,7 @@ const montageSteps = ({
   const kept = group.done !== undefined && !group.freed
   const found = steps.findIndex((step) => !step.done)
   const at = kept || found === -1 ? steps.length : found
-  const step = steps[at]
-  return { steps, at, next: step ? NEXT[step.name] : null, kept }
+  return { steps, at, next: steps[at]?.name ?? null, kept }
 }
 
 type MontageProgress = ReturnType<typeof montageSteps>

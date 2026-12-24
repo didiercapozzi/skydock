@@ -23,6 +23,11 @@ const removable = (outputDir: string, dir: string) => {
   return target.startsWith(`${root}${path.sep}`) && target !== root
 }
 
+const forgetUpload = (jump: ManifestGroup) => {
+  delete jump.uploaded
+  delete jump.emailed
+}
+
 const takeBack = async (
   manifest: Manifest,
   outputDir: string,
@@ -54,7 +59,11 @@ const takeBack = async (
   if (forget) {
     manifest.groups = manifest.groups.filter((g) => !jumps.includes(g))
     dropFiles(manifest, new Set(idsOf(files.filter((f) => f.copyOf))))
-  } else for (const jump of jumps) delete jump.uploaded
+  } else
+    for (const jump of jumps) {
+      forgetUpload(jump)
+      delete jump.done
+    }
   return { groupIds: idsOf(jumps) }
 }
 
@@ -76,4 +85,4 @@ const resetMontage = (manifest: Manifest, outputDir: string, groupId: string) =>
 const deleteMontage = (manifest: Manifest, outputDir: string, groupId: string) =>
   takeBack(manifest, outputDir, groupId, true)
 
-export { deleteMontage, resetMontage, sharingFolder, startEditAgain }
+export { deleteMontage, forgetUpload, resetMontage, sharingFolder, startEditAgain }

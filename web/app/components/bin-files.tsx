@@ -1,8 +1,9 @@
 import { plural, t } from '@lingui/core/macro'
 import { useState } from 'react'
 import { binAnswerSchema } from '../../../packages/skydock-scripts/src/binEntry'
-import type { BinBatch } from '../../../packages/skydock-scripts/src/binEntry'
+import type { BinAnswer, BinBatch } from '../../../packages/skydock-scripts/src/binEntry'
 import { isVideoFile } from '@skydock/scripts/client'
+import { routingEngine } from '../helpers/routing'
 import { usePicked } from '../hooks/usePicked'
 import { useLoaded } from '../hooks/useLoaded'
 import { Go } from './buttons'
@@ -35,25 +36,33 @@ const pickLabel = (name: string) => t`Pick ${name}`
 
 const BinFiles = ({
   stamp,
+  query = '',
   bringing,
   onBringBack
 }: {
   stamp: unknown
+  query?: string
   bringing: boolean
   onBringBack: (paths: string[]) => void
 }) => {
   const { picked, setPicked, toggle } = usePicked()
-  const [asked, setAsked] = useState<Set<string>>(new Set())
-
-  const { data: answered, problem } = useLoaded('/api/bin', binAnswerSchema, {
+  const { data: answered, problem } = useLoaded({
+    load: () => routingEngine.loader({ url: '/api/bin' }),
+    schema: binAnswerSchema,
     failed: t`What is in the bin could not be read.`,
-    skip: bringing,
-    deps: [stamp],
-    onData: () => setAsked(new Set())
+    stamp,
+    paused: bringing
   })
-
+  const [asked, setAsked] = useState<{ among: BinAnswer; paths: string[] }>()
+  const leaving = asked && asked.among === answered ? asked.paths : []
+  const needle = query.trim().toLowerCase()
   const batches = (answered?.batches ?? [])
-    .map((batch) => ({ ...batch, files: batch.files.filter((f) => !asked.has(f.path)) }))
+    .map((batch) => ({
+      ...batch,
+      files: batch.files.filter(
+        ({ path, name }) => !leaving.includes(path) && name.toLowerCase().includes(needle)
+      )
+    }))
     .filter((batch) => batch.files.length > 0)
   const files = batches.flatMap((b) => b.files)
   const chosen = files.filter((f) => picked.has(f.path))
@@ -84,7 +93,7 @@ const BinFiles = ({
           onClick={() => {
             const paths = chosen.map((f) => f.path)
             onBringBack(paths)
-            setAsked(new Set([...asked, ...paths]))
+            if (answered) setAsked({ among: answered, paths: [...leaving, ...paths] })
             setPicked(new Set())
           }}>
           {bringing
@@ -111,7 +120,7 @@ const BinFiles = ({
       {answered === null && !problem ? (
         <Looking>{t`Looking in the bin…`}</Looking>
       ) : answered && batches.length === 0 ? (
-        <Empty>{t`The bin is empty.`}</Empty>
+        <Empty>{needle ? t`Nothing here matches that.` : t`The bin is empty.`}</Empty>
       ) : (
         batches.map((batch) => (
           <FileGroup

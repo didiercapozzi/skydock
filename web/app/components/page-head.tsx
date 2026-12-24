@@ -73,59 +73,83 @@ const StatusCard = ({
   </div>
 )
 
-const SEARCH =
-  'inline-flex h-control-lg flex-none items-center gap-2 rounded-corner border-0 bg-pane px-4 text-lead font-semibold text-accent-ink shadow-card hover:bg-accent-soft'
+const Search = ({
+  query,
+  onQuery,
+  label
+}: {
+  query: string
+  onQuery: (query: string) => void
+  label?: string
+}) => {
+  const [opened, setOpened] = useState(false)
+  return opened || query || label ? (
+    <label className='flex h-control-lg w-60 items-center gap-2.5 rounded-corner bg-well px-4 text-ink-3 focus-within:shadow-focus'>
+      <Icon
+        name='search'
+        size={16}
+      />
+      <input
+        type='text'
+        autoFocus={opened}
+        value={query}
+        onChange={(e) => onQuery(e.target.value)}
+        onFocus={() => setOpened(true)}
+        onBlur={() => setOpened(false)}
+        placeholder={label ?? t`Narrow by name`}
+        aria-label={label ?? t`Find a file`}
+        className='bare-input'
+      />
+    </label>
+  ) : (
+    <button
+      type='button'
+      aria-label={t`Search`}
+      title={t`Narrow by name`}
+      onClick={() => setOpened(true)}
+      className='inline-flex h-control-lg flex-none items-center gap-2 rounded-corner border-0 bg-pane px-4 text-lead font-semibold text-accent-ink shadow-card hover:bg-accent-soft'>
+      <Icon
+        name='search'
+        size={18}
+      />
+      {t`Search`}
+    </button>
+  )
+}
+
+const TILE = 'grid flex-none place-items-center rounded-corner'
 
 const PageHead = ({
   tile,
   title,
   sub,
-  query,
-  onQuery,
+  search,
   menu,
-  extra,
   status,
-  large = false,
-  aside,
-  searchOpen = false,
-  findLabel
+  aside
 }: {
-  tile: { icon: IconName; up?: boolean } | { letter: string; done?: boolean }
+  tile: { icon: IconName; up?: boolean } | { letter: string; done: boolean }
   title: string
   sub: string
-  query?: string
-  onQuery?: (query: string) => void
-  menu?: (close: () => void) => React.ReactNode
-  extra?: React.ReactNode
+  search?: { query: string; onQuery: (query: string) => void; label?: string }
+  menu?: React.ReactNode
   status?: React.ReactNode
-  large?: boolean
   aside?: React.ReactNode
-  searchOpen?: boolean
-  findLabel?: string
-}) => {
-  const [searching, setSearching] = useState(false)
-  const showSearch = searching || searchOpen || Boolean(query)
-  return (
-    <div className='flex flex-col gap-4 px-7 pt-6 pb-3'>
-      <div className='flex items-center gap-4.5'>
+}) => (
+  <div className='flex flex-col gap-4 px-7 pt-6 pb-3'>
+    <div className='flex items-center gap-4.5'>
+      {'icon' in tile ? (
         <span
-          className={`grid flex-none place-items-center ${
-            large ? 'size-14 rounded-corner' : 'size-12 rounded-corner'
-          } ${
-            'letter' in tile
-              ? tile.done
-                ? 'bg-up text-white'
-                : 'bg-(image:--gradient-avatar-1) text-white'
-              : 'up' in tile && tile.up
-                ? 'bg-up-soft text-up'
-                : 'bg-pane text-accent shadow-card'
-          }`}>
-          {'icon' in tile ? (
-            <Icon
-              name={tile.icon}
-              size={24}
-            />
-          ) : tile.done ? (
+          className={`${TILE} size-12 ${tile.up ? 'bg-up-soft text-up' : 'bg-pane text-accent shadow-card'}`}>
+          <Icon
+            name={tile.icon}
+            size={24}
+          />
+        </span>
+      ) : (
+        <span
+          className={`${TILE} size-14 text-white ${tile.done ? 'bg-up' : 'bg-(image:--gradient-avatar-1)'}`}>
+          {tile.done ? (
             <Icon
               name='check'
               size={28}
@@ -135,59 +159,26 @@ const PageHead = ({
             <b className='font-display text-heading font-semibold'>{tile.letter}</b>
           )}
         </span>
-        <div className='min-w-0 flex-1'>
-          <h1
-            className={`m-0 truncate font-display leading-title font-semibold tracking-display text-ink ${large ? 'text-display' : 'text-display'}`}>
-            {title}
-          </h1>
-          <p className='m-0 truncate text-ink-3'>{sub}</p>
-        </div>
-        {onQuery &&
-          (showSearch ? (
-            <label className='flex h-control-lg w-60 items-center gap-2.5 rounded-corner bg-well px-4 text-ink-3 focus-within:shadow-focus'>
-              <Icon
-                name='search'
-                size={16}
-              />
-              <input
-                type='text'
-                autoFocus={!searchOpen}
-                value={query ?? ''}
-                onChange={(e) => onQuery(e.target.value)}
-                onBlur={() => !query && setSearching(false)}
-                placeholder={findLabel ?? t`Narrow by name`}
-                aria-label={findLabel ?? t`Find a file`}
-                className='bare-input'
-              />
-            </label>
-          ) : (
-            <button
-              type='button'
-              aria-label={t`Search`}
-              title={t`Narrow by name`}
-              onClick={() => setSearching(true)}
-              className={SEARCH}>
-              <Icon
-                name='search'
-                size={18}
-              />
-              {t`Search`}
-            </button>
-          ))}
-        {aside}
-        {extra}
-        {menu && (
-          <Menu
-            label={t`More`}
-            icon='more'
-            round>
-            {menu}
-          </Menu>
-        )}
+      )}
+      <div className='min-w-0 flex-1'>
+        <h1 className='m-0 truncate font-display text-display leading-title font-semibold tracking-display text-ink'>
+          {title}
+        </h1>
+        <p className='m-0 truncate text-ink-3'>{sub}</p>
       </div>
-      {status}
+      {search && <Search {...search} />}
+      {aside}
+      {menu && (
+        <Menu
+          label={t`More`}
+          icon='more'
+          round>
+          {menu}
+        </Menu>
+      )}
     </div>
-  )
-}
+    {status}
+  </div>
+)
 
 export { PageHead, StatusCard }

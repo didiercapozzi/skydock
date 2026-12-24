@@ -74,7 +74,6 @@ const BoardHeader = ({
   const view = useFileView()
   const tileSize = useTileSize()
   const theme = useTheme()
-  const language = spokenNow()
   const speakIn = (next: Language) => {
     keepLanguage(next)
     window.location.reload()
@@ -147,58 +146,36 @@ const BoardHeader = ({
         />
       </button>
       <SettingsMenu>
-        {(close) => (
-          <>
-            <SettingsRow label={t`Theme`}>
-              <Seg
-                label={t`Theme`}
-                value={theme}
-                options={said(THEMES)}
-                onPick={setTheme}
-              />
-            </SettingsRow>
-            <SettingsRow label={t`Language`}>
-              <Seg
-                label={t`Language`}
-                value={language}
-                options={LANGUAGE_NAMES}
-                onPick={speakIn}
-              />
-            </SettingsRow>
-            <div className='flex flex-col border-t border-line-2 pt-2'>
-              <MenuItem
-                title={t`The titles and music a film is started from — make one, or tidy them`}
-                onClick={() => {
-                  close()
-                  onFilmTemplates()
-                }}>
-                {t`Film templates…`}
-              </MenuItem>
-              <MenuItem
-                title={t`The folder SkyDock keeps its work in — the originals, what is handed over, the board — and another one to work in`}
-                onClick={() => {
-                  close()
-                  onWorkFolder()
-                }}>
-                {t`Work folder…`}
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  close()
-                  onShortcuts()
-                }}>
-                {t`Keyboard shortcuts…`}
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  close()
-                  onAbout()
-                }}>
-                {t`About SkyDock…`}
-              </MenuItem>
-            </div>
-          </>
-        )}
+        <SettingsRow label={t`Theme`}>
+          <Seg
+            label={t`Theme`}
+            value={theme}
+            options={said(THEMES)}
+            onPick={setTheme}
+          />
+        </SettingsRow>
+        <SettingsRow label={t`Language`}>
+          <Seg
+            label={t`Language`}
+            value={spokenNow()}
+            options={LANGUAGE_NAMES}
+            onPick={speakIn}
+          />
+        </SettingsRow>
+        <div className='flex flex-col border-t border-line-2 pt-2'>
+          <MenuItem
+            title={t`The titles and music a film is started from — make one, or tidy them`}
+            onClick={onFilmTemplates}>
+            {t`Film templates…`}
+          </MenuItem>
+          <MenuItem
+            title={t`The folder SkyDock keeps its work in — the originals, what is handed over, the board — and another one to work in`}
+            onClick={onWorkFolder}>
+            {t`Work folder…`}
+          </MenuItem>
+          <MenuItem onClick={onShortcuts}>{t`Keyboard shortcuts…`}</MenuItem>
+          <MenuItem onClick={onAbout}>{t`About SkyDock…`}</MenuItem>
+        </div>
       </SettingsMenu>
       <span className='mx-1.5 h-5 w-px bg-line' />
       <DetailsToggle />

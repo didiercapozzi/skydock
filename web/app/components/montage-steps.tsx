@@ -1,159 +1,57 @@
 import { i18n } from '@lingui/core'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
-import { montageSteps } from '@skydock/scripts/client'
-import type { Busy, MontageFact, MontageProgress, MontageStep } from '@skydock/scripts'
+import type { MontageProgress, MontageStep } from '@skydock/scripts'
 import { useState } from 'react'
-import { heldNote } from '../helpers/notes'
-import { Go, Mini } from './buttons'
 import { Icon } from './icons'
-import type { ManifestGroup } from './types'
 
-const STEP_ACTION: Partial<Record<MontageStep, MessageDescriptor>> = {
-  Edited: msg`Edit the film`,
-  Rendered: msg`Render the film`,
-  Uploaded: msg`Upload…`,
-  Emailed: msg`Email the link…`
+const STEPS: Record<
+  MontageStep,
+  Record<'word' | 'todo' | 'how' | 'title' | 'gave' | 'about', MessageDescriptor>
+> = {
+  Edited: {
+    word: msg`Edited`,
+    todo: msg`to edit`,
+    how: msg`Edit the film`,
+    title: msg`Edit the film`,
+    gave: msg`Film edited`,
+    about: msg`Opens the film editor with the clips laid end to end. Trim them, add music and text, then render. Or press Done to keep the copies as they are.`
+  },
+  Rendered: {
+    word: msg`Rendered`,
+    todo: msg`to render`,
+    how: msg`Render the film`,
+    title: msg`Render the film`,
+    gave: msg`Film rendered`,
+    about: msg`Finish the edit and render the film. The board notices the film by itself.`
+  },
+  Uploaded: {
+    word: msg`Uploaded`,
+    todo: msg`to upload`,
+    how: msg`Upload it`,
+    title: msg`Upload it to the storage`,
+    gave: msg`On the storage`,
+    about: msg`The film is rendered. Upload it, the photos and the originals where you choose — or press Done to keep it here.`
+  },
+  Emailed: {
+    word: msg`Emailed`,
+    todo: msg`to email`,
+    how: msg`Email the link`,
+    title: msg`Email the link`,
+    gave: msg`Link sent`,
+    about: msg`The film is on the storage and the link works. The email is written already.`
+  }
 }
 
-const StepButton = ({
-  step,
-  busy,
-  held,
-  onStep
-}: {
-  step: MontageStep
-  busy: boolean
-  held: Busy | null
-  onStep: (step: MontageStep) => void
-}) => {
-  const action = STEP_ACTION[step]
-  if (!action) return null
-  const Button = step === 'Emailed' ? Go : Mini
-  const holds = held !== null && step === 'Uploaded'
-  const navigates = step === 'Edited' || step === 'Rendered'
-  return (
-    <Button
-      disabled={(busy && !navigates) || holds}
-      title={holds && held ? heldNote(held) : undefined}
-      onClick={() => onStep(step)}>
-      {i18n._(action)}
-    </Button>
-  )
-}
+const todoOf = ({ next }: MontageProgress) => (next ? i18n._(STEPS[next].todo) : null)
 
-const STEP_ABOUT: Record<MontageStep, MessageDescriptor> = {
-  Edited: msg`Opens the film editor with the clips laid end to end. Trim them, add music and text, then render. Or press Done to keep the copies as they are.`,
-  Rendered: msg`Finish the edit and render the film. The board notices the film by itself.`,
-  Uploaded: msg`The film is rendered. Upload it, the photos and the originals where you choose — or press Done to keep it here.`,
-  Emailed: msg`The film is on the storage and the link works. The email is written already.`
-}
-
-const STEP_WORD: Record<MontageStep, MessageDescriptor> = {
-  Edited: msg`Edited`,
-  Rendered: msg`Rendered`,
-  Uploaded: msg`Uploaded`,
-  Emailed: msg`Emailed`
-}
-
-const Tick = ({ size = 9 }: { size?: number }) => (
-  <svg
-    aria-hidden='true'
-    viewBox='0 0 24 24'
-    width={size}
-    height={size}
-    fill='none'
-    stroke='currentColor'
-    strokeWidth='3.5'
-    strokeLinecap='round'
-    strokeLinejoin='round'>
-    <path d='M5 12.5 10 17 19 7' />
-  </svg>
+const Tick = ({ size }: { size: number }) => (
+  <Icon
+    name='check'
+    size={size}
+    weight={3.5}
+  />
 )
-
-const StepTrail = ({
-  group,
-  facts,
-  emailed,
-  onStep,
-  busy = false,
-  held = null
-}: {
-  group: ManifestGroup
-  facts?: MontageFact
-  emailed: boolean
-  onStep?: (step: MontageStep) => void
-  busy?: boolean
-  held?: Busy | null
-}) => {
-  const { steps, at, next } = montageSteps({ group, facts, emailed })
-  const how = next?.how ?? ''
-  return (
-    <div className='flex flex-col gap-1.5'>
-      <ol
-        aria-label={t`Where this montage has got to`}
-        className='m-0 flex list-none flex-col p-0'>
-        {steps.map((step, i) => {
-          const now = i === at
-          const last = i === steps.length - 1
-          return (
-            <li
-              key={step.name}
-              aria-current={now ? 'step' : undefined}
-              className={`relative grid grid-cols-[16px_minmax(0,1fr)] gap-x-2.5 ${last ? '' : 'pb-2.5'}`}>
-              {!last && (
-                <span
-                  aria-hidden='true'
-                  className={`absolute top-4.5 bottom-px left-1.875 w-px ${step.done ? 'bg-up' : 'bg-line'}`}
-                />
-              )}
-              <span
-                aria-hidden='true'
-                className={`mt-px grid h-4 w-4 place-items-center rounded-full border-2 ${
-                  step.done
-                    ? 'border-up bg-up text-white'
-                    : now
-                      ? 'border-accent bg-pane shadow-halo'
-                      : 'border-line-2 bg-pane'
-                }`}>
-                {step.done ? (
-                  <Tick />
-                ) : now ? (
-                  <span className='h-1.5 w-1.5 rounded-full bg-accent' />
-                ) : null}
-              </span>
-              <span className='flex min-w-0 flex-col'>
-                <span
-                  className={`text-body ${step.done || now ? 'font-semibold text-ink' : 'font-medium text-ink-3'}`}>
-                  {i18n._(STEP_WORD[step.name])}
-                  {step.done && <span className='sr-only'> {t`— done`}</span>}
-                </span>
-                {now && next && (
-                  <span className='text-micro text-accent-ink'>{t`Next: ${how}`}</span>
-                )}
-                {now && onStep && (
-                  <span className='mt-1'>
-                    <StepButton
-                      step={step.name}
-                      busy={busy}
-                      held={held}
-                      onStep={onStep}
-                    />
-                  </span>
-                )}
-              </span>
-            </li>
-          )
-        })}
-      </ol>
-      {at === steps.length && (
-        <p className='m-0 text-small font-semibold text-up'>
-          {t`Every step done — whoever it is for has their film.`}
-        </p>
-      )}
-    </div>
-  )
-}
 
 const StepMeter = ({
   progress,
@@ -164,7 +62,7 @@ const StepMeter = ({
 }) => {
   const { steps, at, next, kept } = progress
   const total = steps.length
-  const how = next?.how ?? ''
+  const how = next ? i18n._(STEPS[next].how) : ''
   const said = next
     ? t`Next: ${how} — ${at} of ${total} steps done`
     : kept
@@ -188,20 +86,6 @@ const StepMeter = ({
   )
 }
 
-const STEP_HINT: Record<MontageStep, { later: MessageDescriptor; done: MessageDescriptor }> = {
-  Edited: { later: msg`Edit the film`, done: msg`Film edited` },
-  Rendered: { later: msg`Render the film`, done: msg`Film rendered` },
-  Uploaded: { later: msg`Upload to the storage`, done: msg`On the storage` },
-  Emailed: { later: msg`Email the link`, done: msg`Link sent` }
-}
-
-const STEP_TITLE: Record<MontageStep, MessageDescriptor> = {
-  Edited: msg`Edit the film`,
-  Rendered: msg`Render the film`,
-  Uploaded: msg`Upload it to the storage`,
-  Emailed: msg`Email the link`
-}
-
 const StepLine = ({ progress, mini = false }: { progress: MontageProgress; mini?: boolean }) => {
   const { steps, at } = progress
   if (mini)
@@ -221,7 +105,7 @@ const StepLine = ({ progress, mini = false }: { progress: MontageProgress; mini?
               {step.done && <Tick size={11} />}
             </span>
             <b className={`text-body ${i === at ? 'text-accent-ink' : ''}`}>
-              {i18n._(STEP_WORD[step.name])}
+              {i18n._(STEPS[step.name].word)}
               {step.done && <span className='sr-only'> {t`— done`}</span>}
             </b>
             {i < steps.length - 1 && (
@@ -233,7 +117,7 @@ const StepLine = ({ progress, mini = false }: { progress: MontageProgress; mini?
         ))}
       </ol>
     )
-  const reach = steps.length > 1 ? Math.min(at, steps.length - 1) / (steps.length - 1) : 0
+  const reach = Math.min(at, steps.length - 1) / (steps.length - 1)
   return (
     <ol
       aria-hidden='true'
@@ -274,15 +158,15 @@ const StepLine = ({ progress, mini = false }: { progress: MontageProgress; mini?
             </span>
             <b
               className={`text-lead ${now ? 'text-accent-ink' : step.done ? 'text-ink' : 'text-ink-3'}`}>
-              {i18n._(STEP_WORD[step.name])}
+              {i18n._(STEPS[step.name].word)}
               {step.done && <span className='sr-only'> {t`— done`}</span>}
             </b>
             <span className='max-w-full truncate text-small text-ink-3'>
               {step.done
-                ? i18n._(STEP_HINT[step.name].done)
+                ? i18n._(STEPS[step.name].gave)
                 : now
                   ? t`Next up`
-                  : i18n._(STEP_HINT[step.name].later)}
+                  : i18n._(STEPS[step.name].title)}
             </span>
           </li>
         )
@@ -310,7 +194,7 @@ const NextStep = ({
   const { steps, at, kept } = progress
   const step = steps[at]
   return (
-    <div className='flex w-full basis-full flex-col gap-4'>
+    <div className='flex w-full flex-col gap-4'>
       <StepLine
         progress={progress}
         mini={mini}
@@ -334,7 +218,7 @@ const NextStep = ({
                 {step
                   ? step.name === 'Emailed' && who && linked
                     ? t`Send ${who} the link`
-                    : i18n._(STEP_TITLE[step.name])
+                    : i18n._(STEPS[step.name].title)
                   : kept
                     ? t`Done`
                     : t`Every step done`}
@@ -349,7 +233,7 @@ const NextStep = ({
               {step
                 ? step.name === 'Emailed' && !linked
                   ? t`The film is on the storage, but it has no link to send — make one from the panel.`
-                  : i18n._(STEP_ABOUT[step.name])
+                  : i18n._(STEPS[step.name].about)
                 : kept
                   ? t`Kept on this machine as it is: open its folder and use the files, or edit and upload it later.`
                   : t`Every step done — whoever it is for has their film.`}
@@ -373,4 +257,4 @@ const NextStep = ({
   )
 }
 
-export { NextStep, StepMeter, StepTrail }
+export { NextStep, StepMeter, todoOf }

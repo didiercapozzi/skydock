@@ -1,4 +1,8 @@
 import { t } from '@lingui/core/macro'
+import { useCameraCopying, useCameras } from '../hooks/liveStore'
+import { useBoard } from '../hooks/useBoardModel'
+import { useCamera } from '../hooks/useCamera'
+import { CameraFiles } from './camera-files'
 import { Icon } from './icons'
 
 const CameraSwitch = ({ auto, onChange }: { auto: boolean; onChange: (on: boolean) => void }) => (
@@ -46,4 +50,32 @@ const AbsentCamera = ({ known }: { known: boolean }) => (
   </div>
 )
 
-export { AbsentCamera, CameraSwitch }
+const CameraBody = ({ camera }: { camera: string }) => {
+  const { board } = useBoard()
+  const { here, known, copyByItself } = useCamera(camera)
+  const { mounted } = useCameras()
+  const copying = useCameraCopying()
+  return (
+    <div className='flex flex-col gap-3'>
+      {known && (
+        <CameraSwitch
+          auto={known.auto}
+          onChange={(on) => void copyByItself(on)}
+        />
+      )}
+      {here ? (
+        <CameraFiles
+          key={here.mount}
+          mount={here.mount}
+          stamp={[...mounted.map(({ mount }) => mount), copying].join('\n')}
+          onNote={board.setNote}
+          onCopyBack={(paths) => void board.send({ intent: 'copy-back', paths })}
+        />
+      ) : (
+        <AbsentCamera known={known !== undefined} />
+      )}
+    </div>
+  )
+}
+
+export { CameraBody }

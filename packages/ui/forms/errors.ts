@@ -24,5 +24,7 @@ const refusalOf = (answer: unknown, otherwise: string) => {
   return refused ? (refused.globalErrors?.[0] ?? otherwise) : null
 }
 
-export { errorsOf, refusalOf, refusalSchema }
+const whyNot = (answer: unknown, otherwise: string) => refusalOf(answer, otherwise) ?? otherwise
+
+export { errorsOf, refusalOf, refusalSchema, whyNot }
 export type { Refusal }

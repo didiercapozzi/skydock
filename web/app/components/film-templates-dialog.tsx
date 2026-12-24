@@ -1,12 +1,16 @@
 import { plural, t } from '@lingui/core/macro'
-import { filmTemplatesAnswerSchema } from '@skydock/scripts/client'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { z } from 'zod'
 import { filmTemplateHref } from '../helpers/places'
-import { useLoaded } from '../hooks/useLoaded'
 import { Go, Mini } from './buttons'
-import { askFilmTemplates, MissingMusic, NameForm, summaryOf } from './film-template-modals'
+import {
+  askFilmTemplates,
+  MissingMusic,
+  NameForm,
+  summaryOf,
+  useFilmTemplates
+} from './film-template-modals'
 import { ERROR, Modal, Spacer } from './modal'
 
 const DeleteAsk = ({
@@ -57,16 +61,12 @@ const exportIt = (name: string) => {
 
 const FilmTemplatesDialog = ({ onClose }: { onClose: () => void }) => {
   const navigate = useNavigate()
-  const [again, setAgain] = useState(0)
   const [doing, setDoing] = useState<Doing | null>(null)
   const [adding, setAdding] = useState(false)
   const [refused, setRefused] = useState<string | null>(null)
   const [said, setSaid] = useState<string[]>([])
   const picker = useRef<HTMLInputElement>(null)
-  const { data, problem } = useLoaded('/api/film-templates', filmTemplatesAnswerSchema, {
-    failed: t`The film templates could not be read.`,
-    deps: [again]
-  })
+  const { data, problem, again } = useFilmTemplates()
 
   const ask = async (call: Parameters<typeof askFilmTemplates>[0]) => {
     const answer = await askFilmTemplates(call)
@@ -74,7 +74,7 @@ const FilmTemplatesDialog = ({ onClose }: { onClose: () => void }) => {
     if (answer.said === null) {
       setDoing(null)
       setAdding(false)
-      setAgain((n) => n + 1)
+      again()
     }
     return answer
   }
@@ -115,7 +115,7 @@ const FilmTemplatesDialog = ({ onClose }: { onClose: () => void }) => {
         : []),
       ...(missing.length > 0 ? [t`Not in the zip: ${absent}.`] : [])
     ])
-    setAgain((n) => n + 1)
+    again()
   }
 
   const templates = data?.templates ?? []

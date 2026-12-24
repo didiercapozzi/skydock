@@ -1,9 +1,12 @@
 import { plural, t } from '@lingui/core/macro'
 import type { Transfer } from '@skydock/scripts'
+import { transfersFileSchema } from '@skydock/scripts/client'
 import { useState } from 'react'
+import { whyNot } from '../../../packages/ui/forms'
 import { dsmFolderUrl } from '../helpers/dsm'
 import { routingEngine } from '../helpers/routing'
-import { useTransfers } from '../hooks/useTransfers'
+import { useLoaded } from '../hooks/useLoaded'
+import { Problem } from './blurbs'
 import { Mini } from './buttons'
 import { Icon } from './icons'
 import type { IconName } from './icons'
@@ -194,22 +197,25 @@ const TransfersPanel = ({
   dsmHost?: string | null
   onClose: () => void
 }) => {
-  const { transfers, forget, forgetOne } = useTransfers(stamp)
-  const [chosen, setChosen] = useState<string | null | undefined>(undefined)
-  const first = transfers?.[0]?.id ?? null
-  const opened = chosen === undefined ? first : chosen
-  const forgetThis = async (id: string) => {
-    await routingEngine
-      .action({ url: '/api/transfers', actionArgs: { remove: id } })
+  const { data, problem, change } = useLoaded({
+    load: () => routingEngine.loader({ url: '/api/transfers' }),
+    schema: transfersFileSchema,
+    failed: t`What was sent and copied could not be read.`,
+    stamp
+  })
+  const transfers = data?.transfers
+  const [chosen, setChosen] = useState<string | null>()
+  const opened = chosen === undefined ? transfers?.[0]?.id : chosen
+  const [refused, setRefused] = useState<string | null>(null)
+  const forget = async (which: { remove: string } | { clear: true }) => {
+    const answer = await routingEngine
+      .action({ url: '/api/transfers', actionArgs: which })
       .catch(() => null)
-    forgetOne(id)
+    const left = transfersFileSchema.safeParse(answer).data
+    if (left) change(() => left)
+    setRefused(left ? null : whyNot(answer, t`Request failed`))
   }
-  const clear = async () => {
-    await routingEngine
-      .action({ url: '/api/transfers', actionArgs: { clear: true } })
-      .catch(() => null)
-    forget()
-  }
+  const trouble = refused ?? problem
   return (
     <aside
       aria-label={t`Transfers`}
@@ -226,7 +232,7 @@ const TransfersPanel = ({
         {transfers && transfers.length > 0 && (
           <Mini
             title={t`Forget what is listed here — nothing that was sent or copied is touched`}
-            onClick={() => void clear()}>
+            onClick={() => void forget({ clear: true })}>
             {t`Clear`}
           </Mini>
         )}
@@ -243,8 +249,9 @@ const TransfersPanel = ({
         </button>
       </div>
       <RunningNow />
-      {transfers === null ? (
-        <p className='m-0 text-body text-ink-3'>{t`Looking…`}</p>
+      {trouble && <Problem>{trouble}</Problem>}
+      {!transfers ? (
+        !trouble && <p className='m-0 text-body text-ink-3'>{t`Looking…`}</p>
       ) : transfers.length === 0 ? (
         <p className='m-0 rounded-corner border border-dashed border-line-strong px-3 py-4 text-center text-body text-ink-3'>
           {t`Nothing has been sent or copied yet — each upload, drop and camera copy is listed here once it is done.`}
@@ -258,7 +265,7 @@ const TransfersPanel = ({
               dsmHost={dsmHost}
               open={opened === transfer.id}
               onToggle={() => setChosen(opened === transfer.id ? null : transfer.id)}
-              onForget={() => void forgetThis(transfer.id)}
+              onForget={() => void forget({ remove: transfer.id })}
             />
           ))}
         </ol>

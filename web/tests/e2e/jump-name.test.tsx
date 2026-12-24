@@ -102,11 +102,9 @@ const renderJump = async (group: ManifestGroup) => {
     createElement(JumpPanel, {
       group,
       label: group.name ?? 'Jump 1',
-      locked: null,
       statusOf: () => LOCAL,
       passengers: [],
       onNameMontage: () => {},
-      onName: () => {},
       onSelectFiles: () => {},
       onRename
     })

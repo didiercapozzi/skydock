@@ -14,183 +14,153 @@ import { kindOf } from './file-list'
 import { Icon } from './icons'
 import { dsmFolderUrl } from '../helpers/dsm'
 import { heldNote } from '../helpers/notes'
-import { parcelsOfGroup } from '../helpers/parcels'
-import type { Places } from '../helpers/parcels'
-import type { Inside, Parcel } from '../helpers/parcels'
+import type { Inside, Parcel, ParcelItem } from '../helpers/parcels'
+import { LinkButtons } from './share-link'
 import { formatFilmSize, getFileUrl, getPictureUrl, hhmm, pad } from './utils'
-import type { ManifestGroup } from './types'
+import type { ManifestFile, ManifestGroup } from './types'
 
-const FIELD =
-  'h-control min-w-0 flex-1 rounded-corner border border-transparent bg-well px-3 text-body font-medium text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none'
+type Passenger = NonNullable<ManifestGroup['passenger']>
+
+const useTypedName = (initial: string, passengers: Passenger[]) => {
+  const [name, setName] = useState(initial)
+  const typed = passengerFrom(name)
+  const same = passengerName(typed).toLowerCase()
+  const joins = passengers.find((one) => passengerName(one).toLowerCase() === same)
+  return { name, setName, passenger: joins ?? typed, joined: joins ? passengerName(joins) : '' }
+}
+
+const NameField = ({
+  name,
+  autoFocus,
+  onName,
+  onSave,
+  onCancel
+}: {
+  name: string
+  autoFocus?: boolean
+  onName: (name: string) => void
+  onSave: () => void
+  onCancel?: () => void
+}) => (
+  <input
+    type='text'
+    value={name}
+    placeholder={t`Name`}
+    aria-label={t`Name`}
+    autoFocus={autoFocus}
+    onChange={(e) => onName(e.target.value)}
+    onKeyDown={(e) => {
+      e.stopPropagation()
+      if (e.key === 'Enter') onSave()
+      if (e.key === 'Escape') onCancel?.()
+    }}
+    className='h-control min-w-0 flex-1 rounded-corner border border-transparent bg-well px-3 text-body font-medium text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none'
+  />
+)
 
 const PassengerName = ({
   group,
   passengers,
-  note,
   onSave
 }: {
   group: ManifestGroup
   passengers: Passenger[]
-  note?: string
   onSave: (firstname: string, lastname: string) => void
 }) => {
   const was = passengerName(group.passenger)
-  const [name, setName] = useState(was)
-  const typed = passengerFrom(name)
-  const changed = hasCompletePassenger(typed) && passengerName(typed) !== was
-  const joins = changed ? sameName(passengers, typed) : undefined
+  const { name, setName, passenger, joined } = useTypedName(was, passengers)
+  const changed = hasCompletePassenger(passenger) && passengerName(passenger) !== was
   const save = () => {
-    if (!changed) return
-    const { firstname, lastname } = joins ?? typed
-    onSave(firstname, lastname)
+    if (changed) onSave(passenger.firstname, passenger.lastname)
   }
-  const joined = joins ? passengerName(joins) : ''
+  const cancel = () => setName(was)
   return (
-    <span
-      onClick={(e) => e.stopPropagation()}
-      className='flex flex-col gap-2'>
+    <span className='flex flex-col gap-2'>
       <span className='flex gap-1.5'>
-        <input
-          type='text'
-          value={name}
-          placeholder={t`Name`}
-          aria-label={t`Name`}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') save()
-            if (e.key === 'Escape') setName(was)
-          }}
-          className={FIELD}
+        <NameField
+          name={name}
+          onName={setName}
+          onSave={save}
+          onCancel={cancel}
         />
         {changed && <Go onClick={save}>{t`Save`}</Go>}
-        {changed && <Mini onClick={() => setName(was)}>{t`Cancel`}</Mini>}
+        {changed && <Mini onClick={cancel}>{t`Cancel`}</Mini>}
       </span>
-      {joins && (
+      {changed && joined && (
         <span className='text-micro font-medium text-accent-ink'>{t`Joins ${joined}’s montage`}</span>
       )}
-      {changed && note && <span className='text-micro text-ink-3'>{note}</span>}
     </span>
   )
 }
 
-type Passenger = NonNullable<ManifestGroup['passenger']>
+const FRAMES = 4
 
-const sameName = (passengers: Passenger[], typed: Passenger) =>
-  passengers.find((p) => passengerName(p).toLowerCase() === passengerName(typed).toLowerCase())
-
-const PassengerFrames = ({
-  group,
-  alt,
-  inline
-}: {
-  group: ManifestGroup
-  alt: string
-  inline?: boolean
-}) => {
-  const shown = [...group.files]
-    .sort((a, b) => Number(kindOf(b) === 'video') - Number(kindOf(a) === 'video'))
-    .slice(0, 4)
-  if (shown.length === 0) return null
-  if (inline)
-    return (
-      <span className='flex gap-0.75'>
-        {shown.map((file) => (
-          <img
-            key={file.id}
-            src={getPictureUrl(file, undefined, 80)}
-            alt={alt}
-            loading='lazy'
-            decoding='async'
-            className='h-6 w-control rounded-corner bg-well object-cover'
-          />
-        ))}
-      </span>
-    )
-  return (
-    <span className='mt-1.5 mb-0.5 grid grid-cols-4 gap-1'>
-      {shown.map((file) => (
+const PassengerFrames = ({ files }: { files: ManifestFile[] }) => (
+  <span className='flex gap-0.75'>
+    {[...files]
+      .sort((a, b) => Number(kindOf(b) === 'video') - Number(kindOf(a) === 'video'))
+      .slice(0, FRAMES)
+      .map((file) => (
         <img
           key={file.id}
-          src={getPictureUrl(file, undefined, 160)}
-          alt={alt}
+          src={getPictureUrl(file, undefined, 80)}
+          alt=''
           loading='lazy'
           decoding='async'
-          className='h-control-lg w-full min-w-0 rounded-corner bg-well object-cover'
+          className='h-6 w-control rounded-corner bg-well object-cover'
         />
       ))}
-    </span>
-  )
-}
+  </span>
+)
 
 const NameMontage = ({
-  group,
+  files,
   initial = '',
   keeps,
   passengers,
-  framed = true,
   onSave,
   onCancel
 }: {
-  group?: ManifestGroup
+  files?: ManifestFile[]
   initial?: string
   keeps?: string
   passengers: Passenger[]
-  framed?: boolean
   onSave: (passenger: Passenger) => void
-  onCancel?: () => void
+  onCancel: () => void
 }) => {
-  const [name, setName] = useState(initial)
-  const typed = passengerFrom(name)
-  const complete = hasCompletePassenger(typed)
-  const joins = complete ? sameName(passengers, typed) : undefined
+  const { name, setName, passenger, joined } = useTypedName(initial, passengers)
+  const complete = hasCompletePassenger(passenger)
   const save = () => {
-    if (!complete) return
-    onSave(joins ?? typed)
+    if (complete) onSave(passenger)
   }
   const copied = keeps ? t` — copied, ${keeps} keeps its own` : ''
-  const joined = joins ? passengerName(joins) : ''
   return (
-    <span
-      onClick={(e) => e.stopPropagation()}
-      className='flex flex-col gap-2'>
-      {framed && group && (
-        <PassengerFrames
-          group={group}
-          alt=''
-          inline
-        />
-      )}
+    <span className='flex flex-col gap-2'>
+      {files && <PassengerFrames files={files} />}
       <span className='flex gap-1.5'>
-        <input
-          type='text'
-          value={name}
-          placeholder={t`Name`}
-          aria-label={t`Name`}
+        <NameField
+          name={name}
           autoFocus
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => {
-            e.stopPropagation()
-            if (e.key === 'Enter') save()
-            if (e.key === 'Escape') onCancel?.()
-          }}
-          className={FIELD}
+          onName={setName}
+          onSave={save}
+          onCancel={onCancel}
         />
         <Go
           disabled={!complete}
           onClick={save}>
-          {joins ? t`Join montage` : keeps ? t`Copy into montage` : t`Make montage`}
+          {joined ? t`Join montage` : keeps ? t`Copy into montage` : t`Make montage`}
         </Go>
       </span>
       <span className='flex items-start justify-between gap-2'>
         <span
-          className={`text-micro leading-normal ${joins ? 'font-medium text-accent-ink' : 'text-ink-3'}`}>
-          {joins
+          className={`text-micro leading-normal ${joined ? 'font-medium text-accent-ink' : 'text-ink-3'}`}>
+          {joined
             ? t`Joins ${joined}’s montage${copied}`
             : complete
               ? t`A new montage${copied}`
               : t`A name: a person, an event`}
         </span>
-        {onCancel && <Mini onClick={onCancel}>{t`Cancel`}</Mini>}
+        <Mini onClick={onCancel}>{t`Cancel`}</Mini>
       </span>
     </span>
   )
@@ -279,131 +249,95 @@ const FilmStrip = ({
   )
 }
 
-const FilmNote = ({ locked }: { locked?: string | null }) =>
-  locked && (
-    <div className='flex items-center gap-3.5 rounded-corner bg-well px-3.5 py-3'>
-      <Icon
-        name='lock'
-        className='text-ink-2'
-      />
-      <span className='text-micro leading-normal text-ink-3'>{locked}</span>
-    </div>
-  )
+const EditFilm = ({ title, onEdit }: { title: string; onEdit: () => void }) => (
+  <Go
+    title={title}
+    onClick={onEdit}>
+    {t`Edit the film`}
+  </Go>
+)
 
-const StepActions = ({
+/* What can always be done with a montage, beside its next step: set it as done — kept here as it is, without
+   being uploaded — or take that back, and open its folder to use the files on their own. */
+const MontageCardActions = ({
   group,
   facts,
   busy,
-  freeing = false,
   held = null,
   upload = null,
+  freeing = false,
   proxiesWaiting = 0,
-  onMontage,
-  onOpenMontage,
+  done = false,
+  compact = false,
+  onEdit,
   onUpload,
   onEmail,
   onFree,
-  compact = false,
-  children
+  onDone,
+  onReopen,
+  onOpenFolder
 }: {
   group: ManifestGroup
   facts?: MontageFact
-  busy: string | null
-  freeing?: boolean
+  busy: boolean
   held?: Busy | null
   upload?: { key: string; label: string } | null
+  freeing?: boolean
   proxiesWaiting?: number
-  onMontage: () => void
-  onOpenMontage: () => void
+  done?: boolean
+  compact?: boolean
+  onEdit: () => void
   onUpload: () => void
   onEmail?: { name: string; open: () => void }
   onFree?: () => void
-  compact?: boolean
-  children?: React.ReactNode
+  onDone?: () => void
+  onReopen?: () => void
+  onOpenFolder?: () => void
 }) => {
-  const working = busy !== null
   const heldSaid = held ? heldNote(held) : undefined
-  const uploadKey = montageUploadKey(group.id)
+  const uploadingThis = upload?.key === montageUploadKey(group.id)
   const uploading = upload?.label ?? ''
-  if (!facts?.edit)
-    return (
-      <span className='flex flex-wrap items-center gap-2'>
-        {proxiesWaiting > 0 && (
-          <span className='text-small text-ink-3'>
-            {plural(proxiesWaiting, {
-              one: 'waiting for # proxy',
-              other: 'waiting for # proxies'
-            })}
-          </span>
-        )}
-        <Go
-          title={
-            proxiesWaiting > 0
-              ? t`Open the film editor with the clips laid end to end — ${plural(proxiesWaiting, { one: '# clip plays', other: '# clips play' })} at full size until its small copy is made`
-              : t`Open the film editor with the clips laid end to end`
-          }
-          onClick={onMontage}>
-          {t`Edit the film`}
-        </Go>
-      </span>
-    )
-  if (compact) {
-    if (onEmail)
-      return (
-        <Go
-          title={t`Everything is on the storage — send the link to whoever the film is for`}
-          onClick={onEmail.open}>
-          {t`Email ${onEmail.name}…`}
-        </Go>
-      )
-    if (!facts.film)
-      return (
-        <Go
-          title={t`Open the film editor`}
-          onClick={onOpenMontage}>
-          {t`Edit the film`}
-        </Go>
-      )
-    if (!group.uploaded)
-      return (
-        <Go
-          disabled={working || upload !== null || held !== null}
-          title={heldSaid}
-          onClick={onUpload}>
-          {upload?.key === uploadKey ? t`Uploading…` : t`Upload…`}
-        </Go>
-      )
-    return onFree ? (
-      <Go
-        disabled={working || held !== null}
-        title={
-          heldSaid ??
-          t`Delete it from this machine — only once the storage is proved to hold every file`
-        }
-        onClick={onFree}>
-        {freeing ? t`Checking the storage…` : t`Free up space…`}
-      </Go>
-    ) : null
-  }
-  const Upload = onEmail ? Mini : Go
-  return (
-    <span className='flex flex-wrap items-center gap-2'>
-      {onEmail && (
-        <Go
-          title={t`Everything is on the storage — send the link to whoever the film is for`}
-          onClick={onEmail.open}>
-          <Icon
-            name='mail'
-            size={14}
-            weight={2}
-          />
-          {t`Email ${onEmail.name}…`}
-        </Go>
+  const folder = (facts?.edit || facts?.film) && onOpenFolder && (
+    <Mini
+      disabled={busy}
+      title={t`Show the folder of its film and its edit, to use them on their own`}
+      onClick={onOpenFolder}>
+      {t`Open its folder`}
+    </Mini>
+  )
+  const step = !facts?.edit ? (
+    <>
+      {proxiesWaiting > 0 && (
+        <span className='text-small text-ink-3'>
+          {plural(proxiesWaiting, { one: 'waiting for # proxy', other: 'waiting for # proxies' })}
+        </span>
       )}
-      <Upload
-        disabled={working || upload !== null || held !== null}
+      <EditFilm
         title={
-          upload && upload.key !== uploadKey
+          proxiesWaiting > 0
+            ? t`Open the film editor with the clips laid end to end — ${plural(proxiesWaiting, { one: '# clip plays', other: '# clips play' })} at full size until its small copy is made`
+            : t`Open the film editor with the clips laid end to end`
+        }
+        onEdit={onEdit}
+      />
+    </>
+  ) : onEmail ? (
+    <Go
+      title={t`Everything is on the storage — send the link to whoever the film is for`}
+      onClick={onEmail.open}>
+      {t`Email ${onEmail.name}…`}
+    </Go>
+  ) : !facts.film ? (
+    <EditFilm
+      title={t`Open the film editor`}
+      onEdit={onEdit}
+    />
+  ) : !group.uploaded ? (
+    <>
+      <Go
+        disabled={busy || upload !== null || held !== null}
+        title={
+          upload && !uploadingThis
             ? t`Uploading ${uploading} — wait for it, or cancel it`
             : (heldSaid ??
               t`Zip the photos and the rushes, then send the film and the photos to the montage’s folder`)
@@ -414,31 +348,55 @@ const StepActions = ({
           size={14}
           weight={2}
         />
-        {upload?.key === uploadKey ? t`Uploading…` : group.uploaded ? t`Upload again…` : t`Upload…`}
-      </Upload>
-      <Mini
-        title={t`Open the film editor`}
-        onClick={onOpenMontage}>
-        <Icon
-          name='open'
-          size={14}
-          className='text-ink-2'
-        />
-        {t`Edit the film`}
-      </Mini>
-      {group.uploaded && onFree && (
+        {uploadingThis ? t`Uploading…` : t`Upload…`}
+      </Go>
+      {!compact && (
         <Mini
-          disabled={working || held !== null}
-          title={
-            heldSaid ??
-            t`Delete it from this machine — only once the storage is proved to hold every file`
-          }
-          onClick={onFree}>
-          {freeing ? t`Checking the storage…` : t`Free up space…`}
+          title={t`Open the film editor`}
+          onClick={onEdit}>
+          <Icon
+            name='open'
+            size={14}
+            className='text-ink-2'
+          />
+          {t`Edit the film`}
         </Mini>
       )}
-      {children}
-      {!facts.film && <span className='text-micro text-ink-3'>{t`edit and render it`}</span>}
+    </>
+  ) : (
+    onFree && (
+      <Go
+        disabled={busy || held !== null}
+        title={
+          heldSaid ??
+          t`Delete it from this machine — only once the storage is proved to hold every file`
+        }
+        onClick={onFree}>
+        {freeing ? t`Checking the storage…` : t`Free up space…`}
+      </Go>
+    )
+  )
+  return (
+    <span className='flex flex-wrap items-center gap-2'>
+      {done
+        ? onReopen && (
+            <Go
+              disabled={busy}
+              title={t`Not done after all: its next steps are offered again`}
+              onClick={onReopen}>
+              {t`Reopen`}
+            </Go>
+          )
+        : step}
+      {!done && !compact && onDone && (
+        <Mini
+          disabled={busy || held !== null}
+          title={t`Set it as done and keep it here as it is — nothing is uploaded, and it can be reopened`}
+          onClick={onDone}>
+          {t`Done`}
+        </Mini>
+      )}
+      {(done || !compact) && folder}
     </span>
   )
 }
@@ -447,9 +405,9 @@ const INSIDE_SHOWN = 3
 
 const FolderInside = ({ line }: { line: Extract<Inside, { kind: 'folder' }> }) => {
   const [all, setAll] = useState(false)
-  const count = line.count
+  const count = line.files.length
   const named = all ? line.files : line.files.slice(0, INSIDE_SHOWN)
-  const more = line.files.length - named.length
+  const more = count - named.length
   return (
     <div>
       <span className='flex items-baseline gap-2'>
@@ -469,7 +427,7 @@ const FolderInside = ({ line }: { line: Extract<Inside, { kind: 'folder' }> }) =
           {name}
         </span>
       ))}
-      {line.files.length > INSIDE_SHOWN && (
+      {count > INSIDE_SHOWN && (
         <button
           type='button'
           aria-expanded={all}
@@ -502,23 +460,34 @@ const InsideList = ({ inside }: { inside: Inside[] }) => (
   </div>
 )
 
+type ItemActions = (path: string) => { buttons: React.ReactNode; onPlay?: () => void } | null
+
+const ROW =
+  'flex min-w-0 flex-1 items-center gap-2.5 rounded-corner px-2 py-1.5 text-ink no-underline hover:bg-well'
+
 const ParcelRow = ({
   item,
-  dir,
   dsm,
   missing,
   actions
 }: {
-  item: Parcel['items'][number]
-  dir: string
+  item: ParcelItem
   dsm: string | null
   missing: boolean
-  actions?: (dir: string, name: string) => React.ReactNode
+  actions: ReturnType<ItemActions>
 }) => {
   const [open, setOpen] = useState(false)
-  const holds = Boolean(item.inside && item.inside.length > 0) && !missing
-  const ROW =
-    'flex min-w-0 flex-1 items-center gap-2.5 rounded-corner px-2 py-1.5 text-ink no-underline hover:bg-well'
+  const inside = missing ? [] : (item.inside ?? [])
+  const holds = inside.length > 0
+  const press = holds
+    ? {
+        title: open ? t`Close what is inside` : t`Show what is inside`,
+        onClick: () => setOpen(!open),
+        'aria-expanded': open
+      }
+    : !dsm && actions?.onPlay
+      ? { title: t`Play it from the storage`, onClick: actions.onPlay }
+      : null
   const body = (
     <>
       {holds && (
@@ -539,6 +508,13 @@ const ParcelRow = ({
         </span>
       )}
       <span className='flex-none text-body whitespace-nowrap text-ink-3'>{item.what}</span>
+      {item.dated && (
+        <span
+          title={item.dated.about}
+          className='flex-none text-body whitespace-nowrap text-ink-3 tabular-nums'>
+          {item.dated.when}
+        </span>
+      )}
       {item.size ? (
         <span className='mr-1 flex-none text-body whitespace-nowrap text-ink-3'>
           {formatFilmSize(item.size)}
@@ -549,37 +525,33 @@ const ParcelRow = ({
   return (
     <div>
       <div className='flex items-center gap-2'>
-        {holds ? (
+        {press ? (
           <button
             type='button'
-            aria-expanded={open}
-            title={open ? t`Close what is inside` : t`Show what is inside`}
-            onClick={() => setOpen(!open)}
+            {...press}
             className={`${ROW} cursor-pointer border-0 bg-transparent text-left`}>
             {body}
           </button>
         ) : (
           <a
-            href={dsm && !missing ? dsm : undefined}
-            target='_blank'
-            rel='noreferrer'
-            title={
-              dsm && !missing
-                ? t`Show it in the storage’s own web interface, in a new tab`
-                : undefined
-            }
-            className={`${ROW} ${dsm && !missing ? 'cursor-pointer' : 'cursor-default'}`}>
+            {...(dsm && {
+              href: dsm,
+              target: '_blank',
+              rel: 'noreferrer',
+              title: t`Show it in the storage’s own web interface, in a new tab`
+            })}
+            className={ROW}>
             {body}
           </a>
         )}
-        {!missing && actions?.(dir, item.name)}
+        {!missing && actions?.buttons}
       </div>
-      {holds && open && item.inside && <InsideList inside={item.inside} />}
+      {holds && open && <InsideList inside={inside} />}
     </div>
   )
 }
 
-const NasCard = ({
+const ParcelCard = ({
   parcel,
   dsmHost,
   gone,
@@ -590,11 +562,12 @@ const NasCard = ({
   parcel: Parcel
   dsmHost?: string | null
   gone?: Set<string>
-  itemActions?: (dir: string, name: string) => React.ReactNode
+  itemActions?: ItemActions
   onLink?: (dir: string, make: boolean) => void
   quiet?: boolean
 }) => {
-  const dsm = dsmHost ? dsmFolderUrl(dsmHost, parcel.dir) : null
+  const { dir, shareUrl } = parcel
+  const dsm = dsmHost ? dsmFolderUrl(dsmHost, dir) : null
   return (
     <div className='mt-2.5 rounded-corner shadow-hairline'>
       <div className='flex flex-wrap items-center gap-2.5 rounded-t-corner bg-well px-3.5 py-2.75 text-body'>
@@ -606,71 +579,50 @@ const NasCard = ({
             rel='noreferrer'
             title={t`Show this folder in the storage’s own web interface, in a new tab`}
             className='font-mono text-micro text-accent-ink hover:underline'>
-            {parcel.dir}
+            {dir}
           </a>
         ) : (
-          <span className='font-mono text-micro text-ink-3'>{parcel.dir}</span>
+          <span className='font-mono text-micro text-ink-3'>{dir}</span>
         )}
         <span className='ml-auto text-micro text-ink-3'>{parcel.tag}</span>
       </div>
       <div className='px-1.5 py-1'>
-        {parcel.items.map((item) => (
-          <ParcelRow
-            key={item.key}
-            item={item}
-            dir={parcel.dir}
-            dsm={dsmHost ? dsmFolderUrl(dsmHost, `${parcel.dir}/${item.name}`) : null}
-            missing={gone?.has(`${parcel.dir}/${item.name}`) ?? false}
-            actions={itemActions}
-          />
-        ))}
-        {!quiet && !parcel.shareUrl && onLink && (
+        {parcel.items.map((item) => {
+          const missing = gone?.has(item.path) ?? false
+          return (
+            <ParcelRow
+              key={item.path}
+              item={item}
+              dsm={dsmHost && !missing ? dsmFolderUrl(dsmHost, item.path) : null}
+              missing={missing}
+              actions={itemActions?.(item.path) ?? null}
+            />
+          )
+        })}
+        {!quiet && (shareUrl || onLink) && (
           <div className='mt-1 flex items-center gap-2.5 border-t border-line-2 px-2 pt-2 pb-1.5'>
             <Icon
               name='link'
               size={14}
               className='text-ink-3'
             />
-            <span className='text-micro text-ink-3'>{t`No link`}</span>
-            <span className='ml-auto'>
-              <Mini
-                title={t`Make a link to its folder, to send`}
-                onClick={() => onLink(parcel.dir, true)}>
-                {t`Create link`}
-              </Mini>
-            </span>
-          </div>
-        )}
-        {!quiet && parcel.shareUrl && (
-          <div className='mt-1 flex items-center gap-2.5 border-t border-line-2 px-2 pt-2 pb-1.5'>
-            <Icon
-              name='link'
-              size={14}
-              className='text-ink-3'
-            />
-            <a
-              href={parcel.shareUrl}
-              target='_blank'
-              rel='noreferrer'
-              className='truncate font-mono text-micro text-accent-ink hover:underline'>
-              {parcel.shareUrl}
-            </a>
+            {shareUrl ? (
+              <a
+                href={shareUrl}
+                target='_blank'
+                rel='noreferrer'
+                className='truncate font-mono text-micro text-accent-ink hover:underline'>
+                {shareUrl}
+              </a>
+            ) : (
+              <span className='text-micro text-ink-3'>{t`No link`}</span>
+            )}
             {onLink && (
-              <span className='ml-auto flex flex-none items-center gap-1.5'>
-                <Mini
-                  title={t`Copy the link`}
-                  onClick={() =>
-                    void navigator.clipboard
-                      ?.writeText(parcel.shareUrl ?? '')
-                      .catch(() => undefined)
-                  }>
-                  {t`Copy link`}
-                </Mini>
-                <Mini
-                  title={t`Take the link away — the folder stays where it is`}
-                  onClick={() => onLink(parcel.dir, false)}>
-                  {t`Remove link`}
-                </Mini>
+              <span className='ml-auto'>
+                <LinkButtons
+                  shareUrl={shareUrl}
+                  onLink={(make) => onLink(dir, make)}
+                />
               </span>
             )}
           </div>
@@ -682,33 +634,15 @@ const NasCard = ({
 
 const ParcelCards = ({
   parcels,
-  dsmHost,
-  gone,
-  itemActions,
-  onLink,
-  quiet
-}: {
-  parcels: Parcel[]
-  dsmHost?: string | null
-  gone?: Set<string>
-  itemActions?: (dir: string, name: string) => React.ReactNode
-  onLink?: (dir: string, make: boolean) => void
-  quiet?: boolean
-}) => (
-  <>
-    {parcels.map((parcel) => (
-      <NasCard
-        key={parcel.key}
-        parcel={parcel}
-        dsmHost={dsmHost}
-        gone={gone}
-        itemActions={itemActions}
-        onLink={onLink}
-        quiet={quiet}
-      />
-    ))}
-  </>
-)
+  ...rest
+}: { parcels: Parcel[] } & Omit<React.ComponentProps<typeof ParcelCard>, 'parcel'>) =>
+  parcels.map((parcel) => (
+    <ParcelCard
+      key={parcel.key}
+      parcel={parcel}
+      {...rest}
+    />
+  ))
 
 const GoneFromStorage = ({ gone, at }: { gone: { remotePath: string }[]; at?: number }) => {
   if (gone.length === 0) return null
@@ -731,96 +665,5 @@ const GoneFromStorage = ({ gone, at }: { gone: { remotePath: string }[]; at?: nu
   )
 }
 
-const UploadedCards = ({
-  group,
-  dsmHost,
-  gone,
-  itemActions,
-  onLink,
-  places,
-  quiet
-}: {
-  group: ManifestGroup
-  dsmHost?: string | null
-  places?: Places
-  gone?: Set<string>
-  itemActions?: (dir: string, name: string) => React.ReactNode
-  onLink?: (dir: string, make: boolean) => void
-  quiet?: boolean
-}) => (
-  <ParcelCards
-    parcels={parcelsOfGroup(group, places)}
-    dsmHost={dsmHost}
-    gone={gone}
-    itemActions={itemActions}
-    onLink={onLink}
-    quiet={quiet}
-  />
-)
-
-type StepActionsProps = React.ComponentProps<typeof StepActions>
-
-/* What can always be done with a montage, beside its next step: set it as done — kept here as it is, without
-   being uploaded — or take that back, and open its folder to use the files on their own. */
-const MontageCardActions = ({
-  done = false,
-  onDone,
-  onReopen,
-  onOpenFolder,
-  ...rest
-}: StepActionsProps & {
-  done?: boolean
-  onDone?: () => void
-  onReopen?: () => void
-  onOpenFolder?: () => void
-}) => {
-  const { facts, busy, held = null, compact = false } = rest
-  const folder = Boolean(facts?.edit || facts?.film) && onOpenFolder && (
-    <Mini
-      disabled={busy !== null}
-      title={t`Show the folder of its film and its edit, to use them on their own`}
-      onClick={onOpenFolder}>
-      {t`Open its folder`}
-    </Mini>
-  )
-  if (done)
-    return (
-      <span className='flex flex-wrap items-center gap-2'>
-        {onReopen && (
-          <Go
-            disabled={busy !== null}
-            title={t`Not done after all: its next steps are offered again`}
-            onClick={onReopen}>
-            {t`Reopen`}
-          </Go>
-        )}
-        {folder}
-      </span>
-    )
-  return (
-    <span className='flex flex-wrap items-center gap-2'>
-      <StepActions {...rest} />
-      {onDone && !compact && (
-        <Mini
-          disabled={busy !== null || held !== null}
-          title={t`Set it as done and keep it here as it is — nothing is uploaded, and it can be reopened`}
-          onClick={onDone}>
-          {t`Done`}
-        </Mini>
-      )}
-      {!compact && folder}
-    </span>
-  )
-}
-
-export {
-  NameMontage,
-  ParcelCards,
-  UploadedCards,
-  GoneFromStorage,
-  FilmNote,
-  FilmStrip,
-  PassengerName,
-  MontageCardActions
-}
-export type { Passenger }
+export { FilmStrip, GoneFromStorage, MontageCardActions, NameMontage, ParcelCards, PassengerName }
+export type { ItemActions, Passenger }

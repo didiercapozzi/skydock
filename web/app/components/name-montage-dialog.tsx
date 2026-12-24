@@ -32,8 +32,8 @@ const NameMontageDialog = ({
           })}
     </p>
     <NameMontage
-      group={jump}
-      initial={jump?.name ?? ''}
+      files={jump?.files}
+      initial={jump?.name}
       keeps={keeps}
       passengers={passengers}
       onSave={onSave}

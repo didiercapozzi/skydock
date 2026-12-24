@@ -3,7 +3,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import { StorageFolder } from '../../app/components/storage-folder'
+import { FolderCard } from '../../app/components/storage-folder'
+import { useStorageFolder } from '../../app/hooks/useStorageFolder'
 import { openedPath } from './dsm'
 
 
@@ -32,8 +33,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const Folder = ({ hereToo, dsmHost }: { hereToo?: Set<string>; dsmHost?: string }) => {
+  const { folder, again, link } = useStorageFolder({ destination: 'Yverdon' })
+  return createElement(FolderCard, { listing: folder, hereToo, dsmHost, onAgain: again, onLink: link })
+}
+
 const renderFolder = (hereToo?: Set<string>, dsmHost?: string) =>
-  render(createElement(StorageFolder, { where: { groupId: 'g1' }, hereToo, dsmHost }))
+  render(createElement(Folder, { hereToo, dsmHost }))
 
 describe('a file’s own link', () => {
   test('is offered where there is none, and copied or taken away where there is', async () => {
@@ -90,20 +96,17 @@ describe('a file’s own link', () => {
 describe('a file shown in the storage’s own web interface', () => {
   test('opens File Station on that file, in a new tab', async () => {
     storageAnswers(folder)
-    const opened = vi.spyOn(window, 'open').mockReturnValue(null)
     await renderFolder(undefined, 'https://nas.local:5001/')
 
-    const row = page.getByRole('button', { name: /luc favre\.mp4/ })
+    const row = page.getByRole('link', { name: /luc favre\.mp4/ })
     await expect.element(row).toBeVisible()
-    await userEvent.click(row)
 
-    const [href, target] = opened.mock.calls[0] ?? []
+    const { href, target } = row.element() as HTMLAnchorElement
     expect(target).toBe('_blank')
-    expect(String(href).startsWith('https://nas.local:5001/index.cgi?launchApp=SYNO.SDS.App.FileStation3.Instance')).toBe(true)
-    expect(openedPath(String(href))).toMatch(
+    expect(href.startsWith('https://nas.local:5001/index.cgi?launchApp=SYNO.SDS.App.FileStation3.Instance')).toBe(true)
+    expect(openedPath(href)).toMatch(
       new RegExp(`^openfile=${DIR}/`)
     )
-    opened.mockRestore()
   })
 
   test('is watched from a button of its own, on a video only', async () => {
@@ -150,9 +153,9 @@ describe('a place’s folder on the storage', () => {
     await expect.element(list.getByText('3 files · 2 only there')).toBeInTheDocument()
     await expect.element(list.getByText(DIR)).toBeInTheDocument()
     const photo = list.getByRole('button', { name: /luc_1\.jpg/ })
-    await expect.poll(() => photo.element().textContent).toContain('Here too')
+    await expect.poll(() => photo.element().textContent).toContain('here too')
     const film = list.getByRole('button', { name: /luc favre\.mp4/ })
-    await expect.poll(() => film.element().textContent).toContain('Only there')
+    await expect.poll(() => film.element().textContent).toContain('only there')
   })
 
   test('plays a film from the storage when it is clicked', async () => {

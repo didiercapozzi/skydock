@@ -96,9 +96,9 @@ const useBoardState = (loaded: Loaded) => {
 
   const board = waiting.filter(isEdit).reduce(withEdits, told)
   const doing = waiting.find((one) => !isEdit(one) && !isUpload(one)) ?? null
-  const isDoing = (intent: Doing['intent'], destination?: string) =>
+  const isDoing = (intent: Doing['intent'], what?: string) =>
     waiting.some(
-      (one) => one.intent === intent && (!destination || one.destination === destination)
+      (one) => one.intent === intent && (!what || [one.destination, one.groupId].includes(what))
     )
   const upload = waiting.find(isUpload)
   const uploading =

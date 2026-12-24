@@ -755,6 +755,80 @@ describe('changes made on the board', () => {
         'Luc Favre’s montage was freed from this machine — give this one another name, such as “Luc Favre 2”.'
       )
     })
+
+    it('is not taken by renaming another montage to it either', async () => {
+      const ana = group({
+        id: 'group_2',
+        montageJump: true,
+        passenger: { firstname: 'Ana', lastname: 'Roth' },
+        files: [file({ id: 'a' })]
+      })
+      await writeManifest([
+        group({
+          id: 'group_1',
+          montageJump: true,
+          passenger: { firstname: 'Luc', lastname: 'Favre' },
+          freed: { at: 1, bytes: 1 },
+          files: []
+        }),
+        ana
+      ])
+
+      const res = refusal(
+        await send({
+          intent: 'save-groups',
+          groups: [{ ...ana, passenger: { firstname: 'Luc', lastname: 'Favre' } }]
+        })
+      )
+
+      expect(res.globalErrors?.[0]).toBe(
+        'Luc Favre’s montage was freed from this machine — give this one another name, such as “Luc Favre 2”.'
+      )
+    })
+  })
+
+  describe('a montage already uploaded, given another name', () => {
+    it('no longer counts as uploaded here, nor as emailed', async () => {
+      const luc = group({
+        id: 'group_1',
+        montageJump: true,
+        passenger: { firstname: 'Luc', lastname: 'Favre' },
+        uploaded: { at: 1, shareUrl: 'https://nas.local/sharing/luc' },
+        emailed: { at: 2 },
+        files: [
+          file({
+            id: 'a',
+            processed: {
+              path: '/out/a.mp4',
+              size: 10,
+              at: 1,
+              source: { size: 1, mtime: 1_754_000_000 }
+            },
+            uploaded: {
+              at: 1,
+              remotePath: '/SkyDock/luc-favre/a.mp4',
+              localPath: '/out/a.mp4',
+              md5: 'x',
+              size: 10
+            }
+          })
+        ]
+      })
+      await writeManifest([luc])
+
+      const res = answer(
+        await send({
+          intent: 'save-groups',
+          groups: [{ ...luc, passenger: { firstname: 'Luc', lastname: 'Fabre' } }]
+        })
+      )
+
+      expect(res.groups[0]?.passenger?.lastname).toBe('Fabre')
+      expect(res.groups[0]?.uploaded).toBeUndefined()
+      expect(res.groups[0]?.emailed).toBeUndefined()
+      expect(res.groups[0]?.files[0]?.uploaded).toBeUndefined()
+      expect(res.groups[0]?.files[0]?.processed).toBeUndefined()
+    })
   })
 
   it('makes a jump in Fresh files from loose files picked by hand', async () => {

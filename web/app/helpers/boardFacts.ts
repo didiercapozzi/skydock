@@ -17,7 +17,7 @@ import { shortDate } from '../components/utils'
 import { filesOf } from './board'
 import type { Board } from './board'
 import { folderOnStorage } from './jumps'
-import { placeLabel, placeOfGroup, placeOfLoose } from './places'
+import { placeKey, placeLabel, placeOfGroup, placeOfLoose } from './places'
 import type { Place } from './places'
 import { jumpLabels } from './sections'
 import { fileFacts } from './status'
@@ -73,10 +73,13 @@ const boardFacts = (board: Board) => {
   const delivered = new Set(groups.filter(isMontage).map(passengerOf))
   for (const group of listed.filter(isMontage)) delivered.delete(passengerOf(group))
 
-  const filedIn = (group: ManifestGroup) => (isMontage(group) ? '\0' : (group.destination ?? ''))
+  const numberedWith = (group: ManifestGroup) => {
+    const place = placeOfGroup(group)
+    return placeKey(place.kind === 'pax' ? { kind: 'montages' } : place)
+  }
   const labels = new Map(
-    [...new Set(groups.map(filedIn))].flatMap((there) => [
-      ...jumpLabels(groups.filter((group) => filedIn(group) === there))
+    [...new Set(groups.map(numberedWith))].flatMap((there) => [
+      ...jumpLabels(groups.filter((group) => numberedWith(group) === there))
     ])
   )
   const labelOf = (group: ManifestGroup) =>

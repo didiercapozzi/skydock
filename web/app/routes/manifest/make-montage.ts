@@ -1,7 +1,7 @@
-import { isMontage, montageCalled, passengerName, passengerOf } from '@skydock/scripts'
+import { montageCalled, passengerName } from '@skydock/scripts'
 import { freshIds } from '../../../../packages/skydock-scripts/src/clustering'
 import { copyIntoMontage, moveFiles } from '../../../../packages/skydock-scripts/src/moveFiles'
-import { refuse } from './change'
+import { refuse, refuseFreedName } from './change'
 import type { Intent } from './change'
 
 /* Picked files, or a whole jump, made a montage under one name (RULES, Making a montage). Whether
@@ -14,11 +14,7 @@ const makeMontageIntent: Intent = async ({ data, manifest }) => {
   if (ids.size === 0) refuse('Pick the files the montage is made of.')
   if (!name) refuse('Give the montage a name.')
   const passenger = montageCalled(manifest.groups, name)
-  const who = passengerName(passenger)
-  if (manifest.groups.some((g) => g.freed && isMontage(g) && passengerOf(g) === who))
-    refuse(
-      `${who}’s montage was freed from this machine — give this one another name, such as “${who} 2”.`
-    )
+  refuseFreedName(manifest, passengerName(passenger))
 
   const fresh = freshIds(manifest)
   if ([...ids].every((id) => fresh.has(id))) {

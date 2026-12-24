@@ -21,6 +21,7 @@ const binAnswerSchema = z.object({ dir: z.string(), batches: z.array(binBatchSch
 
 type BinFile = z.infer<typeof binFileSchema>
 type BinBatch = z.infer<typeof binBatchSchema>
+type BinAnswer = z.infer<typeof binAnswerSchema>
 
 export { binAnswerSchema }
-export type { BinBatch, BinFile }
+export type { BinAnswer, BinBatch, BinFile }

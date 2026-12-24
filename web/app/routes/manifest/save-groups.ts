@@ -1,10 +1,17 @@
-import { editsOf, idsInJumps, passengerOf, sameEdits, UPLOADED_LOCKED } from '@skydock/scripts'
+import {
+  editsOf,
+  idsInJumps,
+  isMontage,
+  passengerOf,
+  sameEdits,
+  UPLOADED_LOCKED
+} from '@skydock/scripts'
 import type { ManifestGroup } from '@skydock/scripts'
 import { hasEdit } from '../../../../packages/skydock-scripts/src/montageArtifacts'
 import { renameEditedMontage } from '../../../../packages/skydock-scripts/src/renameMontage'
-import { sharingFolder } from '../../../../packages/skydock-scripts/src/resetMontage'
+import { forgetUpload, sharingFolder } from '../../../../packages/skydock-scripts/src/resetMontage'
 import { placeNameProblem } from '../../helpers/places'
-import { refuse, refuseFrozen } from './change'
+import { refuse, refuseFreedName, refuseFrozen } from './change'
 import type { Intent } from './change'
 
 const decidedOf = ({ name, passenger, destination, montageJump }: ManifestGroup) => ({
@@ -30,8 +37,10 @@ const saveGroups: Intent = async ({ data, manifest, outputDir }) => {
   const jumps = (data.groups ?? []).flatMap((incoming) => {
     const group = manifest.groups.find(({ id }) => id === incoming.id)
     const decided = decidedOf(incoming)
-    const same = group && JSON.stringify(decidedOf(group)) === JSON.stringify(decided)
-    return group && !same ? [{ group, decided }] : []
+    if (!group || JSON.stringify(decidedOf(group)) === JSON.stringify(decided)) return []
+    const moved =
+      group.destination !== decided.destination || passengerOf(group) !== passengerOf(decided)
+    return [{ group, decided, moved }]
   })
   const updates = [...(data.groups ?? []).flatMap((g) => g.files), ...(data.fileUpdates ?? [])]
   const files = updates.flatMap((incoming) => {
@@ -46,12 +55,13 @@ const saveGroups: Intent = async ({ data, manifest, outputDir }) => {
   if (files.some(({ file }) => !held.has(file.id) && (file.uploaded || file.freed)))
     refuse(UPLOADED_LOCKED)
 
-  for (const { group, decided } of jumps) {
-    const after = { ...group, ...decided }
-    const moved =
-      group.destination !== after.destination || passengerOf(group) !== passengerOf(after)
+  for (const { decided, moved } of jumps)
+    if (moved && isMontage(decided)) refuseFreedName(manifest, passengerOf(decided))
+
+  for (const { group, decided, moved } of jumps) {
     if (moved && (await hasEdit(outputDir, group))) {
       const sharing = sharingFolder(manifest, outputDir, group)
+      const after = { ...group, ...decided }
       await renameEditedMontage({
         outputDir,
         before: group,
@@ -59,12 +69,17 @@ const saveGroups: Intent = async ({ data, manifest, outputDir }) => {
         sharing,
         files: manifest.files
       })
-      for (const jump of sharing) jump.passenger = after.passenger
-    } else if (moved)
+      for (const jump of sharing) {
+        jump.passenger = after.passenger
+        forgetUpload(jump)
+      }
+    } else if (moved) {
+      forgetUpload(group)
       for (const file of group.files) {
         delete file.processed
         delete file.uploaded
       }
+    }
     Object.assign(group, decided)
   }
   for (const { file, edits } of files) Object.assign(file, edits)

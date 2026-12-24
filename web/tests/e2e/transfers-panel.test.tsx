@@ -32,10 +32,12 @@ const camera = {
 
 const sent: string[] = []
 
-const answers = (transfers: unknown[]) =>
+const answers = (transfers: ({ id: string } & Record<string, unknown>)[]) =>
   vi.stubGlobal('fetch', async (_url: string | URL, init?: RequestInit) => {
-    if (init?.method === 'POST') sent.push(String(init.body))
-    return Response.json({ transfers: init?.method === 'POST' ? [] : transfers })
+    if (init?.method !== 'POST') return Response.json({ transfers })
+    sent.push(String(init.body))
+    const { remove } = JSON.parse(String(init.body))
+    return Response.json({ transfers: transfers.filter(({ id }) => remove && id !== remove) })
   })
 
 afterEach(() => {
@@ -179,6 +181,30 @@ describe('the transfers panel', () => {
 
     await userEvent.click(page.getByRole('button', { name: 'Close' }))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('keeps what it lists when it cannot be cleared, and says why', async () => {
+    vi.stubGlobal('fetch', async (_url: string | URL, init?: RequestInit) =>
+      Response.json(
+        init?.method === 'POST'
+          ? { success: false, status: 422, globalErrors: ['The list could not be written.'] }
+          : { transfers: [upload] }
+      )
+    )
+    await panel()
+
+    await userEvent.click(page.getByRole('button', { name: 'Clear' }))
+
+    await expect.element(page.getByText('The list could not be written.')).toBeVisible()
+    await expect.element(page.getByText(/Uploaded · Luc Favre/)).toBeVisible()
+  })
+
+  test('says so when what was done cannot be read, and not that nothing was', async () => {
+    vi.stubGlobal('fetch', async () => new Response('', { status: 500 }))
+    await panel()
+
+    await expect.element(page.getByRole('alert')).toBeVisible()
+    await expect.element(page.getByText(/Nothing has been sent or copied yet/)).not.toBeInTheDocument()
   })
 
   test('forgets one transfer and keeps the others', async () => {

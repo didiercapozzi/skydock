@@ -1,10 +1,12 @@
 import { t } from '@lingui/core/macro'
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Icon } from './icons'
 import type { IconName } from './icons'
 
 const TOOL =
   'inline-flex h-control items-center gap-2 rounded-corner border-0 px-2.75 text-lead font-semibold text-ink hover:bg-well disabled:opacity-40'
+
+const CloseMenu = createContext(() => {})
 
 const Menu = ({
   label,
@@ -19,11 +21,10 @@ const Menu = ({
   round?: boolean
   lead?: IconName
   side?: 'left' | 'right'
-  children: (close: () => void) => React.ReactNode
+  children: React.ReactNode
 }) => {
   const [open, setOpen] = useState(false)
   const holder = useRef<HTMLDivElement | null>(null)
-  const close = () => setOpen(false)
   useEffect(() => {
     if (!open) return
     const outside = (e: PointerEvent) => {
@@ -84,14 +85,14 @@ const Menu = ({
           className={`absolute top-full z-50 mt-1.5 flex max-h-[60vh] w-max max-w-[min(300px,calc(100vw-2rem))] min-w-50 flex-col gap-3 overflow-y-auto rounded-corner bg-pane p-3.5 shadow-float ${
             side === 'right' ? 'right-0' : 'left-0'
           }`}>
-          {children(close)}
+          <CloseMenu value={() => setOpen(false)}>{children}</CloseMenu>
         </div>
       )}
     </div>
   )
 }
 
-const SettingsMenu = ({ children }: { children: (close: () => void) => React.ReactNode }) => (
+const SettingsMenu = ({ children }: { children: React.ReactNode }) => (
   <Menu
     label={t`Settings`}
     icon='settings'>
@@ -120,22 +121,28 @@ const MenuItem = ({
   danger?: boolean
   disabled?: boolean
   onClick: () => void
-}) => (
-  <button
-    type='button'
-    title={title}
-    onClick={onClick}
-    disabled={disabled}
-    className={`flex w-full items-center gap-2 rounded-corner border-0 bg-transparent px-2.5 py-1.5 text-left text-body font-semibold hover:bg-well disabled:cursor-default disabled:opacity-40 ${danger ? 'text-bin' : 'text-ink'}`}>
-    {icon && (
-      <Icon
-        name={icon}
-        size={14}
-        className='text-ink-3'
-      />
-    )}
-    {children}
-  </button>
-)
+}) => {
+  const close = useContext(CloseMenu)
+  return (
+    <button
+      type='button'
+      title={title}
+      onClick={() => {
+        close()
+        onClick()
+      }}
+      disabled={disabled}
+      className={`flex w-full items-center gap-2 rounded-corner border-0 bg-transparent px-2.5 py-1.5 text-left text-body font-semibold hover:bg-well disabled:cursor-default disabled:opacity-40 ${danger ? 'text-bin' : 'text-ink'}`}>
+      {icon && (
+        <Icon
+          name={icon}
+          size={14}
+          className='text-ink-3'
+        />
+      )}
+      {children}
+    </button>
+  )
+}
 
 export { Menu, MenuItem, SettingsMenu, SettingsRow, TOOL }

@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { z } from 'zod'
-import { refusalOf } from '../../../packages/ui/forms'
+import { whyNot } from '../../../packages/ui/forms'
 import { useSafeFetcher } from '../helpers/routing'
 import { Go, Mini } from './buttons'
 import { ERROR, INPUT, Modal, Spacer } from './modal'
@@ -41,7 +41,7 @@ const NasFolderBrowser = ({
       .then((answer) => {
         const found = foldersSchema.safeParse(answer).data
         if (found) setListed({ path: at, folders: found.folders })
-        setProblem(found ? null : refusalOf(answer, t`Request failed`))
+        setProblem(found ? null : whyNot(answer, t`Request failed`))
         return Boolean(found)
       })
   const create = async () => {

@@ -155,8 +155,8 @@ through than a page. Thumbnails can be drawn smaller or bigger, from a
 wall of small ones to see a whole card at once to large ones to tell two near-identical shots apart:
 with a slider on the toolbar while thumbnails are shown, or with Ctrl or ⌘ and the mouse wheel over
 them; the size is remembered on this machine, and a bigger thumbnail asks for a sharper picture. Every jump says how many videos and photos
-it holds, and every day how many files. Where a page keeps the plain heading (a montage's, a camera's),
-the heading carries badges for the place — how many videos and photos — that show one
+it holds, and every day how many files. The page of the montages with no name yet
+carries badges in its heading — how many videos and photos — that show one
 kind, the other, or all, the choice holding across the board; all is both side by side, videos in one
 column and photos in the other, stacked on a narrow screen; as rows, each column leaves out the size
 when it is too narrow for it, and putting the details away is often
@@ -174,17 +174,14 @@ shown reverted. Nor does an answer to a request sent before such an edit take th
 places back to what they were. A look that finds the board as it is changes nothing on screen. A record that cannot be
 read whole is never shown as an older one.
 
-**Arranging and finding.** Where a page keeps the plain heading (a montage's, a camera's), the pane's heading has one button per way of arranging the place — by jump,
-by day, or as one list, whichever that place offers — so every choice is in sight and a single press
-away. A destination's page is calm and has no such buttons. Fresh files is calm too, with one exception:
-beside its search it has the choice between _By jump_ and _By day_ — the jumps as cards, each opening its
-own files, or every day's files listed under the day, newest first, with the loose files of a day among
-them. Each kind of place opens arranged its own way — Fresh files and a dropzone by day, a montage
-by jump — and a choice made there is part of the folder's address, so it holds until another folder is
-opened, and another way can be asked for by an address. Every list of files runs
+**Arranging and finding.** Each kind of place is arranged its own way: a dropzone by day, a montage
+by jump. Only Fresh files has the choice, beside its search: _By jump_ or _By day_ — the jumps as cards,
+each opening its own files, or every day's files listed under the day, newest first, with the loose files
+of a day among them. It opens by day, and the choice made there is part of its address, so it holds until
+another folder is opened, and either way can be asked for by an address. Every list of files runs
 newest first, the latest shot at the top — on the board, in what a place's folder on the storage holds,
-and on a camera's page. A box in the same heading narrows what is drawn, matching either name a file
-has; it changes only what is shown, so a jump with nothing matching drops out of view, the jumps left
+and on a camera's page. A box in the heading — of Fresh files, a destination, the montages with no name yet
+and the bin — narrows what is drawn, matching either name a file has; it changes only what is shown, so a jump with nothing matching drops out of view, the jumps left
 keep their numbers, and the menu's counts still count everything.
 
 **Selecting.** Looking at a file and picking it are different things, so nothing is picked by accident
@@ -430,9 +427,3 @@ app's own says what goes.
 **Finding anything.** One box on the toolbar finds anything on the board by a piece of its name — a
 montage, a destination, a file — says where each is, and goes to it: Enter goes to the first, a click
 to any.
-
-**Taking the next step from where it is said.** Where a montage's own buttons are not on screen —
-the Montages page with no montage open — the step it is at is taken from there:
-_Process_, _Edit the film_, _Render the film_, _Upload…_, _Email the link…_ —
-the same as each step's own button. Where its buttons are on screen, the trail only says; each thing
-is offered once. Naming is typed, asked when a montage is made.

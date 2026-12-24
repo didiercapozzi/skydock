@@ -1,50 +1,37 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { idsOf } from '@skydock/scripts/client'
+import { useEffect, useEffectEvent, useState } from 'react'
 import type { Modifiers } from '../components/file-list'
 import type { ManifestFile } from '../components/types'
 import { typingInField } from '../helpers/keys'
-import { idsOf } from '@skydock/scripts/client'
-
-const SECOND_CLICK_MS = 400
 
 type Picks = {
   files: string[]
   anchor: string | null
-  jump: string | null
   previewed: string | null
-  comparing: [string, string] | null
 }
 
-const NOTHING_PICKED: Picks = {
-  files: [],
-  anchor: null,
-  jump: null,
-  previewed: null,
-  comparing: null
-}
+const NOTHING_PICKED: Picks = { files: [], anchor: null, previewed: null }
 
 const useSelection = ({
-  at = '',
+  cleared = 0,
   order,
   paused,
   pickable,
   onOpen,
   onDelete
 }: {
-  at?: string
+  cleared?: number
   order: ManifestFile[]
-  pickable: (id: string) => boolean
   paused: boolean
+  pickable: (id: string) => boolean
   onOpen: (file: ManifestFile) => void
   onDelete: (ids: string[]) => void
 }) => {
-  const [held, setHeld] = useState({ at, picks: NOTHING_PICKED })
-  if (held.at !== at) setHeld({ at, picks: NOTHING_PICKED })
-  const picks = held.at === at ? held.picks : NOTHING_PICKED
+  const [held, setHeld] = useState({ cleared, picks: NOTHING_PICKED })
+  const picks = held.cleared === cleared ? held.picks : NOTHING_PICKED
   const pickedFiles = picks.files.filter(pickable)
-  const lastClick = useRef<{ id: string; at: number } | null>(null)
 
-  const pick = (next: Partial<Picks>) =>
-    setHeld((now) => ({ at: now.at, picks: { ...NOTHING_PICKED, ...next } }))
+  const pick = (next: Partial<Picks>) => setHeld({ cleared, picks: { ...NOTHING_PICKED, ...next } })
   const clear = () => pick({})
   const pickAll = (ids: string[]) => {
     const files = ids.filter(pickable)
@@ -69,27 +56,13 @@ const useSelection = ({
 
   const clickFile = (file: ManifestFile, lane: ManifestFile[], e: Modifiers) => {
     const { id } = file
-    const before = lastClick.current
-    const now = Date.now()
-    const again = before?.id === id && now - before.at < SECOND_CLICK_MS
-    const plain = !e.shiftKey && !e.ctrlKey && !e.metaKey
-    lastClick.current = plain && !again ? { id, at: now } : null
     if (e.shiftKey) {
       const range = rangeTo(id, idsOf(lane))
       pickAlso(range ?? [id], range ? picks.anchor : id)
-    } else if (!plain) pickFile(file)
-    else if (again) onOpen(file)
+    } else if (e.ctrlKey || e.metaKey) pickFile(file)
+    else if (e.detail === 2) onOpen(file)
     else pick({ files: picks.files, previewed: id, anchor: id })
   }
-
-  const selectJump = (groupId: string, e?: Modifiers, open?: string) => {
-    const first = picks.jump ?? open
-    if ((e?.ctrlKey || e?.metaKey) && first && first !== groupId)
-      pick({ ...picks, comparing: [first, groupId] })
-    else pick({ jump: picks.jump === groupId ? null : groupId })
-  }
-
-  const stopComparing = () => pick({ ...picks, comparing: null })
 
   const step = (by: number, adding: boolean) => {
     const ids = idsOf(order)
@@ -97,7 +70,7 @@ const useSelection = ({
     const next = ids[Math.max(0, Math.min(ids.length - 1, from + by))]
     if (!next) return
     if (adding) pickAlso([next], next)
-    else pick({ ...picks, previewed: next, anchor: next })
+    else pick({ files: picks.files, previewed: next, anchor: next })
     document
       .querySelector(`[data-file="${CSS.escape(next)}"]`)
       ?.scrollIntoView({ block: 'nearest' })
@@ -105,12 +78,7 @@ const useSelection = ({
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (paused || typingInField(e)) return
-    if (e.key === 'Escape') {
-      if (picks.comparing) stopComparing()
-      else clear()
-      return
-    }
-    if (picks.comparing) return
+    if (e.key === 'Escape') return clear()
     const targets = pickedFiles.length ? pickedFiles : picks.previewed ? [picks.previewed] : []
     if ((e.key === 'Delete' || e.key === 'Backspace') && targets.length > 0) {
       e.preventDefault()
@@ -134,17 +102,15 @@ const useSelection = ({
 
   return {
     pickedFiles,
-    pickedJump: picks.jump,
     previewed: picks.previewed,
     clickFile,
     pickFile,
-    selectJump,
-    showJump: (groupId: string) => pick({ jump: groupId }),
     selectFiles: (files: ManifestFile[]) => pickAll(idsOf(files)),
-    clear,
-    comparing: picks.comparing,
-    stopComparing
+    clear
   }
 }
 
+type Selection = ReturnType<typeof useSelection>
+
 export { useSelection }
+export type { Selection }

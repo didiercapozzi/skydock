@@ -48,15 +48,6 @@ const placeLabel = (place: Place) =>
               ? cameraLabel(place.name)
               : place.name
 
-const familyOf = (place: Place) =>
-  place.kind === 'sort'
-    ? 'sort'
-    : place.kind === 'dz'
-      ? 'dz'
-      : place.kind === 'camera' || place.kind === 'bin' || place.kind === 'delivered'
-        ? 'storage'
-        : 'montages'
-
 const groupsIn = (place: Place, groups: ManifestGroup[]) => {
   switch (place.kind) {
     case 'sort':
@@ -168,7 +159,6 @@ const placeNameProblem = (name: string) => {
 export {
   placeOfGroup,
   placeOfLoose,
-  familyOf,
   fileHref,
   filesIn,
   groupsIn,

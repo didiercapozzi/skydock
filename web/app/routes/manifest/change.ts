@@ -1,4 +1,11 @@
-import { busySaid, busyWith, ensureNasSession, FREED_LOCKED } from '@skydock/scripts'
+import {
+  busySaid,
+  busyWith,
+  ensureNasSession,
+  FREED_LOCKED,
+  isMontage,
+  passengerOf
+} from '@skydock/scripts'
 import type { BoardAnswer, BusyScope, Manifest } from '@skydock/scripts'
 import { refuse } from '../../../../packages/ui/forms/server'
 import type { ActionData } from './args'
@@ -13,6 +20,13 @@ const refuseFrozen = ({ groups }: Manifest, ids: Iterable<string | undefined>) =
   const asked = new Set(ids)
   if (groups.some((g) => g.freed && (asked.has(g.id) || g.files.some((f) => asked.has(f.id)))))
     refuse(FREED_LOCKED)
+}
+
+const refuseFreedName = ({ groups }: Manifest, who: string) => {
+  if (groups.some((g) => g.freed && isMontage(g) && passengerOf(g) === who))
+    refuse(
+      `${who}’s montage was freed from this machine — give this one another name, such as “${who} 2”.`
+    )
 }
 
 const refuseBusy = (scope: BusyScope) => {
@@ -36,5 +50,5 @@ const connectFirst = async (because?: string) =>
   (await ensureNasSession()) ??
   refuse(`Connect the storage first${because ? ` — ${because}` : ''}.`)
 
-export { connectFirst, refuse, refuseBusy, refuseFrozen, scopeOf, theFile }
+export { connectFirst, refuse, refuseBusy, refuseFreedName, refuseFrozen, scopeOf, theFile }
 export type { Asked, Intent }

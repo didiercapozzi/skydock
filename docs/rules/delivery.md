@@ -7,7 +7,7 @@ one name is one folder, and each asks first, saying what goes and what stays, na
 its own when there is one.
 
 Both delete the same things here — the copies, the working copies, the edit, the film, the archives,
-and the record of what was uploaded. They differ in what they leave behind.
+and the record of what was uploaded, emailed and set as done. They differ in what they leave behind.
 
 |                                 | The montage's name | Crops, turns, corrected times | Its jumps                                     |
 | ------------------------------- | ------------------ | ----------------------------- | --------------------------------------------- |

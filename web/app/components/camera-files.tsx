@@ -1,16 +1,17 @@
 import { i18n } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import {
   cameraDeletedSchema,
   camerasAnswerSchema
 } from '../../../packages/skydock-scripts/src/cameraEntry'
-import type { CameraFile, CameraListing } from '../../../packages/skydock-scripts/src/cameraEntry'
+import type { CameraFile } from '../../../packages/skydock-scripts/src/cameraEntry'
 import { isVideoFile } from '@skydock/scripts/client'
 import { routingEngine } from '../helpers/routing'
 import { forgetJobsOf, useJobRow, useJobRows } from '../hooks/liveStore'
+import { useLoaded } from '../hooks/useLoaded'
 import { usePicked } from '../hooks/usePicked'
-import { refusalOf } from '../../../packages/ui/forms'
+import { refusalOf, whyNot } from '../../../packages/ui/forms'
 import { CameraPreview, previewable } from './camera-preview'
 import { Go, Mini, ToBin } from './buttons'
 import { Empty, Looking, Problem } from './blurbs'
@@ -138,50 +139,28 @@ const CameraFiles = ({
   onNote: (note: string) => void
   onCopyBack: (paths: string[]) => void
 }) => {
-  const [answered, setAnswered] = useState<{ mount: string; listing: CameraListing | null } | null>(
-    null
-  )
-  const [problem, setProblem] = useState<string | null>(null)
+  const cameras = useLoaded({
+    load: () => routingEngine.loader({ url: '/api/camera' }),
+    schema: camerasAnswerSchema,
+    failed: t`What is on the camera could not be read.`,
+    stamp
+  })
+  const [refused, setRefused] = useState<string | null>(null)
   const { picked, setPicked, toggle } = usePicked()
   const [asking, setAsking] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [copying, setCopying] = useState(false)
   const [previewing, setPreviewing] = useState<string | null>(null)
-  const [readAgain, setReadAgain] = useState(0)
 
-  useEffect(() => {
-    let cancelled = false
-    routingEngine
-      .loader({ url: '/api/camera' })
-      .then((raw) => {
-        const parsed = camerasAnswerSchema.safeParse(raw)
-        if (cancelled) return
-        if (!parsed.success) {
-          setProblem(t`What is on the camera could not be read.`)
-          return
-        }
-        setProblem(null)
-        setAnswered({
-          mount,
-          listing: parsed.data.cameras.find((c) => c.mount === mount) ?? null
-        })
-      })
-      .catch(() => {
-        if (!cancelled) setProblem(t`What is on the camera could not be read.`)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [mount, stamp, readAgain])
-
-  const listing = answered?.mount === mount ? answered.listing : undefined
-
+  const problem = refused ?? cameras.problem
+  const listing = cameras.data?.cameras.find((c) => c.mount === mount)
   const looking = listing?.looking === true
+  const lookAgain = useEffectEvent(cameras.again)
   useEffect(() => {
     if (!looking) return
-    const again = setTimeout(() => setReadAgain((n) => n + 1), LOOKING_POLL_MS)
+    const again = setTimeout(() => lookAgain(), LOOKING_POLL_MS)
     return () => clearTimeout(again)
-  }, [looking, answered])
+  }, [looking, cameras.data])
   const gone = new Set(
     useJobRows('camera-delete').flatMap((row) => (row.at === 'done' ? [row.key] : []))
   )
@@ -200,10 +179,14 @@ const CameraFiles = ({
   const lookingAt = lookable.findIndex((f) => f.path === previewing)
   const backCount = toCopyBack.length
   const picks = chosen.length
+  const everyNew = chosenToCopy.length === missing.length
+  const pick = (some: CameraFile[]) => setPicked(new Set([...picked, ...some.map((f) => f.path)]))
+  const unpick = (some: CameraFile[]) =>
+    setPicked(new Set([...picked].filter((path) => !some.some((f) => f.path === path))))
 
   const copy = async (some?: CameraFile[]) => {
     setCopying(true)
-    setProblem(null)
+    setRefused(null)
     const answer = await routingEngine
       .action({
         url: '/api/camera',
@@ -213,12 +196,12 @@ const CameraFiles = ({
       })
       .catch(() => null)
     setCopying(false)
-    const refused = refusalOf(
+    const why = refusalOf(
       answer,
       some ? t`The files could not be copied.` : t`The camera could not be copied.`
     )
-    if (refused) return setProblem(refused)
-    if (some) setPicked(new Set([...picked].filter((path) => !some.some((f) => f.path === path))))
+    if (why) return setRefused(why)
+    if (some) unpick(some)
     const camera = listing?.camera ?? t`the camera`
     onNote(t`Copying ${camera} — the header shows how far it has got.`)
   }
@@ -226,27 +209,22 @@ const CameraFiles = ({
   const deleteChosen = async () => {
     setAsking(false)
     setDeleting(true)
-    setProblem(null)
-    const raw = await routingEngine
+    setRefused(null)
+    const answer = await routingEngine
       .action({ url: '/api/camera', actionArgs: { paths: chosen.map((f) => f.path) } })
       .catch(() => null)
     setDeleting(false)
     forgetJobsOf('camera-delete')
-    const done = cameraDeletedSchema.safeParse(raw)
-    if (done.success) {
-      setAnswered({ mount, listing: done.data.cameras.find((c) => c.mount === mount) ?? null })
-      setPicked(new Set())
-      const deleted = done.data.deleted.count
-      const size = formatFilmSize(done.data.deleted.bytes)
-      onNote(
-        t`${plural(deleted, { one: '# file', other: '# files' })} deleted from the camera — ${size} — and put in the bin.`
-      )
-      const stayed = done.data.deleted.stayed ?? []
-      if (stayed.length > 0) setProblem(stayed.map((s) => s.why).join('; '))
-      return
-    }
-    const nothing = t`Nothing was deleted.`
-    setProblem(refusalOf(raw, nothing) ?? nothing)
+    const done = cameraDeletedSchema.safeParse(answer)
+    if (!done.success) return setRefused(whyNot(answer, t`Nothing was deleted.`))
+    cameras.change(() => done.data)
+    setPicked(new Set())
+    const { count: deleted, bytes, stayed = [] } = done.data.deleted
+    const size = formatFilmSize(bytes)
+    onNote(
+      t`${plural(deleted, { one: '# file', other: '# files' })} deleted from the camera — ${size} — and put in the bin.`
+    )
+    if (stayed.length > 0) setRefused(stayed.map(({ why }) => why).join('; '))
   }
 
   return (
@@ -319,25 +297,14 @@ const CameraFiles = ({
         {missing.length > 0 && (
           <Mini
             title={t`Tick every file not copied yet, to copy them all — or tick the ones wanted one by one`}
-            onClick={() => {
-              const every = missing.every((f) => picked.has(f.path))
-              setPicked(
-                every
-                  ? new Set([...picked].filter((p) => !missing.some((f) => f.path === p)))
-                  : new Set([...picked, ...missing.map((f) => f.path)])
-              )
-            }}>
-            {missing.every((f) => picked.has(f.path))
-              ? t`Pick no new file`
-              : t`Pick every new file`}
+            onClick={() => (everyNew ? unpick(missing) : pick(missing))}>
+            {everyNew ? t`Pick no new file` : t`Pick every new file`}
           </Mini>
         )}
         {pickable.length > 0 && !looking && (
           <Mini
             onClick={() =>
-              setPicked(
-                picks === pickable.length ? new Set() : new Set(pickable.map((f) => f.path))
-              )
+              setPicked(new Set(picks === pickable.length ? [] : pickable.map((f) => f.path)))
             }>
             {picks === pickable.length ? t`Pick none` : t`Pick every file that can go`}
           </Mini>
@@ -348,7 +315,7 @@ const CameraFiles = ({
             onClick={() => {
               onCopyBack(toCopyBack.map((f) => f.path))
               setPicked(new Set())
-              setReadAgain((n) => n + 1)
+              cameras.again()
             }}>
             <Icon
               name='back'
@@ -389,11 +356,11 @@ const CameraFiles = ({
         </p>
       )}
       {problem && <Problem>{problem}</Problem>}
-      {answered === null && !problem ? (
-        <Looking>{t`Reading the camera…`}</Looking>
-      ) : listing === null ? (
+      {!cameras.data ? (
+        !problem && <Looking>{t`Reading the camera…`}</Looking>
+      ) : !listing ? (
         <Problem>{t`This camera is not plugged in any more.`}</Problem>
-      ) : files.length === 0 && listing ? (
+      ) : files.length === 0 ? (
         <Empty>
           {looking
             ? t`Going over the camera — its files appear here as they are reached.`

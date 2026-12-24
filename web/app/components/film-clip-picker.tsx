@@ -1,8 +1,9 @@
 import { plural, t } from '@lingui/core/macro'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { z } from 'zod'
 import { importFiles, pathOf, whatIsComing } from '../helpers/import'
 import { routingEngine } from '../helpers/routing'
+import { useLoaded } from '../hooks/useLoaded'
 import { refusalOf } from '../../../packages/ui/forms'
 import { Go } from './buttons'
 import { Icon } from './icons'
@@ -56,30 +57,18 @@ const FilmClipPicker = ({
   onAdded: () => void
   onClose: () => void
 }) => {
-  const [clips, setClips] = useState<z.infer<typeof candidatesSchema> | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
+  const { data: clips, problem } = useLoaded({
+    of: groupId,
+    load: () => routingEngine.loader({ url: '/api/edit-clips', searchParamsArgs: { groupId } }),
+    schema: candidatesSchema,
+    failed: t`The clips on the board could not be read.`
+  })
+  const [refused, setRefused] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [chosen, setChosen] = useState<string[]>([])
   const [working, setWorking] = useState(false)
 
-  useEffect(() => {
-    let cancelled = false
-    routingEngine
-      .loader({ url: '/api/edit-clips', searchParamsArgs: { groupId } })
-      .then((raw) => {
-        const parsed = candidatesSchema.safeParse(raw)
-        if (!cancelled)
-          if (parsed.success) setClips(parsed.data)
-          else setProblem(t`The clips on the board could not be read.`)
-      })
-      .catch(() => {
-        if (!cancelled) setProblem(t`The clips on the board could not be read.`)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [groupId])
-
+  const wrong = refused ?? problem ?? (clips?.ok === false ? clips.reason : null)
   const found = clips?.ok ? clips.clips : []
   const typed = search.trim().toLowerCase()
   const shown = found.filter(
@@ -87,50 +76,42 @@ const FilmClipPicker = ({
       typed === '' || `${clip.filename} ${originLabel(clip.origin)}`.toLowerCase().includes(typed)
   )
 
-  const add = async () => {
+  const during = async (adding: () => Promise<string | null>) => {
     setWorking(true)
-    setProblem(null)
-    const answer = await routingEngine
-      .action({
-        url: '/api/edit-clips',
-        searchParamsArgs: { groupId },
-        actionArgs: { intent: 'add', groupId, fileIds: chosen }
-      })
-      .catch(() => null)
-    const refused = refusalOf(answer, t`The clips could not be added.`)
-    if (refused) {
-      setProblem(refused)
-      setWorking(false)
-      return
-    }
-    onAdded()
-    onClose()
+    setRefused(null)
+    const why = await adding()
+    setWorking(false)
+    if (why) setRefused(why)
+    else onClose()
   }
 
-  const fromComputer = async (files: FileList | null) => {
-    if (!files || files.length === 0) return
-    setWorking(true)
-    setProblem(null)
-    const coming = await whatIsComing(
-      [...files].map((file) => {
-        const at = pathOf(file)
-        return at ? { at, name: file.name, size: file.size, file } : file
-      })
-    )
-    if (coming.length === 0) {
-      setProblem(t`Nothing there is a video or a photo SkyDock can show.`)
-      setWorking(false)
-      return
-    }
-    const tally = await importFiles(coming, `group:${groupId}`, t`the film`)
-    onAdded()
-    if (tally.failed.length > 0) {
-      setProblem(tally.failed.join(' · '))
-      setWorking(false)
-      return
-    }
-    onClose()
-  }
+  const add = () =>
+    during(async () => {
+      const answer = await routingEngine
+        .action({
+          url: '/api/edit-clips',
+          searchParamsArgs: { groupId },
+          actionArgs: { intent: 'add', groupId, fileIds: chosen }
+        })
+        .catch(() => null)
+      const why = refusalOf(answer, t`The clips could not be added.`)
+      if (!why) onAdded()
+      return why
+    })
+
+  const fromComputer = (files: File[]) =>
+    during(async () => {
+      const coming = await whatIsComing(
+        files.map((file) => {
+          const at = pathOf(file)
+          return at ? { at, name: file.name, size: file.size, file } : file
+        })
+      )
+      if (coming.length === 0) return t`Nothing there is a video or a photo SkyDock can show.`
+      const { failed } = await importFiles(coming, `group:${groupId}`, t`the film`)
+      onAdded()
+      return failed.join(' · ') || null
+    })
 
   return (
     <Modal
@@ -153,7 +134,10 @@ const FilmClipPicker = ({
               accept='video/*,image/*,.360,.insv'
               className='sr-only'
               disabled={working}
-              onChange={(e) => void fromComputer(e.target.files)}
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])]
+                if (files.length > 0) void fromComputer(files)
+              }}
             />
           </label>
           <Spacer />
@@ -175,8 +159,7 @@ const FilmClipPicker = ({
           onChange={(e) => setSearch(e.target.value)}
           className={INPUT}
         />
-        {problem && <p className={`m-0 ${ERROR}`}>{problem}</p>}
-        {clips && !clips.ok && <p className={`m-0 ${ERROR}`}>{clips.reason}</p>}
+        {wrong && <p className={`m-0 ${ERROR}`}>{wrong}</p>}
         <div className='flex min-h-0 flex-1 flex-col gap-1 overflow-auto'>
           {clips?.ok && shown.length === 0 && (
             <p className='m-0 text-body text-ink-3'>

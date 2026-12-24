@@ -122,6 +122,16 @@ describe('resetting a montage', () => {
     expect(manifest.files.find((f) => f.id === 'GX01.MP4')?.processed).toBeUndefined()
   })
 
+  it('takes it back to just named: it was not emailed, and is not done', async () => {
+    const { manifest } = setup()
+    const g1 = manifest.groups.find((g) => g.id === 'g1')!
+    g1.emailed = { at: 2 }
+    g1.done = 3
+    await resetMontage(manifest, outputDir, 'g1')
+    expect(g1.emailed).toBeUndefined()
+    expect(g1.done).toBeUndefined()
+  })
+
   it('leaves another passenger, and the originals, exactly as they were', async () => {
     const { manifest, folder } = setup()
     await resetMontage(manifest, outputDir, 'g1')

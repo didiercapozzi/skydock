@@ -10,10 +10,9 @@ import {
 import type { FilmEdit, FilmTemplate } from '@skydock/scripts/client'
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
-import { Form, FormField, useForm } from '../../../packages/ui/forms'
+import { Form, FormField, refusalOf, useForm } from '../../../packages/ui/forms'
 import { routingEngine } from '../helpers/routing'
 import { setFilmTemplateChoice, useFilmTemplateChoice } from '../hooks/useFilmTemplateChoice'
-import { refusalOf } from '../../../packages/ui/forms'
 import { useLoaded } from '../hooks/useLoaded'
 import { Go, Mini } from './buttons'
 import { ERROR, INPUT, Modal, Spacer } from './modal'
@@ -29,6 +28,13 @@ const nameSchema = z.object({
     .trim()
     .max(60, { error: () => i18n._(msg`Keep it under 60 characters`) })
 })
+
+const useFilmTemplates = () =>
+  useLoaded({
+    load: () => routingEngine.loader({ url: '/api/film-templates' }),
+    schema: filmTemplatesAnswerSchema,
+    failed: t`The film templates could not be read.`
+  })
 
 const askFilmTemplates = async (call: Call) => {
   const answer = await routingEngine
@@ -153,9 +159,10 @@ const FilmTemplatePicker = ({
   templates: Listed
   onChoose: (name: string | null) => void
 }) => {
-  const remembered = useFilmTemplateChoice()
-  const there = templates.some((one) => one.name === remembered)
-  const [picked, setPicked] = useState(there ? remembered : '')
+  const last = useFilmTemplateChoice()
+  const there = templates.some((one) => one.name === last)
+  const [chosen, setPicked] = useState<string>()
+  const picked = chosen ?? (there ? last : '')
   useEffect(() => {
     if (!there) setFilmTemplateChoice('')
   }, [there])
@@ -212,14 +219,11 @@ const FilmTemplateModal = ({
   onApply: (next: FilmEdit) => void
   onClose: () => void
 }) => {
-  const [again, setAgain] = useState(0)
+  const { data, problem, again } = useFilmTemplates()
   const [picked, setPicked] = useState<string | null>(null)
-  const [kept, setKept] = useState<string | null>(null)
+  const [saved, setSaved] = useState<string[]>([])
   const [refused, setRefused] = useState<string | null>(null)
-  const { data, problem } = useLoaded('/api/film-templates', filmTemplatesAnswerSchema, {
-    failed: t`The film templates could not be read.`,
-    deps: [again]
-  })
+  const kept = saved.at(-1)
   const templates = data?.templates ?? []
   const chosen = templates.find((one) => one.name === picked)
   const result =
@@ -291,7 +295,7 @@ const FilmTemplateModal = ({
         {t`Save as film template`}
       </p>
       <NameForm
-        key={again}
+        key={saved.length}
         submitLabel={(name) =>
           templates.some((one) => one.name === name) ? t`Replace it` : t`Save`
         }
@@ -320,11 +324,12 @@ const FilmTemplateModal = ({
             replace: templates.some((one) => one.name === name)
           })
           setRefused(said)
-          setKept(said === null ? name : null)
-          if (said === null) setAgain((n) => n + 1)
+          if (said !== null) return
+          setSaved([...saved, name])
+          again()
         }}
       />
-      {kept && (
+      {kept && !refused && (
         <p
           role='status'
           className='m-0 text-small text-ink-2'>
@@ -348,5 +353,6 @@ export {
   FilmTemplatePicker,
   MissingMusic,
   NameForm,
-  summaryOf
+  summaryOf,
+  useFilmTemplates
 }
