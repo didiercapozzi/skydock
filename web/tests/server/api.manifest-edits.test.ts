@@ -1,17 +1,12 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import {
-  fileStatus,
-  getGroupProcessedDir,
-  loadManifestAsync,
-  saveManifest,
-  UPLOADED_LOCKED
-} from '@skydock/scripts'
+import { fileStatus, getGroupProcessedDir, loadManifestAsync, saveManifest } from '@skydock/scripts'
 import type { Manifest, ManifestFile, ManifestGroup } from '@skydock/scripts'
 import { editPathOf, firstEdit, saveEdit } from '../../../packages/skydock-scripts/src/filmEdit'
 import { montageClips } from '../../../packages/skydock-scripts/src/montageClips'
 import { action } from '../../app/routes/api.manifest'
+import { whyUploaded } from '../../app/helpers/closed'
 import { fileFacts } from '../../app/helpers/status'
 import { createTmpDir, routeArgs } from './fixtures'
 
@@ -114,7 +109,7 @@ describe('a follow on a loose file', () => {
       fileUpdates: [{ ...loose, follow }]
     })
 
-    expect(said.globalErrors).toEqual([UPLOADED_LOCKED])
+    expect(said.globalErrors).toEqual([whyUploaded()])
   })
 })
 

@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { getManifestPath, getOutputDir, openBoard } from '@skydock/scripts'
 import { z } from 'zod'
 import { createValidatedFormAction, refuse } from '../../../packages/ui/forms/server'
@@ -15,7 +16,7 @@ const action = createValidatedFormAction()({
   handler: async ({ data }) => {
     const session = await connectFirst()
     if (!withinStorage(await openBoard(getManifestPath(getOutputDir())), session, data.path))
-      refuse('That file is not in a folder SkyDock delivers into.')
+      refuse(t`That file is not in a folder SkyDock delivers into.`)
     const url = await setShareLink(session, data.path, data.intent === 'create')
     return { path: data.path, shareUrl: url ?? null }
   }

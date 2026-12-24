@@ -10,7 +10,7 @@ export { groupableCount, offGap, startOfFiles } from './clustering'
 export { MOMENTS } from './moments'
 export { springStep } from './recentre'
 export { clampPitch, lookingAt, seenAt, wrapped } from './sphere'
-export { UPLOADED_LOCKED, copiesOwed, fileChanged, fileStatus, uploadGate } from './fileStatus'
+export { copiesOwed, fileChanged, fileStatus, uploadGate } from './fileStatus'
 export { isFiled, isMontage } from './filed'
 export {
   containCrop,
@@ -103,7 +103,7 @@ export { jsonText } from './lib/json'
 export { idsOf } from './lib/words'
 export { isTakenUpAgain, liveEventSchema, mergeRow } from './liveShape'
 export { folderOfUpload, lostOf } from './montageEntry'
-export { editNameOf, filmNameOf, FREED_LOCKED } from './montageNames'
+export { editNameOf, filmNameOf } from './montageNames'
 export { editsOf, handedOver, reshapedOnBoard, sameEdits } from './boardChange'
 export { furthestBehind, montageSteps } from './montageSteps'
 export {

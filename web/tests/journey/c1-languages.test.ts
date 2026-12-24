@@ -68,6 +68,10 @@ describe('the language of the app', () => {
     expect(await refusal.innerText(), 'not the sentence in English').not.toContain(
       'is where the montages are kept'
     )
+    const told = await j.page.request.get(
+      new URL('/api/storage-file/Sion/none.mp4', j.app.url).href
+    )
+    expect(await told.text()).toBe('Der Speicher ist nicht verbunden.')
     await quiet()
   })
 

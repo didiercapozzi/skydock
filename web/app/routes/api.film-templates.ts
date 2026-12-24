@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { getOutputDir } from '@skydock/scripts'
 import { z } from 'zod'
 import { createValidatedFormAction, refuse } from '../../../packages/ui/forms/server'
@@ -35,7 +36,7 @@ const action = createValidatedFormAction()({
   schema: actionArgs,
   handler: async ({ data: { intent, name, to = '', template, replace = false } }) => {
     const outputDir = getOutputDir()
-    const given = () => template ?? refuse(`That film template can't be read.`)
+    const given = () => template ?? refuse(t`That film template can't be read.`)
     const made = {
       save: () => saveFilmTemplate({ outputDir, name, template: given(), replace }),
       update: () => updateFilmTemplate(outputDir, name, given()),

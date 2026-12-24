@@ -2,8 +2,6 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { mapOfTheBoard } from '../packages/skydock-scripts/src/boardMap'
 import { asMarkdown } from '../packages/skydock-scripts/src/boardMapPage'
-import { UPLOADED_LOCKED } from '../packages/skydock-scripts/src/fileStatus'
-import { FREED_LOCKED } from '../packages/skydock-scripts/src/montageNames'
 
 const repo = path.join(import.meta.dirname, '..')
 const read = (file: string) => fs.readFileSync(path.join(repo, file), 'utf-8')
@@ -18,7 +16,11 @@ const map = mapOfTheBoard({
       return null
     }
   },
-  known: { FREED_LOCKED, UPLOADED_LOCKED }
+  known: Object.fromEntries(
+    [...read('web/app/helpers/closed.ts').matchAll(/const (\w+) = \(\) =>\s*t`([^`]*)`/g)].map(
+      ([, name, said]) => [name, said]
+    )
+  )
 })
 
 const page = asMarkdown(map)

@@ -155,12 +155,12 @@ The rule itself is in [RULES.md](../RULES.md), under _Jumps_.
 
 <details><summary><code>delete-jump</code> refuses</summary>
 
-- That jump is no longer on the board.
-- This jump is on the storage — uploaded is the end of editing.
+- It is on the storage — uploaded is the end of editing.
 - It is being processed — wait for it to finish.
 - It is being uploaded — wait for the upload to finish.
 - Its film is being rendered — wait for the render to finish, or cancel it.
 - This montage was freed from this machine — nothing of it is here to change.
+- That jump is no longer on the board.
 
 </details>
 
@@ -177,7 +177,7 @@ The rule itself is in [RULES.md](../RULES.md), under _Making a montage_.
 - Pick the files the montage is made of.
 - Give the montage a name.
 - Freed from this machine — on the storage only, with no file here to copy.
-- Those files are no longer here.
+- Those files are no longer on the board.
 
 </details>
 
@@ -191,7 +191,7 @@ The rule itself is in [RULES.md](../RULES.md), under _Network storage_.
 
 <details><summary><code>upload-group</code> refuses</summary>
 
-- Upload needs a group or a destination.
+- Nothing was asked for.
 - Upload a montage from its own card: its film and photos go to its folder and its original videos to the backup, which an upload of the whole folder cannot do.
 - It is being processed — upload it once that is done.
 - A film there is being rendered — upload it once the render is done.
@@ -210,8 +210,7 @@ The rule itself is in [RULES.md](../RULES.md), under _Places_.
 
 <details><summary><code>remove-destination</code> refuses</summary>
 
-- Removing a place needs to know which one.
-- That place is no longer on the board.
+- That destination is no longer on the board.
 - Something there is on the storage — uploaded is the end of editing.
 - It is being processed — wait for it to finish.
 - It is being uploaded — wait for the upload to finish.
@@ -240,7 +239,7 @@ The rule itself is in [RULES.md](../RULES.md), under _Principles_.
 <details><summary><code>destination-link</code> refuses</summary>
 
 - Say which folder the link is for.
-- That is not a destination of this board.
+- That destination is no longer on the board.
 - That folder is not one SkyDock delivers into.
 - Connect the storage first.
 
@@ -258,7 +257,9 @@ The rule itself is in [RULES.md](../RULES.md), under _Putting files in the bin_.
 <details><summary><code>trash-unsorted</code> refuses</summary>
 
 - Select at least one file to put in the bin.
-- _whatever went wrong underneath, in its own words_
+- It is being processed — wait for it to finish.
+- It is being uploaded — wait for the upload to finish.
+- Its film is being rendered — wait for the render to finish, or cancel it.
 - This montage was freed from this machine — nothing of it is here to change.
 
 </details>
@@ -280,7 +281,7 @@ The rule itself is in [RULES.md](../RULES.md), under _Sending picked files_.
 <details><summary><code>send-files</code> refuses</summary>
 
 - Pick the files to send first.
-- Those files are not on the board any more.
+- Those files are no longer on the board.
 - Connect the storage first.
 
 </details>
@@ -356,18 +357,16 @@ The rule itself is in [RULES.md](../RULES.md), under _Times and dates_.
 
 <details><summary><code>shift-group-time</code> refuses</summary>
 
-- Shift needs a group id.
-- Shift needs a valid anchor time.
-- Group not found.
-- Group has no files.
+- That is not a time.
 - This montage was freed from this machine — nothing of it is here to change.
+- That jump is no longer on the board.
 
 </details>
 
 <details><summary><code>retime-file</code> refuses</summary>
 
 - That is not a time.
-- This file is on the storage — uploaded is the end of editing.
+- It is on the storage — uploaded is the end of editing.
 - This montage was freed from this machine — nothing of it is here to change.
 - That file is no longer on the board.
 - Correct one file at a time.
@@ -378,7 +377,7 @@ The rule itself is in [RULES.md](../RULES.md), under _Times and dates_.
 
 - Pick the files to move in time.
 - That is not a time.
-- A file is on the storage — uploaded is the end of editing.
+- It is on the storage — uploaded is the end of editing.
 - Those files are no longer on the board.
 - This montage was freed from this machine — nothing of it is here to change.
 
@@ -394,10 +393,10 @@ The rule itself is in [RULES.md](../RULES.md), under _Uploading a montage_.
 
 <details><summary><code>upload-montage</code> refuses</summary>
 
-- Group not found.
-- This montage is being processed — upload it once that is done.
+- It is being processed — upload it once that is done.
 - Its film is being rendered — upload it once the render is done, or cancel the render to send the film as it was.
 - Connect the storage first.
+- That montage is no longer on the board.
 
 </details>
 
@@ -439,8 +438,8 @@ The rule itself is in [RULES.md](../RULES.md), under _Where the jump is in a cli
 
 <details><summary><code>merge-groups</code> refuses</summary>
 
-- Merge needs two group ids.
 - This montage was freed from this machine — nothing of it is here to change.
+- That jump is no longer on the board.
 
 </details>
 
@@ -489,8 +488,8 @@ The rule itself is in [RULES.md](../RULES.md), under _Where the jump is in a cli
 
 - Pick files and a jump to copy them into.
 - That jump already holds those files.
-- Freed from this machine — it is on the storage only, with no file here to copy.
-- Those files are no longer here.
+- Freed from this machine — on the storage only, with no file here to copy.
+- Those files are no longer on the board.
 - This montage was freed from this machine — nothing of it is here to change.
 
 </details>
@@ -510,24 +509,23 @@ The rule itself is in [RULES.md](../RULES.md), under _Where the jump is in a cli
 <details><summary><code>mark-emailed</code> refuses</summary>
 
 - Say which montage was emailed.
-- This montage is not on the board.
 - This montage is not on the board or on the storage’s list.
 
 </details>
 
 <details><summary><code>mark-done</code> refuses</summary>
 
-- That montage is no longer on the board.
 - This montage was freed from this machine — nothing of it is here to change.
+- That montage is no longer on the board.
 
 </details>
 
 <details><summary><code>open-folder</code> refuses</summary>
 
-- That montage is no longer on the board.
 - This montage is on the storage only — there is no folder of it here any more.
 - Its folder is not there yet — it is made with the first edit of the film.
 - _whatever went wrong underneath, in its own words_
+- That montage is no longer on the board.
 
 </details>
 
@@ -540,13 +538,13 @@ is hard to hold in your head: the same sentence, said by everything that has to 
 `save-groups` · `merge-groups` · `shift-group-time` · `retime-file` · `gather-files-time` · `move-files` · `copy-files` · `delete-jump` · `trash-unsorted` · `mark-done`
 
 **It is being processed — wait for it to finish.**
-`delete-jump` · `remove-destination` · `reset-montage` · `delete-montage` · `start-edit-again` · `free-montage` · `free-dropzone`
+`delete-jump` · `remove-destination` · `trash-unsorted` · `reset-montage` · `delete-montage` · `start-edit-again` · `free-montage` · `free-dropzone`
 
 **It is being uploaded — wait for the upload to finish.**
-`delete-jump` · `remove-destination` · `reset-montage` · `delete-montage` · `start-edit-again` · `free-montage` · `free-dropzone`
+`delete-jump` · `remove-destination` · `trash-unsorted` · `reset-montage` · `delete-montage` · `start-edit-again` · `free-montage` · `free-dropzone`
 
 **Its film is being rendered — wait for the render to finish, or cancel it.**
-`delete-jump` · `remove-destination` · `reset-montage` · `delete-montage` · `start-edit-again` · `free-montage` · `free-dropzone`
+`delete-jump` · `remove-destination` · `trash-unsorted` · `reset-montage` · `delete-montage` · `start-edit-again` · `free-montage` · `free-dropzone`
 
 **That file is no longer on the board.**
 `retime-file` · `set-moment` · `reset-moments` · `redo-moments` · `play-file` · `bring-back`
@@ -554,17 +552,35 @@ is hard to hold in your head: the same sentence, said by everything that has to 
 **Connect the storage first.**
 `upload-group` · `upload-montage` · `send-files` · `destination-link` · `bring-back`
 
+**Those files are no longer on the board.**
+`send-files` · `gather-files-time` · `copy-files` · `make-montage`
+
+**That jump is no longer on the board.**
+`merge-groups` · `shift-group-time` · `delete-jump`
+
+**Nothing was asked for.**
+`upload-group` · `copy-back` · `bring-back`
+
+**That montage is no longer on the board.**
+`upload-montage` · `mark-done` · `open-folder`
+
+**That is not a time.**
+`shift-group-time` · `retime-file` · `gather-files-time`
+
+**It is on the storage — uploaded is the end of editing.**
+`retime-file` · `gather-files-time` · `delete-jump`
+
 **On the NAS — cropping, re-timing and moving are closed. Take it off the NAS to change it.**
 `save-groups` · `move-files`
 
-**Group not found.**
-`upload-montage` · `shift-group-time`
+**It is being processed — upload it once that is done.**
+`upload-group` · `upload-montage`
 
-**That is not a time.**
-`retime-file` · `gather-files-time`
-
-**Those files are no longer here.**
+**Freed from this machine — on the storage only, with no file here to copy.**
 `copy-files` · `make-montage`
+
+**That destination is no longer on the board.**
+`remove-destination` · `destination-link`
 
 **Connect the storage first — freeing needs it to prove it holds the files.**
 `free-montage` · `free-dropzone`
@@ -574,12 +590,6 @@ is hard to hold in your head: the same sentence, said by everything that has to 
 
 **That folder is not one SkyDock delivers into.**
 `montage-link` · `destination-link`
-
-**Nothing was asked for.**
-`copy-back` · `bring-back`
-
-**That montage is no longer on the board.**
-`mark-done` · `open-folder`
 
 ## The other ways in
 

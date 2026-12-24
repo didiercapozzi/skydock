@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { montageCalled, passengerName } from '@skydock/scripts'
 import { freshIds } from '../../../../packages/skydock-scripts/src/clustering'
 import { copyIntoMontage, moveFiles } from '../../../../packages/skydock-scripts/src/moveFiles'
@@ -11,8 +12,8 @@ import type { Intent } from './change'
 const makeMontageIntent: Intent = async ({ data, manifest }) => {
   const ids = new Set(data.fileIds)
   const name = data.name?.trim()
-  if (ids.size === 0) refuse('Pick the files the montage is made of.')
-  if (!name) refuse('Give the montage a name.')
+  if (ids.size === 0) refuse(t`Pick the files the montage is made of.`)
+  if (!name) refuse(t`Give the montage a name.`)
   const passenger = montageCalled(manifest.groups, name)
   refuseFreedName(manifest, passengerName(passenger))
 
@@ -24,8 +25,9 @@ const makeMontageIntent: Intent = async ({ data, manifest }) => {
   }
   const { copied, passedOver, freed } = copyIntoMontage(manifest, ids, passenger)
   if (copied > 0) return { copied: { files: copied, passedOver } }
-  if (freed > 0) refuse('Freed from this machine — on the storage only, with no file here to copy.')
-  refuse('Those files are no longer here.')
+  if (freed > 0)
+    refuse(t`Freed from this machine — on the storage only, with no file here to copy.`)
+  refuse(t`Those files are no longer on the board.`)
 }
 
 export { makeMontageIntent }

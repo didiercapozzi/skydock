@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import {
   changeBoard,
   getManifestPath,
@@ -42,8 +43,8 @@ const action = createValidatedFormAction<Route.ActionArgs>()({
       if (keys.length === 0)
         refuse(
           freed > 0
-            ? 'It is on the storage only — bring it back first.'
-            : 'The film already has those clips, or they are no longer here.'
+            ? t`It is on the storage only — bring it back first.`
+            : t`The film already has those clips, or they are no longer here.`
         )
       return { added: keys.length, freed }
     })

@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import {
   clearNasSession,
   dsmCreateFolder,
@@ -27,19 +28,19 @@ const loader = async () => Response.json({ nas: connectionOf(await ensureNasSess
 
 const connected = async () =>
   (await ensureNasSession()) ??
-  refuse((await loadNasSession()) ? 'Session expired. Please reconnect.' : 'Not connected.')
+  refuse((await loadNasSession()) ? t`Session expired. Please reconnect.` : t`Not connected.`)
 
 const action = createValidatedFormAction()({
   schema: actionArgs,
   handler: async ({ data: { intent, host, user, password, otp, path, name } }) => {
     if (intent === 'connect') {
-      if (!host || !user || !password) refuse('Host, username, and password are required.')
+      if (!host || !user || !password) refuse(t`Host, username, and password are required.`)
       await loginWithSession({ host, user, password, otp }).catch((e) =>
         needsCode(e)
           ? refuse(
               otp
-                ? 'That code was not accepted — enter the one your authenticator app shows now.'
-                : 'This account uses 2-step verification — enter the 6-digit code from your authenticator app.',
+                ? t`That code was not accepted — enter the one your authenticator app shows now.`
+                : t`This account uses 2-step verification — enter the 6-digit code from your authenticator app.`,
               'otp'
             )
           : refuse(messageOf(e))
@@ -56,7 +57,7 @@ const action = createValidatedFormAction()({
 
     const { hostname, sessionId } = await connected()
     if (intent === 'create-folder') {
-      if (!path || !name) refuse('Folder path and name are required.')
+      if (!path || !name) refuse(t`Folder path and name are required.`)
       await dsmCreateFolder(hostname, sessionId, path, name)
     }
     return { folders: await dsmListFolder(hostname, sessionId, path || '/') }

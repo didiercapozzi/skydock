@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { isDroppable } from '../../../packages/skydock-scripts/src/constants'
 import { isSecondLens, otherLensOf } from '../../../packages/skydock-scripts/src/insta360Name'
 import { z } from 'zod'
@@ -79,10 +80,10 @@ type ImportOutcome = {
 
 const importAnswerSchema = z.object({
   ok: z.boolean(),
+  outOfReach: z.boolean().optional(),
   outcome: z.enum(['added', 'moved', 'copied', 'there', 'kept', 'cancelled']).optional(),
   filename: z.string().optional(),
   from: z.string().optional(),
-  stays: z.string().optional(),
   reason: z.string().optional(),
   error: z.string().optional()
 })
@@ -175,12 +176,6 @@ const whatIsComing = async (list: Dropped[]): Promise<Coming[]> => {
 
 const keyFor = (index: number) => `drop-${index}`
 
-const tell = (batch: string, what: 'begin' | 'end', body?: object) =>
-  fetch(`/api/import?${what}=1&batch=${batch}`, {
-    method: 'POST',
-    ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {})
-  }).catch(() => undefined)
-
 const importFiles = async (list: Coming[], target: string, where: string) => {
   const tally: ImportOutcome = {
     added: [],
@@ -192,66 +187,58 @@ const importFiles = async (list: Coming[], target: string, where: string) => {
     where
   }
   const batch = crypto.randomUUID()
-  await tell(batch, 'begin', {
-    batch,
-    where,
-    files: list.map(({ name, size }, index) => ({ key: keyFor(index), name, size }))
-  })
-  for (const [index, coming] of list.entries()) {
-    const { name, size, secondLens } = coming
-    const asked = await fetch(
-      `/api/import?${new URLSearchParams({ asks: '1', batch, key: keyFor(index) })}`,
-      { method: 'POST' }
-    )
-      .then((res) => res.json())
-      .then((said) => askedSchema.safeParse(said))
-      .catch(() => null)
-    if (asked?.success && !asked.data.go) {
-      tally.cancelled += asked.data.stopped ? list.length - index : 1
-      if (asked.data.stopped) break
+  const ask = async (about: Record<string, string>, body?: Blob | string): Promise<unknown> => {
+    const address = `/api/import?${new URLSearchParams({ batch, ...about })}`
+    return (await fetch(address, { method: 'POST', body })).json()
+  }
+  const files = list.map(({ name, size }, index) => ({ key: keyFor(index), name, size }))
+  await ask({ begin: '1' }, JSON.stringify({ batch, where, files })).catch(() => undefined)
+  for (const [index, { name, size, what, file, secondLens }] of list.entries()) {
+    const key = keyFor(index)
+    const asked = await ask({ asks: '1', key }).catch(() => null)
+    const wanted = askedSchema.safeParse(asked).data
+    if (wanted && !wanted.go) {
+      tally.cancelled += wanted.stopped ? list.length - index : 1
+      if (wanted.stopped) break
       continue
     }
-    const watching = { batch, key: keyFor(index), size: String(size) }
-    const send = (film: File | string, second?: File | string) =>
-      fetch(
-        `/api/import?${new URLSearchParams({
-          target,
-          ...(typeof film === 'string'
-            ? { path: film, ...(typeof second === 'string' ? { secondLens: second } : {}) }
-            : {
+    const about = { target, key, size: String(size) }
+    const send = async (film: File | string, second?: File | string) => {
+      const said =
+        typeof film === 'string'
+          ? ask({
+              ...about,
+              path: film,
+              ...(typeof second === 'string' ? { secondLens: second } : {})
+            })
+          : ask(
+              {
+                ...about,
                 filename: film.name,
                 lastModified: String(film.lastModified),
                 ...(second ? { secondLensAt: String(film.size) } : {})
-              }),
-          ...watching
-        }).toString()}`,
-        {
-          method: 'POST',
-          ...(typeof film === 'string' ? {} : { body: second ? new Blob([film, second]) : film })
-        }
-      )
+              },
+              second ? new Blob([film, second]) : film
+            )
+      return importAnswerSchema.safeParse(await said).data
+    }
     try {
-      let res = await send(coming.what, secondLens?.what)
-      if (res.status === 422 && typeof coming.what === 'string' && coming.file) {
-        const refused = importAnswerSchema.safeParse(await res.clone().json())
-        if (refused.success && /not a file this machine can read/.test(refused.data.error ?? ''))
-          res = await send(coming.file, secondLens?.file)
-      }
-      const answer = importAnswerSchema.safeParse(await res.json())
-      const said = answer.success ? answer.data : null
-      if (!said?.ok) tally.failed.push(`${name}: ${said?.error ?? 'refused'}`)
+      const first = await send(what, secondLens?.what)
+      const said = first?.outOfReach && file ? await send(file, secondLens?.file) : first
+      if (!said?.ok) tally.failed.push(`${name}: ${said?.error ?? t`refused`}`)
       else if (said.outcome === 'moved')
-        tally.moved.push({ name: said.filename ?? name, from: said.from ?? 'elsewhere' })
+        tally.moved.push({ name: said.filename ?? name, from: said.from ?? t`elsewhere` })
       else if (said.outcome === 'cancelled') tally.cancelled += 1
       else if (said.outcome === 'there') tally.there += 1
-      else if (said.outcome === 'kept')
-        tally.kept.push(`${name} stays where it is — ${said.reason ?? 'it cannot move'}`)
-      else tally.added.push(said.filename ?? name)
+      else if (said.outcome === 'kept') {
+        const why = said.reason ?? t`it cannot move`
+        tally.kept.push(t`${name} stays where it is — ${why}`)
+      } else tally.added.push(said.filename ?? name)
     } catch {
-      tally.failed.push(`${name}: the copy was cut off`)
+      tally.failed.push(t`${name}: the copy was cut off`)
     }
   }
-  await tell(batch, 'end')
+  await ask({ end: '1' }).catch(() => undefined)
   return tally
 }
 

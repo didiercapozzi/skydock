@@ -6,7 +6,7 @@ import { mapOfTheBoard } from '../src/boardMap'
 import { journeysAdrift } from '../src/boardMapJourneys'
 
 const KNOWN = {
-  UPLOADED_LOCKED: 'On the NAS — cropping, re-timing and moving are closed.'
+  whyUploaded: 'On the NAS — cropping, re-timing and moving are closed.'
 }
 
 describe('the map against the code it is drawn from', () => {

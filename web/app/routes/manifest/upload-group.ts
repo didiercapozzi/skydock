@@ -1,3 +1,4 @@
+import { plural, t } from '@lingui/core/macro'
 import {
   busyWith,
   changeBoard,
@@ -19,22 +20,28 @@ import { reportedUpload } from './progress'
 const uploadGroup: Intent = async ({ data, manifest, manifestPath, outputDir }) => {
   const scope = scopeOf(data)
   const { destination } = scope
-  if (!scope.groupIds && !destination) refuse('Upload needs a group or a destination.')
+  if (!scope.groupIds && !destination) refuse(t`Nothing was asked for.`)
   const asked = groupsInScope(manifest, scope)
   if (asked.length > 0 && asked.every(isNamedMontage))
     refuse(
-      'Upload a montage from its own card: its film and photos go to its folder and its original videos to the backup, which an upload of the whole folder cannot do.'
+      t`Upload a montage from its own card: its film and photos go to its folder and its original videos to the backup, which an upload of the whole folder cannot do.`
     )
   const groupIds = idsOf(asked)
   const busy = busyWith({ groupIds, destination }, ['process', 'render'])
-  if (busy === 'processing') refuse('It is being processed — upload it once that is done.')
+  if (busy === 'processing') refuse(t`It is being processed — upload it once that is done.`)
   if (busy === 'rendering')
-    refuse('A film there is being rendered — upload it once the render is done.')
+    refuse(t`A film there is being rendered — upload it once the render is done.`)
   const session = await connectFirst()
   const outputs = await statProcessedOutputs(manifest)
   const files = destination ? filesOfPlace(manifest, destination) : asked.flatMap((g) => g.files)
-  const gate = uploadGate(files, (file) => ({ output: outputs[file.id] }))
-  if (gate.blocked) refuse(`${gate.message} — process before uploading.`)
+  const { needProcessing } = uploadGate(files, (file) => ({ output: outputs[file.id] }))
+  if (needProcessing > 0)
+    refuse(
+      plural(needProcessing, {
+        one: '# file needs processing — process before uploading.',
+        other: '# files need processing — process before uploading.'
+      })
+    )
   const label = destination ?? asked.map((g) => g.label).join(', ')
   const destinations = destination ? [destination] : []
   const sent = await reportedUpload(

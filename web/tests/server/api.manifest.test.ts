@@ -10,13 +10,13 @@ import {
   runUpload,
   saveManifest,
   subscribe,
-  uploadingNow,
-  UPLOADED_LOCKED
+  uploadingNow
 } from '@skydock/scripts'
 import { statProxies } from '../../../packages/skydock-scripts/src/proxy'
 import { stopIfUploadCancelled } from '../../../packages/skydock-scripts/src/uploading'
 import { makeClip } from '../../../packages/skydock-scripts/tests/ffmpegFixtures'
 import type { Manifest, ManifestFile, ManifestGroup } from '@skydock/scripts'
+import { whyUploaded } from '../../app/helpers/closed'
 import { action } from '../../app/routes/api.manifest'
 import { reportedUpload } from '../../app/routes/manifest/progress'
 import { createTmpDir, routeArgs } from './fixtures'
@@ -211,7 +211,7 @@ describe('changes made on the board', () => {
         await send({ intent: 'move-files', fileIds: ['b'], destination: 'Yverdon' })
       )
 
-      expect(res.globalErrors?.[0]).toBe(UPLOADED_LOCKED)
+      expect(res.globalErrors?.[0]).toBe(whyUploaded())
       expect(
         (await loadManifestAsync(path.join(tmpDir, 'manifest.json')))?.groups[0]?.files
       ).toHaveLength(2)
@@ -526,7 +526,7 @@ describe('changes made on the board', () => {
         await send({ intent: 'save-groups', groups: [], fileUpdates: [{ ...up, cropStart: 5 }] })
       )
 
-      expect(res.globalErrors?.[0]).toBe(UPLOADED_LOCKED)
+      expect(res.globalErrors?.[0]).toBe(whyUploaded())
       expect(
         (await loadManifestAsync(path.join(tmpDir, 'manifest.json')))?.files[0]?.cropStart
       ).toBe(2)

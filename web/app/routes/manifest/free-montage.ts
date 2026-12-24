@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { changeBoard, jumpsOfMontage } from '@skydock/scripts'
 import { freeMontage, markFreed } from '../../../../packages/skydock-scripts/src/freeMontage'
 import { connectFirst, refuseBusy } from './change'
@@ -10,7 +11,7 @@ import { recordMontage } from './storage'
 const freeMontageIntent: Intent = async ({ data, manifest, manifestPath, outputDir }) => {
   const { groupId = '' } = data
   refuseBusy({ groupIds: jumpsOfMontage(manifest, outputDir, groupId) })
-  const session = await connectFirst('freeing needs it to prove it holds the files')
+  const session = await connectFirst(t`freeing needs it to prove it holds the files`)
   const result = await freeMontage({ manifest, outputDir, groupId, session })
   const { board } = await changeBoard(manifestPath, (saved) => markFreed(saved, result))
   return {

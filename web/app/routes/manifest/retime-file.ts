@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { retimeFile } from '@skydock/scripts'
 import { editsFollow } from '../../../../packages/skydock-scripts/src/editFollows'
 import { refuse, refuseFrozen, theFile } from './change'
@@ -7,11 +8,11 @@ import type { Intent } from './change'
    and a freed montage takes no change at all. */
 const retimeFileIntent: Intent = async (asked) => {
   const { data, manifest, outputDir } = asked
-  const { id, uploaded } = theFile(asked, 'Correct one file at a time.')
+  const { id, uploaded } = theFile(asked, t`Correct one file at a time.`)
   const { anchorEpoch } = data
-  if (anchorEpoch === undefined) refuse('That is not a time.')
+  if (anchorEpoch === undefined) refuse(t`That is not a time.`)
   refuseFrozen(manifest, [id])
-  if (uploaded) refuse('This file is on the storage — uploaded is the end of editing.')
+  if (uploaded) refuse(t`It is on the storage — uploaded is the end of editing.`)
   await editsFollow(manifest, outputDir, () => retimeFile(manifest, id, anchorEpoch))
 }
 

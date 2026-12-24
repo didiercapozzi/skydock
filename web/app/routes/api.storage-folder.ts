@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import {
   ensureNasSession,
   getManifestPath,
@@ -26,13 +27,14 @@ const loader = async ({ request }: Route.LoaderArgs) => {
   const answer = (folder: StorageFolder) => Response.json(folder)
   const where = routingEngine.parseSearchParams(searchParamsArgs, { request })
   const session = await ensureNasSession()
-  if (!session) return answer({ ok: false, reason: 'The storage is not connected.' })
+  if (!session) return answer({ ok: false, reason: t`The storage is not connected.` })
   const manifest = await loadManifestAsync(getManifestPath(getOutputDir()))
-  if (!manifest) return answer({ ok: false, reason: 'Nothing has been scanned yet.' })
+  if (!manifest) return answer({ ok: false, reason: t`Nothing has been scanned yet.` })
   const named =
     where.folder && withinStorage(manifest, session, `${where.folder}/.`) ? where.folder : null
   const dir = named ?? storageDirOf(manifest, where)
-  if (!dir) return answer({ ok: false, reason: 'No folder on the storage has been chosen for it.' })
+  if (!dir)
+    return answer({ ok: false, reason: t`No folder on the storage has been chosen for it.` })
   const links = liveShareLinks(
     session.hostname,
     await listShareLinks(session.hostname, session.sessionId).catch(() => [])
@@ -40,7 +42,7 @@ const loader = async ({ request }: Route.LoaderArgs) => {
   try {
     return answer({ ok: true, dir, files: await listStorageFolder(session, dir, links) })
   } catch {
-    return answer({ ok: false, reason: 'The storage could not be read — try again in a moment.' })
+    return answer({ ok: false, reason: t`The storage could not be read — try again in a moment.` })
   }
 }
 

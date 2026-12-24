@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import {
   getImagesDir,
   imageSources,
@@ -7,7 +8,7 @@ import { takingIn } from '../helpers/film-media'
 
 const action = takingIn(
   getImagesDir,
-  { wanted: isImageFile, refused: 'Only pictures come in: png, jpg, jpeg or webp.' },
+  { wanted: isImageFile, refused: () => t`Only pictures come in: png, jpg, jpeg or webp.` },
   async (outputDir) => ({ images: await imageSources(outputDir) })
 )
 

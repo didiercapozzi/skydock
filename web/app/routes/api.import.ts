@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import * as path from 'node:path'
@@ -38,11 +39,13 @@ const oneAfterTheOther = (first: string, second: string) => {
   return both
 }
 
+class OutOfReach extends Error {}
+
 const fileHere = async (from: string) => {
   const said = await stat(from).catch(() => null)
-  if (!said?.isFile())
-    throw new Error(`${path.basename(from)} is not a file this machine can read.`)
-  return said
+  if (said?.isFile()) return said
+  const name = path.basename(from)
+  throw new OutOfReach(t`${name} is not a file this machine can read.`)
 }
 
 const handedOver = async (request: Request, url: URL) => {
@@ -94,7 +97,7 @@ const action = async ({ request }: Route.ActionArgs) => {
   if (url.searchParams.get('begin')) {
     const begun = beginSchema.safeParse(await request.json().catch(() => null))
     if (!begun.success)
-      return Response.json({ ok: false, error: 'Nothing to add.' }, { status: 400 })
+      return Response.json({ ok: false, error: t`Nothing to add.` }, { status: 400 })
     beginDrop({ ...begun.data, outputDir: getOutputDir() })
     return Response.json({ ok: true })
   }
@@ -111,7 +114,7 @@ const action = async ({ request }: Route.ActionArgs) => {
     return Response.json({ ok: true })
   }
   const target = targetOf(url.searchParams.get('target'))
-  if (!target) return Response.json({ ok: false, error: 'Nothing to add.' }, { status: 400 })
+  if (!target) return Response.json({ ok: false, error: t`Nothing to add.` }, { status: 400 })
   const key = url.searchParams.get('key') ?? undefined
   if (batch && key && !wanted(batch, key).go) {
     leftRow(batch, key)
@@ -120,7 +123,7 @@ const action = async ({ request }: Route.ActionArgs) => {
   const going = goingDrop(batch, key)
   try {
     const carried = await handedOver(request, url)
-    if (!carried) return Response.json({ ok: false, error: 'Nothing to add.' }, { status: 400 })
+    if (!carried) return Response.json({ ok: false, error: t`Nothing to add.` }, { status: 400 })
     const result = await importFile({
       outputDir: getOutputDir(),
       ...carried,
@@ -137,7 +140,8 @@ const action = async ({ request }: Route.ActionArgs) => {
       return Response.json({ ok: true, outcome: 'cancelled' })
     }
     if (key) dropRow(batch, { key, at: 'failed', note: messageOf(e) })
-    return Response.json({ ok: false, error: messageOf(e) }, { status: 422 })
+    const outOfReach = e instanceof OutOfReach
+    return Response.json({ ok: false, outOfReach, error: messageOf(e) }, { status: 422 })
   } finally {
     going?.done()
   }

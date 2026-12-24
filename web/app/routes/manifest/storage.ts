@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { earlierMontagesDirs, messageOf, montagesRemoteDir, parentOf } from '@skydock/scripts'
 import type { BoardAnswer, Manifest } from '@skydock/scripts'
 import type { NasSession } from '../../../../packages/skydock-scripts/src/nas'
@@ -29,9 +30,8 @@ const recordOnStorage = async (
     const { montages } = await updateMontageIndex(session, dir, change, earlierMontagesDirs(board))
     return { storage: { montages, lost: await lostOnStorage(session, montages) } }
   } catch (e) {
-    return {
-      storageProblem: `the storage’s list of montages was not updated: ${messageOf(e)}`
-    }
+    const reason = messageOf(e)
+    return { storageProblem: t`the storage’s list of montages was not updated: ${reason}` }
   }
 }
 

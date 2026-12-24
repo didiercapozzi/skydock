@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { changeBoard, idsOf } from '@skydock/scripts'
 import { freeDropzone } from '../../../../packages/skydock-scripts/src/freeDropzone'
 import { markFreed } from '../../../../packages/skydock-scripts/src/freeMontage'
@@ -13,7 +14,7 @@ const freeDropzoneIntent: Intent = async ({ data, manifest, manifestPath, output
     destination,
     groupIds: idsOf(manifest.groups.filter((g) => g.destination === destination))
   })
-  const session = await connectFirst('freeing needs it to prove it holds the files')
+  const session = await connectFirst(t`freeing needs it to prove it holds the files`)
   const result = await freeDropzone({ manifest, outputDir, destination, session })
   await changeBoard(manifestPath, (saved) => markFreed(saved, result))
   const { bytes, fileIds, kept } = result

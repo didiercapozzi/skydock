@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { pathExists } from '../../../../packages/skydock-scripts/src/lib/fs'
 import { openInPlayer } from '../../../../packages/skydock-scripts/src/player'
 import { refuse, theFile } from './change'
@@ -11,13 +12,13 @@ import type { Intent } from './change'
    point of this is the picture as it was shot. A file freed from here is on the storage and not
    anywhere this machine can open, and says so rather than opening nothing. */
 const playFile: Intent = async (asked) => {
-  const { filename, path } = theFile(asked, 'Open one clip at a time.')
+  const { filename, path } = theFile(asked, t`Open one clip at a time.`)
   if (!(await pathExists(path)))
     refuse(
-      `${filename} is not on this machine any more — it is on the storage, and plays from the storage's own list.`
+      t`${filename} is not on this machine any more — it is on the storage, and plays from the storage's own list.`
     )
   const { opened, reason } = await openInPlayer(path)
-  if (!opened) refuse(reason ?? 'Could not open the player.')
+  if (!opened) refuse(reason ?? t`Could not open the player.`)
   return { played: { filename } }
 }
 

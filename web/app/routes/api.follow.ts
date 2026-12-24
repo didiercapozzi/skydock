@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { getManifestPath, getOutputDir, loadManifestAsync, messageOf } from '@skydock/scripts'
 import { z } from 'zod'
 import { followIn } from '../../../packages/skydock-scripts/src/follow'
@@ -39,7 +40,7 @@ const stop = (going: Following) => {
 const action = async ({ request }: Route.ActionArgs) => {
   const parsed = bodySchema.safeParse(await request.json())
   if (!parsed.success)
-    return Response.json({ ok: false, error: 'Nothing to follow.' }, { status: 400 })
+    return Response.json({ ok: false, error: t`Nothing to follow.` }, { status: 400 })
   const body = parsed.data
   if (body.intent !== 'start') {
     const going = following.get(body.fileId)
@@ -49,9 +50,9 @@ const action = async ({ request }: Route.ActionArgs) => {
   }
   const manifest = await loadManifestAsync(getManifestPath(getOutputDir()))
   const file = manifest?.files.find((one) => one.id === body.fileId)
-  if (!file) return Response.json({ ok: false, error: 'That file is not there.' }, { status: 404 })
+  if (!file) return Response.json({ ok: false, error: t`That file is not there.` }, { status: 404 })
   if (following.has(body.fileId))
-    return Response.json({ ok: false, error: 'It is being followed already.' }, { status: 409 })
+    return Response.json({ ok: false, error: t`It is being followed already.` }, { status: 409 })
   const going: Following = { asked: new AbortController() }
   following.set(body.fileId, going)
   request.signal.addEventListener('abort', () => stop(going), { once: true })

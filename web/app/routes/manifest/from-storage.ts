@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { changeBoard, inJob } from '@skydock/scripts'
 import { bringBack, restored } from '../../../../packages/skydock-scripts/src/bringBack'
 import { catchUp } from '../../../../packages/skydock-scripts/src/catchUp'
@@ -10,13 +11,13 @@ import type { Intent } from './change'
 
 const bringBackIntent: Intent = async (asked) => {
   const { manifest, manifestPath, outputDir } = asked
-  const { id: key } = theFile(asked, 'Nothing was asked for.')
+  const { id: key } = theFile(asked, t`Nothing was asked for.`)
   const session = await connectFirst()
   const { found, ...back } = await inJob(
     {
       type: 'bring',
       label: '',
-      record: { kind: 'bring', outputDir, to: 'this machine' }
+      record: { kind: 'bring', outputDir }
     },
     async (bringing) => {
       const fetched = await bringBack({

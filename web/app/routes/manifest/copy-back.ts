@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { scanMedia } from '@skydock/scripts'
 import { catchUp } from '../../../../packages/skydock-scripts/src/catchUp'
 import { copyBack } from '../../../../packages/skydock-scripts/src/copy'
@@ -13,7 +14,7 @@ import type { Intent } from './change'
    delivered copy having gone with the freeing. */
 const copyBackIntent: Intent = async ({ data, outputDir }) => {
   const paths = data.paths ?? []
-  if (paths.length === 0) refuse('Nothing was asked for.')
+  if (paths.length === 0) refuse(t`Nothing was asked for.`)
   const { copied, skipped } = await copyBack({ paths, outputDir })
   await scanMedia({ outputDir })
   void catchUp(outputDir)

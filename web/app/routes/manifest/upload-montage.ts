@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import {
   busyWith,
   changeBoard,
@@ -7,7 +8,7 @@ import {
   planOf
 } from '@skydock/scripts'
 import { uploadMontage } from '../../../../packages/skydock-scripts/src/uploadMontage'
-import { connectFirst, refuse } from './change'
+import { connectFirst, refuse, theMontage } from './change'
 import type { Intent } from './change'
 import { reportedUpload } from './progress'
 import { recordMontage } from './storage'
@@ -15,14 +16,13 @@ import { recordMontage } from './storage'
 /* A montage goes up as its plan says — each item built once and sent to every destination it was put
    in — and the storage's own list of montages follows (RULES, Uploading a montage). */
 const uploadMontageIntent: Intent = async ({ data, manifest, manifestPath, outputDir }) => {
-  const group = manifest.groups.find((g) => g.id === data.groupId) ?? refuse('Group not found.')
+  const group = theMontage(manifest, data.groupId)
   const groupIds = jumpsOfMontage(manifest, outputDir, group.id)
   const busy = busyWith({ groupIds }, ['process', 'render'])
-  if (busy === 'processing')
-    refuse('This montage is being processed — upload it once that is done.')
+  if (busy === 'processing') refuse(t`It is being processed — upload it once that is done.`)
   if (busy === 'rendering')
     refuse(
-      'Its film is being rendered — upload it once the render is done, or cancel the render to send the film as it was.'
+      t`Its film is being rendered — upload it once the render is done, or cancel the render to send the film as it was.`
     )
   const session = await connectFirst()
   const label = passengerName(group.passenger)

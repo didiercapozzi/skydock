@@ -103,26 +103,26 @@ const refusalsIn = (body: string, known: Record<string, string>) => {
   const add = (said: string, sure: boolean) => {
     if (!refusals.some((r) => r.said === said)) refusals.push({ said, sure })
   }
-  for (const found of body.matchAll(/refuse\(\s*(?:'([^']*)'|`([^`${]*)`|([A-Za-z_$][\w$]*))/g)) {
-    const [, quoted, backticked, named] = found
-    if (quoted !== undefined || backticked !== undefined)
-      add((quoted ?? backticked) as string, true)
-    else if (named && known[named]) add(known[named], true)
-    else add('whatever went wrong underneath, in its own words', false)
+  for (const [, said, named] of body.matchAll(/refuse\(\s*(?:t`([^`${]*)`|(?!t`)(\w+))/g)) {
+    const sentence = said ?? known[named ?? '']
+    if (sentence !== undefined) add(sentence, true)
+    else if (named !== 'plural') add('whatever went wrong underneath, in its own words', false)
   }
-  if (/refuse\(\s*`[^`]*\$\{/.test(body)) add('a message naming the file or the jump', false)
-  for (const found of body.matchAll(/connectFirst\(\s*(?:'([^']*)')?\s*\)/g))
+  if (/refuse\(\s*(?:t`[^`]*\$\{|plural\()/.test(body))
+    add('a message naming the file or the jump', false)
+  for (const found of body.matchAll(/connectFirst\(\s*(?:t`([^`]*)`)?\s*\)/g))
     add(`Connect the storage first${found[1] ? ` — ${found[1]}` : ''}.`, true)
-  if (/\brefuseBusy\(/.test(body))
+  if (/\brefuse(?:Busy|While)\(/.test(body))
     for (const said of [
       'It is being processed — wait for it to finish.',
       'It is being uploaded — wait for the upload to finish.',
       'Its film is being rendered — wait for the render to finish, or cancel it.'
     ])
       add(said, true)
-  if (/\brefuseFrozen\(/.test(body) && known.FREED_LOCKED) add(known.FREED_LOCKED, true)
-  if (/\btheFile\(/.test(body)) add('That file is no longer on the board.', true)
-  for (const found of body.matchAll(/theFile\([^']*'([^']*)'/g)) add(found[1]!, true)
+  if (/\brefuseFrozen\(/.test(body) && known.whyFrozen) add(known.whyFrozen, true)
+  for (const [, what = ''] of body.matchAll(/\bthe(File|Jump|Montage)\(/g))
+    add(`That ${what.toLowerCase()} is no longer on the board.`, true)
+  for (const found of body.matchAll(/theFile\([^`]*t`([^`]*)`/g)) add(found[1]!, true)
   return refusals
 }
 

@@ -1,15 +1,9 @@
-import {
-  editsOf,
-  idsInJumps,
-  isMontage,
-  passengerOf,
-  sameEdits,
-  UPLOADED_LOCKED
-} from '@skydock/scripts'
+import { editsOf, idsInJumps, isMontage, passengerOf, sameEdits } from '@skydock/scripts'
 import type { ManifestGroup } from '@skydock/scripts'
 import { hasEdit } from '../../../../packages/skydock-scripts/src/montageArtifacts'
 import { renameEditedMontage } from '../../../../packages/skydock-scripts/src/renameMontage'
 import { forgetUpload, sharingFolder } from '../../../../packages/skydock-scripts/src/resetMontage'
+import { whyUploaded } from '../../helpers/closed'
 import { placeNameProblem } from '../../helpers/places'
 import { refuse, refuseFreedName, refuseFrozen } from './change'
 import type { Intent } from './change'
@@ -53,7 +47,7 @@ const saveGroups: Intent = async ({ data, manifest, outputDir }) => {
   ])
   const held = idsInJumps(manifest)
   if (files.some(({ file }) => !held.has(file.id) && (file.uploaded || file.freed)))
-    refuse(UPLOADED_LOCKED)
+    refuse(whyUploaded())
 
   for (const { decided, moved } of jumps)
     if (moved && isMontage(decided)) refuseFreedName(manifest, passengerOf(decided))

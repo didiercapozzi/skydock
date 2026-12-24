@@ -5,7 +5,7 @@ import { getGroupProcessedDir } from './process'
 import type { Manifest, ManifestGroup } from './types'
 import { mtimeSeconds, statOrNull } from './lib/fs'
 import { mediaSeconds } from './lib/media'
-import { editNameOf, filmNameOf, FREED_LOCKED } from './montageNames'
+import { editNameOf, filmNameOf } from './montageNames'
 import { mapWithLimit } from './utils'
 import { hasCompletePassenger, isMontage } from './workspace'
 
@@ -78,7 +78,6 @@ const statMontageArtifacts = async (manifest: Manifest, outputDir: string) => {
 export {
   factOf,
   filmNameOf,
-  FREED_LOCKED,
   hasEdit,
   isNamedMontage,
   sameEditedGroup,

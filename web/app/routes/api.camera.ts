@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { getManifestPath, getOutputDir, jobsUnderWay, openBoard } from '@skydock/scripts'
 import { z } from 'zod'
 import { createValidatedFormAction, refuse } from '../../../packages/ui/forms/server'
@@ -28,7 +29,7 @@ const actionArgs = z.object({
 
 const copyFrom = async (mount: string, only?: Set<string>) => {
   if ((await copyAgain(getOutputDir(), mount, undefined, only)) === 0)
-    refuse('This camera is not plugged in any more.')
+    refuse(t`This camera is not plugged in any more.`)
   return { copying: mount }
 }
 
@@ -37,7 +38,7 @@ const action = createValidatedFormAction()({
   handler: async ({ data: { stop, remember, forget, auto, eject, copyFiles, copy, paths } }) => {
     const outputDir = getOutputDir()
     if (stop) {
-      if (!stopCameraCopy()) refuse('No camera is being copied.')
+      if (!stopCameraCopy()) refuse(t`No camera is being copied.`)
       return { stopping: true }
     }
     if (remember) {
@@ -58,12 +59,12 @@ const action = createValidatedFormAction()({
       return { ejected: eject }
     }
     if (copyFiles) {
-      if (copyFiles.paths.length === 0) refuse('Nothing is picked to copy.')
+      if (copyFiles.paths.length === 0) refuse(t`Nothing is picked to copy.`)
       return copyFrom(copyFiles.mount, new Set(copyFiles.paths))
     }
     if (copy) return copyFrom(copy)
     if (jobsUnderWay('process').length > 0)
-      refuse('Something is being processed — wait for it to finish.')
+      refuse(t`Something is being processed — wait for it to finish.`)
     const manifest = await openBoard(getManifestPath(outputDir))
     const deleted = await deleteFromCameras({ paths: paths ?? [], manifest, outputDir })
     return { deleted, cameras: await listCameras(outputDir) }

@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { scanMedia } from '@skydock/scripts'
 import { catchUp } from '../../../../packages/skydock-scripts/src/catchUp'
 import { bringBackFromBin } from '../../../../packages/skydock-scripts/src/bin'
@@ -9,7 +10,7 @@ import type { Intent } from './change'
    A file whose footage is on the board already stays in the bin and is named. */
 const fromBinIntent: Intent = async ({ data, manifest, outputDir }) => {
   const paths = data.paths ?? []
-  if (paths.length === 0) refuse('Pick the files to bring back.')
+  if (paths.length === 0) refuse(t`Pick the files to bring back.`)
   const { back, kept } = await bringBackFromBin({ paths, manifest, outputDir })
   if (back.length > 0) {
     await scanMedia({ outputDir })

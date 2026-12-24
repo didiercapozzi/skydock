@@ -398,6 +398,10 @@ msgstr "{filename} is back — the copy that was delivered, already cut, so its 
 msgid "{filename} is back on this machine, as it was shot."
 msgstr "{filename} is back on this machine, as it was shot."
 
+#: app/routes/manifest/play-file.ts
+msgid "{filename} is not on this machine any more — it is on the storage, and plays from the storage's own list."
+msgstr "{filename} is not on this machine any more — it is on the storage, and plays from the storage's own list."
+
 #: app/helpers/notes.ts
 msgid "{filename} is playing in this machine’s own player"
 msgstr "{filename} is playing in this machine’s own player"
@@ -459,9 +463,25 @@ msgstr "{label} — {seconds}s"
 msgid "{label} — {seconds}s, drag to correct"
 msgstr "{label} — {seconds}s, drag to correct"
 
+#: app/routes/api.busy.ts
+msgid "{label} is being copied"
+msgstr "{label} is being copied"
+
+#: app/routes/api.busy.ts
+msgid "{label} is being copied in"
+msgstr "{label} is being copied in"
+
+#: app/routes/api.busy.ts
+msgid "{label} is being freed"
+msgstr "{label} is being freed"
+
 #: app/components/film-shortcuts.tsx
 msgid "{label}, change the key of {tool}"
 msgstr "{label}, change the key of {tool}"
+
+#: app/routes/api.busy.ts
+msgid "{label}’s film is being rendered"
+msgstr "{label}’s film is being rendered"
 
 #: app/components/remove-place-dialog.tsx
 msgid "{linked} and everything in it stays on the storage, and so does any link handed out of it"
@@ -520,17 +540,33 @@ msgstr "{name} goes. Films already made with it stay as they are."
 msgid "{name} hands its files over rather than showing them as a drive, so reading it is slower than the same card in a reader."
 msgstr "{name} hands its files over rather than showing them as a drive, so reading it is slower than the same card in a reader."
 
+#: app/routes/api.import.ts
+msgid "{name} is not a file this machine can read."
+msgstr "{name} is not a file this machine can read."
+
 #: app/components/places-tree.tsx
 msgid "{name} is not connected — it is remembered, and checked for new files when it is plugged in."
 msgstr "{name} is not connected — it is remembered, and checked for new files when it is plugged in."
+
+#: app/helpers/import.ts
+msgid "{name} stays where it is — {why}"
+msgstr "{name} stays where it is — {why}"
 
 #: app/routes/place.tsx
 msgid "{name} was not sent from this machine, so it cannot come back."
 msgstr "{name} was not sent from this machine, so it cannot come back."
 
+#: app/helpers/import.ts
+msgid "{name}: the copy was cut off"
+msgstr "{name}: the copy was cut off"
+
 #: app/components/move-to.tsx
 msgid "{name}’s montage"
 msgstr "{name}’s montage"
+
+#: app/routes/manifest/upload-group.ts
+msgid "{needProcessing, plural, one {# file needs processing — process before uploading.} other {# files need processing — process before uploading.}}"
+msgstr "{needProcessing, plural, one {# file needs processing — process before uploading.} other {# files need processing — process before uploading.}}"
 
 #: app/helpers/parcels.ts
 msgid "{only} only there"
@@ -701,6 +737,7 @@ msgid "{who}’s film is rendered — ready to upload"
 msgstr "{who}’s film is rendered — ready to upload"
 
 #: app/hooks/useBoardModel.ts
+#: app/routes/manifest/change.ts
 msgid "{who}’s montage was freed from this machine — give this one another name, such as “{who} 2”."
 msgstr "{who}’s montage was freed from this machine — give this one another name, such as “{who} 2”."
 
@@ -855,6 +892,10 @@ msgstr "A fade in or out goes from and to black, and the sound from and to silen
 msgid "A fade in or out goes from and to silence. Between two pieces, use the crossfade below."
 msgstr "A fade in or out goes from and to silence. Between two pieces, use the crossfade below."
 
+#: app/routes/api.busy.ts
+msgid "A file is being brought back"
+msgstr "A file is being brought back"
+
 #: app/components/film-template-modals.tsx
 msgid "A film template called {name} is already there."
 msgstr "A film template called {name} is already there."
@@ -867,6 +908,10 @@ msgstr "A film template has no clips. Your clips take the place of the grey bar 
 msgid "A film template of that name was already here, so it is kept as {name}."
 msgstr "A film template of that name was already here, so it is kept as {name}."
 
+#: app/routes/manifest/upload-group.ts
+msgid "A film there is being rendered — upload it once the render is done."
+msgstr "A film there is being rendered — upload it once the render is done."
+
 #: app/components/film-inspector.tsx
 msgid "A gap separates the two clips: close it first"
 msgstr "A gap separates the two clips: close it first"
@@ -878,6 +923,10 @@ msgstr "a jump"
 #: app/components/inspector.tsx
 msgid "A jump"
 msgstr "A jump"
+
+#: app/routes/manifest/set-moment.ts
+msgid "A jump goes door, opening, canopy, ground — the marks have to say the same."
+msgstr "A jump goes door, opening, canopy, ground — the marks have to say the same."
 
 #: app/components/inspector.tsx
 msgid "A jump in {where}"
@@ -919,6 +968,7 @@ msgstr "A picture or a background goes in at the playhead, over the video and un
 msgid "A render is running"
 msgstr "A render is running"
 
+#: app/routes/api.busy.ts
 #: app/routes/board.tsx
 msgid "A scan is running"
 msgstr "A scan is running"
@@ -1083,6 +1133,10 @@ msgstr "Alt or Ctrl while dropping"
 #: app/components/shortcuts-dialog.tsx
 msgid "An open clip"
 msgstr "An open clip"
+
+#: app/routes/api.busy.ts
+msgid "An upload is running ({label})"
+msgstr "An upload is running ({label})"
 
 #: app/components/preview-panels.tsx
 msgid "Applied the next time this file is processed."
@@ -1479,6 +1533,10 @@ msgstr "Choose the part of {0}"
 msgid "Choose the part…"
 msgstr "Choose the part…"
 
+#: app/routes/api.film-template-import.ts
+msgid "Choose the zip of a film template."
+msgstr "Choose the zip of a film template."
+
 #: app/components/camera-dialogs.tsx
 msgid "Choose which files…"
 msgstr "Choose which files…"
@@ -1583,6 +1641,14 @@ msgstr "Connect"
 #: app/routes/board.tsx
 msgid "Connect the storage"
 msgstr "Connect the storage"
+
+#: app/routes/manifest/change.ts
+msgid "Connect the storage first — {because}."
+msgstr "Connect the storage first — {because}."
+
+#: app/routes/manifest/change.ts
+msgid "Connect the storage first."
+msgstr "Connect the storage first."
 
 #: app/components/connection-dialog.tsx
 msgid "Connect to the storage"
@@ -1799,6 +1865,10 @@ msgstr "Copying the camera {label}"
 msgid "Copying the files back off the card"
 msgstr "Copying the files back off the card"
 
+#: app/routes/manifest/retime-file.ts
+msgid "Correct one file at a time."
+msgstr "Correct one file at a time."
+
 #: app/components/pending.tsx
 msgid "Correcting the time…"
 msgstr "Correcting the time…"
@@ -1810,6 +1880,14 @@ msgstr "could not be read"
 #: app/helpers/notes.ts
 msgid "could not be read, left on the card: {named}"
 msgstr "could not be read, left on the card: {named}"
+
+#: app/routes/manifest/open-folder.ts
+msgid "Could not open {dir}."
+msgstr "Could not open {dir}."
+
+#: app/routes/manifest/play-file.ts
+msgid "Could not open the player."
+msgstr "Could not open the player."
 
 #: app/components/nas-folder-browser.tsx
 msgid "Create"
@@ -2260,6 +2338,10 @@ msgstr "Eject"
 msgid "Elegant"
 msgstr "Elegant"
 
+#: app/helpers/import.ts
+msgid "elsewhere"
+msgstr "elsewhere"
+
 #: app/components/places-tree.tsx
 msgid "Elsewhere"
 msgstr "Elsewhere"
@@ -2488,6 +2570,22 @@ msgstr "file them there"
 msgid "Files"
 msgstr "Files"
 
+#: app/routes/api.busy.ts
+msgid "Files are being brought back from the bin"
+msgstr "Files are being brought back from the bin"
+
+#: app/routes/api.busy.ts
+msgid "Files are being copied back"
+msgstr "Files are being copied back"
+
+#: app/routes/api.busy.ts
+msgid "Files are being deleted off a camera"
+msgstr "Files are being deleted off a camera"
+
+#: app/routes/api.busy.ts
+msgid "Files are being put in the bin"
+msgstr "Files are being put in the bin"
+
 #: app/components/comparison-dialog.tsx
 msgid "Files of {label}"
 msgstr "Files of {label}"
@@ -2601,6 +2699,10 @@ msgstr "Folder"
 #: app/components/nas-folder-browser.tsx
 msgid "Folder name"
 msgstr "Folder name"
+
+#: app/routes/api.nas.ts
+msgid "Folder path and name are required."
+msgstr "Folder path and name are required."
 
 #: app/components/places-tree.tsx
 msgid "Folders"
@@ -2758,6 +2860,11 @@ msgstr "Freed from this machine"
 msgid "Freed from this machine — it is on the storage only now."
 msgstr "Freed from this machine — it is on the storage only now."
 
+#: app/routes/manifest/copy-files.ts
+#: app/routes/manifest/make-montage.ts
+msgid "Freed from this machine — on the storage only, with no file here to copy."
+msgstr "Freed from this machine — on the storage only, with no file here to copy."
+
 #: app/hooks/useBoardModel.ts
 msgid "Freed from this machine — there is no file here to copy."
 msgstr "Freed from this machine — there is no file here to copy."
@@ -2777,6 +2884,11 @@ msgstr "freefall"
 #: app/components/jobs-panel.tsx
 msgid "Freeing {label}"
 msgstr "Freeing {label}"
+
+#: app/routes/manifest/free-dropzone.ts
+#: app/routes/manifest/free-montage.ts
+msgid "freeing needs it to prove it holds the files"
+msgstr "freeing needs it to prove it holds the files"
 
 #: app/components/pending.tsx
 msgid "Freeing space…"
@@ -2857,6 +2969,14 @@ msgstr "Give it a name — a person or an event. The name becomes its folder and
 #: app/components/montage-panel.tsx
 msgid "Give it a name — a person, an event. It becomes the montage’s folder."
 msgstr "Give it a name — a person, an event. It becomes the montage’s folder."
+
+#: app/helpers/montage.ts
+msgid "Give the montage a name first."
+msgstr "Give the montage a name first."
+
+#: app/routes/manifest/make-montage.ts
+msgid "Give the montage a name."
+msgstr "Give the montage a name."
 
 #: app/components/upload-dialog.tsx
 msgid "Give the project folder a name"
@@ -2970,6 +3090,10 @@ msgstr "Hide the list"
 msgid "Hold alt while dropping to copy it into the other jump instead."
 msgstr "Hold alt while dropping to copy it into the other jump instead."
 
+#: app/routes/api.nas.ts
+msgid "Host, username, and password are required."
+msgstr "Host, username, and password are required."
+
 #: app/components/connection-dialog.tsx
 msgid "Hostname is required"
 msgstr "Hostname is required"
@@ -3071,17 +3195,56 @@ msgstr "Inspector"
 msgid "is filled from their montage. A line whose variables are all empty for a montage — no film, no photos — is left out of their email."
 msgstr "is filled from their montage. A line whose variables are all empty for a montage — no film, no photos — is left out of their email."
 
+#: app/helpers/import.ts
+msgid "it cannot move"
+msgstr "it cannot move"
+
 #: app/components/camera-dialogs.tsx
 msgid "It holds {fresh, plural, one {# file} other {# files}} that {fresh, plural, one {is} other {are}} not on this machine yet. SkyDock will remember this camera, so it is in the list next time even when it is not plugged in."
 msgstr "It holds {fresh, plural, one {# file} other {# files}} that {fresh, plural, one {is} other {are}} not on this machine yet. SkyDock will remember this camera, so it is in the list next time even when it is not plugged in."
+
+#: app/routes/api.follow.ts
+msgid "It is being followed already."
+msgstr "It is being followed already."
+
+#: app/routes/manifest/upload-group.ts
+#: app/routes/manifest/upload-montage.ts
+msgid "It is being processed — upload it once that is done."
+msgstr "It is being processed — upload it once that is done."
 
 #: app/helpers/notes.ts
 msgid "It is being processed — wait for it to finish"
 msgstr "It is being processed — wait for it to finish"
 
+#: app/routes/manifest/change.ts
+msgid "It is being processed — wait for it to finish."
+msgstr "It is being processed — wait for it to finish."
+
+#: app/routes/manifest/process.ts
+msgid "It is being uploaded — process it again once the upload is done."
+msgstr "It is being uploaded — process it again once the upload is done."
+
+#: app/routes/api.edit.ts
+msgid "It is being uploaded — render it again once the upload is done."
+msgstr "It is being uploaded — render it again once the upload is done."
+
 #: app/helpers/notes.ts
 msgid "It is being uploaded — wait for the upload to finish"
 msgstr "It is being uploaded — wait for the upload to finish"
+
+#: app/routes/manifest/change.ts
+msgid "It is being uploaded — wait for the upload to finish."
+msgstr "It is being uploaded — wait for the upload to finish."
+
+#: app/routes/manifest/delete-jump.ts
+#: app/routes/manifest/retime-file.ts
+#: app/routes/manifest/shift-files-time.ts
+msgid "It is on the storage — uploaded is the end of editing."
+msgstr "It is on the storage — uploaded is the end of editing."
+
+#: app/routes/api.edit-clips.ts
+msgid "It is on the storage only — bring it back first."
+msgstr "It is on the storage only — bring it back first."
 
 #. placeholder {0}: edit.texts.length
 #. placeholder {1}: edit.music.length
@@ -3109,6 +3272,10 @@ msgstr "Italic"
 msgid "its {files, plural, one {# file stays} other {# files stay}}, loose in Fresh files, with their trims"
 msgstr "its {files, plural, one {# file stays} other {# files stay}}, loose in Fresh files, with their trims"
 
+#: app/routes/api.edit.ts
+msgid "Its copies are being processed — render it once that is done."
+msgstr "Its copies are being processed — render it once that is done."
+
 #: app/components/file-browser.tsx
 msgid "Its files"
 msgstr "Its files"
@@ -3121,14 +3288,30 @@ msgstr "Its files stayed where they were."
 msgid "Its files that are already here stay where they are. The next time it is plugged in, SkyDock will treat it as a new camera and ask."
 msgstr "Its files that are already here stay where they are. The next time it is plugged in, SkyDock will treat it as a new camera and ask."
 
+#: app/routes/manifest/upload-montage.ts
+msgid "Its film is being rendered — upload it once the render is done, or cancel the render to send the film as it was."
+msgstr "Its film is being rendered — upload it once the render is done, or cancel the render to send the film as it was."
+
 #: app/helpers/notes.ts
 msgid "Its film is being rendered — wait for the render to finish, or cancel it"
 msgstr "Its film is being rendered — wait for the render to finish, or cancel it"
+
+#: app/routes/manifest/change.ts
+msgid "Its film is being rendered — wait for the render to finish, or cancel it."
+msgstr "Its film is being rendered — wait for the render to finish, or cancel it."
+
+#: app/routes/manifest/process.ts
+msgid "Its film is being rendered from these copies — process it again once the render is done, or cancel it."
+msgstr "Its film is being rendered from these copies — process it again once the render is done, or cancel it."
 
 #: app/components/place-head.tsx
 #: app/components/take-back-dialog.tsx
 msgid "its folder"
 msgstr "its folder"
+
+#: app/routes/manifest/open-folder.ts
+msgid "Its folder is not there yet — it is made with the first edit of the film."
+msgstr "Its folder is not there yet — it is made with the first edit of the film."
 
 #: app/components/montage-panel.tsx
 msgid "Its folder, its copies, its edit and its film take the new name — nothing is processed again."
@@ -3137,6 +3320,10 @@ msgstr "Its folder, its copies, its edit and its film take the new name — noth
 #: app/components/file-list.tsx
 msgid "Its jump was found — the exit is at {exit}"
 msgstr "Its jump was found — the exit is at {exit}"
+
+#: app/routes/manifest/set-moment.ts
+msgid "Its marks are where the camera put them."
+msgstr "Its marks are where the camera put them."
 
 #: app/components/file-list.tsx
 msgid "Its proxy is ready — the small copy the preview plays at once"
@@ -3640,6 +3827,10 @@ msgstr "More than 15 minutes from the rest of its jump — the gap rule would no
 msgid "Move"
 msgstr "Move"
 
+#: app/routes/manifest/set-moment.ts
+msgid "Move one mark at a time."
+msgstr "Move one mark at a time."
+
 #: app/components/film-shortcuts.tsx
 msgid "move the picked clip 0.1 second, 1 second with Shift"
 msgstr "move the picked clip 0.1 second, 1 second with Shift"
@@ -3787,6 +3978,10 @@ msgstr "Next up"
 msgid "Next: {how} — {at} of {total} steps done"
 msgstr "Next: {how} — {at} of {total} steps done"
 
+#: app/routes/api.camera.ts
+msgid "No camera is being copied."
+msgstr "No camera is being copied."
+
 #: app/hooks/useBoardModel.ts
 msgid "No clip in this jump has an exit found — trim them by hand."
 msgstr "No clip in this jump has an exit found — trim them by hand."
@@ -3822,6 +4017,10 @@ msgstr "No film template yet. Make one here, or keep a film you have edited from
 #: app/components/film-template-modals.tsx
 msgid "No film template yet. Save this film as one below."
 msgstr "No film template yet. Save this film as one below."
+
+#: app/routes/api.storage-folder.ts
+msgid "No folder on the storage has been chosen for it."
+msgstr "No folder on the storage has been chosen for it."
 
 #: app/components/nas-folder-browser.tsx
 msgid "No folders in here. Make one, or use this folder as it is."
@@ -3894,6 +4093,10 @@ msgstr "None yet"
 msgid "Normal"
 msgstr "Normal"
 
+#: app/routes/api.storage-file.$.ts
+msgid "Not a file SkyDock keeps on the storage."
+msgstr "Not a file SkyDock keeps on the storage."
+
 #: app/components/jobs-panel.tsx
 msgid "not added"
 msgstr "not added"
@@ -3917,6 +4120,10 @@ msgstr "Not connected · last seen {seen}"
 #: app/components/board-header.tsx
 msgid "Not connected to the storage"
 msgstr "Not connected to the storage"
+
+#: app/routes/api.nas.ts
+msgid "Not connected."
+msgstr "Not connected."
 
 #: app/components/camera-files.tsx
 msgid "Not copied here yet — it cannot be deleted from the camera"
@@ -4003,6 +4210,10 @@ msgstr "Nothing by that name"
 msgid "nothing decided about these files"
 msgstr "nothing decided about these files"
 
+#: app/routes/api.storage-folder.ts
+msgid "Nothing has been scanned yet."
+msgstr "Nothing has been scanned yet."
+
 #: app/components/transfers-panel.tsx
 msgid "Nothing has been sent or copied yet — each upload, drop and camera copy is listed here once it is done."
 msgstr "Nothing has been sent or copied yet — each upload, drop and camera copy is listed here once it is done."
@@ -4024,6 +4235,18 @@ msgstr "Nothing here."
 msgid "Nothing in that drop is a video or a photo SkyDock can show."
 msgstr "Nothing in that drop is a video or a photo SkyDock can show."
 
+#: app/routes/manifest/process.ts
+msgid "Nothing is being processed."
+msgstr "Nothing is being processed."
+
+#: app/routes/manifest/render-cancel.ts
+msgid "Nothing is being rendered."
+msgstr "Nothing is being rendered."
+
+#: app/routes/manifest/upload-cancel.ts
+msgid "Nothing is being uploaded."
+msgstr "Nothing is being uploaded."
+
 #: app/components/work-folder-dialog.tsx
 msgid "nothing is copied or moved: to take the work along, move the folder by hand first"
 msgstr "nothing is copied or moved: to take the work along, move the folder by hand first"
@@ -4031,6 +4254,10 @@ msgstr "nothing is copied or moved: to take the work along, move the folder by h
 #: app/components/remove-place-dialog.tsx
 msgid "nothing is filed there"
 msgstr "nothing is filed there"
+
+#: app/routes/api.camera.ts
+msgid "Nothing is picked to copy."
+msgstr "Nothing is picked to copy."
 
 #: app/components/upload-dialog.tsx
 msgid "nothing is sent until Upload is pressed"
@@ -4064,6 +4291,18 @@ msgstr "Nothing there is a video or a photo SkyDock can show."
 msgid "nothing this montage has"
 msgstr "nothing this montage has"
 
+#: app/routes/api.import.ts
+msgid "Nothing to add."
+msgstr "Nothing to add."
+
+#: app/routes/api.follow.ts
+msgid "Nothing to follow."
+msgstr "Nothing to follow."
+
+#: app/routes/manifest/regroup-loose.ts
+msgid "Nothing to regroup — the sorting area has no loose files."
+msgstr "Nothing to regroup — the sorting area has no loose files."
+
 #: app/components/storage-folder.tsx
 msgid "Nothing up there yet — what is uploaded from here is listed once it is."
 msgstr "Nothing up there yet — what is uploaded from here is listed once it is."
@@ -4071,6 +4310,12 @@ msgstr "Nothing up there yet — what is uploaded from here is listed once it is
 #: app/helpers/notes.ts
 msgid "Nothing was added"
 msgstr "Nothing was added"
+
+#: app/routes/manifest/copy-back.ts
+#: app/routes/manifest/from-storage.ts
+#: app/routes/manifest/upload-group.ts
+msgid "Nothing was asked for."
+msgstr "Nothing was asked for."
 
 #: app/helpers/notes.ts
 msgid "Nothing was copied back — every file asked for is already here."
@@ -4129,7 +4374,7 @@ msgstr "On the file now"
 msgid "on the ground"
 msgstr "on the ground"
 
-#: app/components/file-status.tsx
+#: app/helpers/closed.ts
 msgid "On the NAS — cropping, re-timing and moving are closed. Take it off the NAS to change it."
 msgstr "On the NAS — cropping, re-timing and moving are closed. Take it off the NAS to change it."
 
@@ -4179,9 +4424,17 @@ msgstr "On this machine: nothing — everything is on the storage."
 msgid "Only for a clip that stands upright. This one is landscape."
 msgstr "Only for a clip that stands upright. This one is landscape."
 
+#: app/routes/api.music.ts
+msgid "Only music files come in: mp3, m4a, aac, wav, ogg or flac."
+msgstr "Only music files come in: mp3, m4a, aac, wav, ogg or flac."
+
 #: app/components/montage-view.tsx
 msgid "Only on the storage now"
 msgstr "Only on the storage now"
+
+#: app/routes/api.images.ts
+msgid "Only pictures come in: png, jpg, jpeg or webp."
+msgstr "Only pictures come in: png, jpg, jpeg or webp."
 
 #: app/components/film-shortcuts.tsx
 msgid "Only the keys of the tools can be changed. The other keys are fixed."
@@ -4215,6 +4468,10 @@ msgstr "Open it out to see more"
 #: app/components/montage-card.tsx
 msgid "Open its folder"
 msgstr "Open its folder"
+
+#: app/routes/manifest/play-file.ts
+msgid "Open one clip at a time."
+msgstr "Open one clip at a time."
 
 #: app/components/preview-drawer.tsx
 msgid "Open the clip in this machine's own player — the file as it was shot, whatever the browser can decode"
@@ -4416,6 +4673,10 @@ msgstr "Pick every file that can go"
 msgid "Pick every new file"
 msgstr "Pick every new file"
 
+#: app/routes/manifest/copy-files.ts
+msgid "Pick files and a jump to copy them into."
+msgstr "Pick files and a jump to copy them into."
+
 #: app/components/camera-files.tsx
 msgid "Pick no new file"
 msgstr "Pick no new file"
@@ -4431,6 +4692,22 @@ msgstr "pick the clip after the picked one, and go to its start"
 #: app/components/film-shortcuts.tsx
 msgid "pick the clip before the picked one, and go to its start"
 msgstr "pick the clip before the picked one, and go to its start"
+
+#: app/routes/manifest/make-montage.ts
+msgid "Pick the files the montage is made of."
+msgstr "Pick the files the montage is made of."
+
+#: app/routes/manifest/from-bin.ts
+msgid "Pick the files to bring back."
+msgstr "Pick the files to bring back."
+
+#: app/routes/manifest/shift-files-time.ts
+msgid "Pick the files to move in time."
+msgstr "Pick the files to move in time."
+
+#: app/routes/manifest/send-files.ts
+msgid "Pick the files to send first."
+msgstr "Pick the files to send first."
 
 #: app/components/inspector.tsx
 msgid "Picked"
@@ -4621,9 +4898,17 @@ msgstr "Proxy not made yet"
 msgid "Proxy ready"
 msgstr "Proxy ready"
 
+#: app/routes/api.edit.ts
+msgid "Put at least one clip in the film."
+msgstr "Put at least one clip in the film."
+
 #: app/components/upload-dialog.tsx
 msgid "Put at least one thing in a destination"
 msgstr "Put at least one thing in a destination"
+
+#: app/routes/manifest/set-moment.ts
+msgid "Put back one clip at a time."
+msgstr "Put back one clip at a time."
 
 #: app/components/preview-panels.tsx
 msgid "Put every mark back where the camera measured it"
@@ -4735,9 +5020,17 @@ msgstr "Reading what the camera measured…"
 msgid "Ready"
 msgstr "Ready"
 
+#: app/routes/manifest/set-moment.ts
+msgid "Redo one clip at a time."
+msgstr "Redo one clip at a time."
+
 #: app/components/film-editor.tsx
 msgid "Refresh the library"
 msgstr "Refresh the library"
+
+#: app/helpers/import.ts
+msgid "refused"
+msgstr "refused"
 
 #: app/components/camera-dialogs.tsx
 msgid "Remember this camera and open its page, to tick the files to copy"
@@ -5012,6 +5305,19 @@ msgstr "Say on the storage’s list that they have their link"
 msgid "Say so once the email went, and the storage’s list records it."
 msgstr "Say so once the email went, and the storage’s list records it."
 
+#: app/routes/manifest/destination-link.ts
+#: app/routes/manifest/montage-link.ts
+msgid "Say which folder the link is for."
+msgstr "Say which folder the link is for."
+
+#: app/routes/manifest/set-moment.ts
+msgid "Say which moment it is."
+msgstr "Say which moment it is."
+
+#: app/routes/manifest/mark-emailed.ts
+msgid "Say which montage was emailed."
+msgstr "Say which montage was emailed."
+
 #: app/components/board-header.tsx
 #: app/components/first-scan.tsx
 msgid "Scan"
@@ -5078,6 +5384,14 @@ msgstr "Select"
 msgid "Select (the tool the editor is always in)"
 msgstr "Select (the tool the editor is always in)"
 
+#: app/routes/manifest/move-files.ts
+msgid "Select at least one file to move."
+msgstr "Select at least one file to move."
+
+#: app/routes/manifest/trash-unsorted.ts
+msgid "Select at least one file to put in the bin."
+msgstr "Select at least one file to put in the bin."
+
 #. placeholder {0}: files.length
 #: app/components/inspector.tsx
 msgid "Select its {0, plural, one {# file} other {# files}}"
@@ -5115,6 +5429,10 @@ msgstr "Sent {on} to {to}"
 #: app/components/email-dialog.tsx
 msgid "Sent it?"
 msgstr "Sent it?"
+
+#: app/routes/api.nas.ts
+msgid "Session expired. Please reconnect."
+msgstr "Session expired. Please reconnect."
 
 #: app/components/jump-time.tsx
 msgid "Set"
@@ -5276,6 +5594,10 @@ msgstr "SkyDock cannot say how many of its files are not on this machine yet. It
 msgid "SkyDock is going over the camera, file by file, as it copies it. What it has been over is listed here; the rest follow on their own."
 msgstr "SkyDock is going over the camera, file by file, as it copies it. What it has been over is listed here; the rest follow on their own."
 
+#: app/routes/api.busy.ts
+msgid "SkyDock is working"
+msgstr "SkyDock is working"
+
 #: app/components/take-back-dialog.tsx
 msgid "SkyDock never deletes anything up there."
 msgstr "SkyDock never deletes anything up there."
@@ -5332,6 +5654,18 @@ msgstr "Solid is saved, dashed is not yet."
 msgid "Some of these are copies: a copy can only be taken out, and its original stays where it is."
 msgstr "Some of these are copies: a copy can only be taken out, and its original stays where it is."
 
+#: app/routes/api.busy.ts
+msgid "Something is being processed"
+msgstr "Something is being processed"
+
+#: app/routes/api.camera.ts
+msgid "Something is being processed — wait for it to finish."
+msgstr "Something is being processed — wait for it to finish."
+
+#: app/routes/manifest/remove-destination.ts
+msgid "Something there is on the storage — uploaded is the end of editing."
+msgstr "Something there is on the storage — uploaded is the end of editing."
+
 #: app/components/film-inspector.tsx
 msgid "Source in"
 msgstr "Source in"
@@ -5339,6 +5673,10 @@ msgstr "Source in"
 #: app/components/film-inspector.tsx
 msgid "Source out"
 msgstr "Source out"
+
+#: app/components/preview-stage.tsx
+msgid "space"
+msgstr "space"
 
 #: app/components/shortcuts-dialog.tsx
 msgid "Space"
@@ -5564,13 +5902,62 @@ msgstr "Texts and music that end with the film stay at the end, whatever its len
 msgid "Texts are saved as typed, apart from the passenger's name and the day, which become {NAME_TOKEN} and {DAY_TOKEN} and are filled in again for each film. Any other personal text stays in the film template file."
 msgstr "Texts are saved as typed, apart from the passenger's name and the day, which become {NAME_TOKEN} and {DAY_TOKEN} and are filled in again for each film. Any other personal text stays in the film template file."
 
+#: app/routes/api.nas.ts
+msgid "That code was not accepted — enter the one your authenticator app shows now."
+msgstr "That code was not accepted — enter the one your authenticator app shows now."
+
+#: app/routes/manifest/destination-link.ts
+#: app/routes/manifest/remove-destination.ts
+msgid "That destination is no longer on the board."
+msgstr "That destination is no longer on the board."
+
 #: app/components/film-template-modals.tsx
 msgid "That did not work."
 msgstr "That did not work."
 
+#: app/routes/manifest/change.ts
+msgid "That file is no longer on the board."
+msgstr "That file is no longer on the board."
+
+#: app/routes/api.share-link.ts
+msgid "That file is not in a folder SkyDock delivers into."
+msgstr "That file is not in a folder SkyDock delivers into."
+
+#: app/routes/api.follow.ts
+msgid "That file is not there."
+msgstr "That file is not there."
+
+#: app/routes/api.film-templates.ts
+msgid "That film template can't be read."
+msgstr "That film template can't be read."
+
 #: app/components/film-templates-dialog.tsx
 msgid "That film template could not be imported."
 msgstr "That film template could not be imported."
+
+#: app/routes/manifest/destination-link.ts
+#: app/routes/manifest/montage-link.ts
+msgid "That folder is not one SkyDock delivers into."
+msgstr "That folder is not one SkyDock delivers into."
+
+#: app/routes/manifest/retime-file.ts
+#: app/routes/manifest/shift-files-time.ts
+#: app/routes/manifest/shift-group-time.ts
+msgid "That is not a time."
+msgstr "That is not a time."
+
+#: app/routes/manifest/copy-files.ts
+msgid "That jump already holds those files."
+msgstr "That jump already holds those files."
+
+#: app/routes/manifest/change.ts
+msgid "That jump is no longer on the board."
+msgstr "That jump is no longer on the board."
+
+#: app/helpers/montage.ts
+#: app/routes/manifest/change.ts
+msgid "That montage is no longer on the board."
+msgstr "That montage is no longer on the board."
 
 #: app/components/take-back-dialog.tsx
 msgid "the archives, and the record of what was uploaded"
@@ -5591,6 +5978,10 @@ msgstr "The board"
 #: app/components/work-folder-dialog.tsx
 msgid "the board opens on what that folder holds — empty, or the work already kept there"
 msgstr "the board opens on what that folder holds — empty, or the work already kept there"
+
+#: app/routes/api.scan.ts
+msgid "The board’s record could not be read — nothing was changed. Mend or put back manifest.json in the work folder."
+msgstr "The board’s record could not be read — nothing was changed. Mend or put back manifest.json in the work folder."
 
 #: app/hooks/useBoardState.ts
 msgid "The board’s record could not be read, so nothing is shown from it. Nothing has been changed — mend or put back manifest.json in the work folder."
@@ -5685,6 +6076,18 @@ msgstr "The file"
 msgid "The file itself, at the quality it was shot in"
 msgstr "The file itself, at the quality it was shot in"
 
+#: app/routes/api.busy.ts
+msgid "The files already copied stay; the rest is copied the next time the card is plugged in."
+msgstr "The files already copied stay; the rest is copied the next time the card is plugged in."
+
+#: app/routes/api.busy.ts
+msgid "The files already processed stay; the rest is left to process again."
+msgstr "The files already processed stay; the rest is left to process again."
+
+#: app/routes/api.busy.ts
+msgid "The files already sent stay on the storage and are passed over next time; the one being sent is sent again from its start."
+msgstr "The files already sent stay on the storage and are passed over next time; the one being sent is sent again from its start."
+
 #: app/components/camera-files.tsx
 msgid "The files could not be copied."
 msgstr "The files could not be copied."
@@ -5698,6 +6101,10 @@ msgstr "the film"
 #: app/components/montage-card.tsx
 msgid "The film"
 msgstr "The film"
+
+#: app/routes/api.edit-clips.ts
+msgid "The film already has those clips, or they are no longer here."
+msgstr "The film already has those clips, or they are no longer here."
 
 #: app/components/free-dialog.tsx
 msgid "the film and the zips"
@@ -5718,6 +6125,10 @@ msgstr "The film could not be saved."
 #: app/components/start-again-dialog.tsx
 msgid "the film editor’s edit"
 msgstr "the film editor’s edit"
+
+#: app/routes/api.busy.ts
+msgid "The film is as it was before; it has to be rendered again from its start."
+msgstr "The film is as it was before; it has to be rendered again from its start."
 
 #: app/components/montage-steps.tsx
 msgid "The film is on the storage and the link works. The email is written already."
@@ -5783,6 +6194,10 @@ msgstr "The link as a QR code, for a phone to take it now"
 #: app/components/email-dialog.tsx
 msgid "The link can be taken with a phone, before the email has even gone."
 msgstr "The link can be taken with a phone, before the email has even gone."
+
+#: app/routes/manifest/montage-link.ts
+msgid "the list of montages is kept there"
+msgstr "the list of montages is kept there"
 
 #: app/components/email-dialog.tsx
 msgid "The mail was opened from here. Say whether it went: the storage’s list records it, and the montage stays to email until it does."
@@ -5915,9 +6330,26 @@ msgstr "The storage"
 msgid "The storage could not be reached."
 msgstr "The storage could not be reached."
 
+#: app/routes/api.storage-folder.ts
+msgid "The storage could not be read — try again in a moment."
+msgstr "The storage could not be read — try again in a moment."
+
+#: app/routes/api.storage-file.$.ts
+msgid "The storage does not have that file."
+msgstr "The storage does not have that file."
+
+#: app/routes/api.storage-file.$.ts
+#: app/routes/api.storage-folder.ts
+msgid "The storage is not connected."
+msgstr "The storage is not connected."
+
 #: app/hooks/useStorageFolder.ts
 msgid "The storage would not do that."
 msgstr "The storage would not do that."
+
+#: app/routes/manifest/storage.ts
+msgid "the storage’s list of montages was not updated: {reason}"
+msgstr "the storage’s list of montages was not updated: {reason}"
 
 #: app/components/email-dialog.tsx
 msgid "The template for every email."
@@ -5992,6 +6424,10 @@ msgstr "Then it is ready to go to the storage."
 msgid "There is no piece of music before this one to crossfade with"
 msgstr "There is no piece of music before this one to crossfade with"
 
+#: app/routes/manifest/reset-fresh.ts
+msgid "There is nothing in Fresh files to reset."
+msgstr "There is nothing in Fresh files to reset."
+
 #: app/components/inspector.tsx
 msgid "these"
 msgstr "these"
@@ -6008,6 +6444,10 @@ msgstr "They go to the storage, into {0}."
 #: app/components/inspector.tsx
 msgid "this"
 msgstr "this"
+
+#: app/routes/api.nas.ts
+msgid "This account uses 2-step verification — enter the 6-digit code from your authenticator app."
+msgstr "This account uses 2-step verification — enter the 6-digit code from your authenticator app."
 
 #: app/components/preview-stage.tsx
 msgid "This browser cannot play H.264 video — the format every proxy is made in — so no clip can be shown here. Open the board in Chrome, Edge or Safari, or in Firefox with its video codecs installed, and the clips play."
@@ -6026,6 +6466,7 @@ msgid "This camera is not in the list"
 msgstr "This camera is not in the list"
 
 #: app/components/camera-files.tsx
+#: app/routes/api.camera.ts
 msgid "This camera is not plugged in any more."
 msgstr "This camera is not plugged in any more."
 
@@ -6046,6 +6487,10 @@ msgstr "This file cannot be read as a film template."
 msgid "This film has no texts or music yet. Your clips stay."
 msgstr "This film has no texts or music yet. Your clips stay."
 
+#: app/routes/api.edit.ts
+msgid "This film is already being rendered."
+msgstr "This film is already being rendered."
+
 #: app/hooks/useFilmReading.ts
 msgid "This film template is gone."
 msgstr "This film template is gone."
@@ -6053,6 +6498,10 @@ msgstr "This film template is gone."
 #: app/components/work-folder-dialog.tsx
 msgid "this folder stays exactly as it is, and can be chosen again"
 msgstr "this folder stays exactly as it is, and can be chosen again"
+
+#: app/routes/manifest/set-moment.ts
+msgid "This is only for development."
+msgstr "This is only for development."
 
 #: app/hooks/useDragAndDrop.ts
 msgid "this jump"
@@ -6083,9 +6532,32 @@ msgstr "This machine"
 msgid "this machine forgets the connection"
 msgstr "this machine forgets the connection"
 
-#: app/components/file-status.tsx
+#: app/routes/manifest/mark-emailed.ts
+msgid "This montage is not on the board or on the storage’s list."
+msgstr "This montage is not on the board or on the storage’s list."
+
+#: app/routes/manifest/montage-link.ts
+msgid "This montage is not on the storage’s list — upload it first."
+msgstr "This montage is not on the storage’s list — upload it first."
+
+#: app/routes/manifest/open-folder.ts
+msgid "This montage is on the storage only — there is no folder of it here any more."
+msgstr "This montage is on the storage only — there is no folder of it here any more."
+
+#: app/helpers/closed.ts
 msgid "This montage was freed from this machine — nothing of it is here to change."
 msgstr "This montage was freed from this machine — nothing of it is here to change."
+
+#: app/helpers/montage.ts
+msgid "This montage was freed from this machine."
+msgstr "This montage was freed from this machine."
+
+#: app/routes/manifest/copy-files.ts
+#: app/routes/manifest/make-montage.ts
+#: app/routes/manifest/send-files.ts
+#: app/routes/manifest/shift-files-time.ts
+msgid "Those files are no longer on the board."
+msgstr "Those files are no longer on the board."
 
 #: app/components/board-header.tsx
 msgid "Thumbnail size"
@@ -6359,6 +6831,10 @@ msgstr "Upload {toUpload, plural, one {# file} other {# files}}"
 #: app/components/upload-dialog.tsx
 msgid "Upload {who}"
 msgstr "Upload {who}"
+
+#: app/routes/manifest/upload-group.ts
+msgid "Upload a montage from its own card: its film and photos go to its folder and its original videos to the backup, which an upload of the whole folder cannot do."
+msgstr "Upload a montage from its own card: its film and photos go to its folder and its original videos to the backup, which an upload of the whole folder cannot do."
 
 #: app/components/upload-dialog.tsx
 msgid "Upload again"

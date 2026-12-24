@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import {
   getMusicDir,
   isMusicFile,
@@ -9,7 +10,7 @@ const action = takingIn(
   getMusicDir,
   {
     wanted: isMusicFile,
-    refused: 'Only music files come in: mp3, m4a, aac, wav, ogg or flac.'
+    refused: () => t`Only music files come in: mp3, m4a, aac, wav, ogg or flac.`
   },
   async (outputDir) => ({ music: await musicSources(outputDir) })
 )

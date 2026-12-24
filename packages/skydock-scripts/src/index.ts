@@ -18,12 +18,12 @@ import {
   shiftGroupTo,
   startOfFiles
 } from './clustering'
-import { copiesOwed, fileChanged, fileStatus, uploadGate, UPLOADED_LOCKED } from './fileStatus'
+import { copiesOwed, fileChanged, fileStatus, uploadGate } from './fileStatus'
 import type { FileStatus, RemoteListing, StatusContext } from './fileStatus'
 import { forgetLostFiles } from './forgetLost'
 import { editsOf, sameEdits } from './boardChange'
 import { idsInJumps } from './boardFiles'
-import { busySaid, busyWith, busyWithFiles, jumpsOfMontage } from './busy'
+import { busyWith, busyWithFiles, jumpsOfMontage } from './busy'
 import type { Busy, BusyScope } from './busyScope'
 import { learnStorage, settleListsDir } from './originIndex'
 import { freeablePlace } from './freeable'
@@ -49,7 +49,6 @@ import {
   loadManifestAsync,
   openBoard,
   readRecordAsync,
-  RECORD_UNREADABLE,
   saveManifest,
   statProcessedOutputs
 } from './manifest'
@@ -100,7 +99,6 @@ import { stopTools } from './tools'
 import { scanMedia } from './scan'
 import {
   filmNameOf,
-  FREED_LOCKED,
   isNamedMontage,
   montageArtifacts,
   sameEditedGroup,
@@ -189,7 +187,6 @@ export {
   readTransfers,
   recordTransfer,
   transfersFileSchema,
-  busySaid,
   busyWith,
   busyWithFiles,
   jumpsOfMontage,
@@ -271,7 +268,6 @@ export {
   groupsInScope,
   hasCompletePassenger,
   saveUploadedFiles,
-  FREED_LOCKED,
   montageArtifacts,
   isoDay,
   isQuarterTurn,
@@ -287,7 +283,6 @@ export {
   listRemoteFiles,
   loadManifestAsync,
   readRecordAsync,
-  RECORD_UNREADABLE,
   changeBoard,
   openBoard,
   nowSeconds,
@@ -334,7 +329,6 @@ export {
   turnBy,
   turnedSize,
   uploadGate,
-  UPLOADED_LOCKED,
   uploadScope,
   withRatio
 }

@@ -24,7 +24,7 @@ import type { ItemActions } from './montage-card'
 import { NextStep } from './montage-steps'
 import type { ManifestGroup, ProxyFact } from '@skydock/scripts'
 import { kindsSaid } from './kinds'
-import { whyFrozen } from './file-status'
+import { whyFrozen } from '../helpers/closed'
 import { dayShort, formatSize, getPictureUrl, shortDate } from './utils'
 
 const filmPicture = ({ files }: ManifestGroup, proxies: Record<string, ProxyFact>) => {

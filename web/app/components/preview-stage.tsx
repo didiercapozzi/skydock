@@ -241,7 +241,7 @@ const PreviewStage = ({
               <span className='opacity-65'>/ {clock(duration)}</span>
             </span>
             <span className='opacity-85'>
-              <Key>space</Key>
+              <Key>{t`space`}</Key>
             </span>
           </div>
         </>

@@ -5,9 +5,6 @@ import type { ManifestFile } from './types'
 
 type FileStatus = 'local' | 'processed' | 'uploaded'
 
-const UPLOADED_LOCKED =
-  'On the NAS — cropping, re-timing and moving are closed. Take it off the NAS to change it.'
-
 type RemoteListing = { dirs: string[]; sizes: Record<string, number | null> }
 
 type StatusContext = {
@@ -71,5 +68,5 @@ const uploadGate = (files: ManifestFile[], context?: (file: ManifestFile) => Sta
 const copiesOwed = (files: ManifestFile[], context?: (file: ManifestFile) => StatusContext) =>
   files.filter((f) => reshapedOnBoard(f) && fileStatus(f, context?.(f)) === 'local')
 
-export { copiesOwed, fileChanged, fileStatus, remoteMatches, uploadGate, UPLOADED_LOCKED }
+export { copiesOwed, fileChanged, fileStatus, remoteMatches, uploadGate }
 export type { FileStatus, RemoteListing, StatusContext }

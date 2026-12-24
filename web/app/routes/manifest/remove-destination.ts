@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { idsOf } from '@skydock/scripts'
 import { filesOfPlace } from '../../../../packages/skydock-scripts/src/boardFiles'
 import {
@@ -16,13 +17,12 @@ import type { Intent } from './change'
    Not while that place, or a jump filed there, is being processed, uploaded or rendered, because what
    is being written is being written into that place's folder. */
 const removeDestinationIntent: Intent = ({ data, manifest }) => {
-  const name = data.destination?.trim()
-  if (!name) refuse('Removing a place needs to know which one.')
-  if (!hasDestination(manifest, name)) refuse('That place is no longer on the board.')
+  const name = data.destination?.trim() ?? ''
+  if (!hasDestination(manifest, name)) refuse(t`That destination is no longer on the board.`)
   const jumps = manifest.groups.filter((group) => group.destination === name)
   refuseBusy({ destination: name, groupIds: idsOf(jumps) })
   if ([...jumps, ...filesOfPlace(manifest, name)].some((held) => held.uploaded || held.freed))
-    refuse('Something there is on the storage — uploaded is the end of editing.')
+    refuse(t`Something there is on the storage — uploaded is the end of editing.`)
   removeDestination(manifest, name)
 }
 

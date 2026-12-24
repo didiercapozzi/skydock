@@ -21,6 +21,8 @@ const links: Route.LinksFunction = () => [
   { rel: 'apple-touch-icon', type: 'image/png', sizes: '256x256', href: '/icon-256.png' }
 ]
 
+const middleware: Route.MiddlewareFunction[] = [({ request }) => speak(languageOf(request))]
+
 const loader = ({ request }: Route.LoaderArgs) => ({ language: languageOf(request) })
 
 const useLanguage = (): Language => {
@@ -87,5 +89,5 @@ const ErrorBoundary = ({ error }: Route.ErrorBoundaryProps) => {
   )
 }
 
-export { ErrorBoundary, Layout, links, loader }
+export { ErrorBoundary, Layout, links, loader, middleware }
 export default App

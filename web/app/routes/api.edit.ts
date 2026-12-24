@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import * as path from 'node:path'
 import {
   busyWith,
@@ -95,13 +96,13 @@ const action = createValidatedFormAction<Route.ActionArgs>()({
     const groupIds = jumpsOfMontage(manifest, outputDir, groupId)
     const busy = busyWith({ groupIds }, ['process', 'upload'])
     if (busy === 'processing')
-      refuse('Its copies are being processed — render it once that is done.')
+      refuse(t`Its copies are being processed — render it once that is done.`)
     if (busy === 'uploading')
-      refuse('It is being uploaded — render it again once the upload is done.')
-    if (edit.clips.length === 0) refuse('Put at least one clip in the film.')
+      refuse(t`It is being uploaded — render it again once the upload is done.`)
+    if (edit.clips.length === 0) refuse(t`Put at least one clip in the film.`)
     const unmakable = await formatRefusal(edit)
     if (unmakable) refuse(unmakable)
-    if (isRendering(groupId)) refuse('This film is already being rendered.')
+    if (isRendering(groupId)) refuse(t`This film is already being rendered.`)
     void renderFilm({ outputDir, group, edit }).catch((e) =>
       console.warn(`[Render] ${passengerOf(group)}: ${messageOf(e)}`)
     )

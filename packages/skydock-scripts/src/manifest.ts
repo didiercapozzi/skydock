@@ -233,7 +233,6 @@ export {
   openBoard,
   pairStamp,
   readRecordAsync,
-  RECORD_UNREADABLE,
   saveManifest,
   statProcessedOutputs,
   writtenHere

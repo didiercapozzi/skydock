@@ -1,6 +1,6 @@
 import { filesAmong } from './boardFiles'
 import { busyAmong, workOf } from './busyScope'
-import type { Busy, BusyScope, Work } from './busyScope'
+import type { BusyScope, Work } from './busyScope'
 import { idsOf } from './lib/words'
 import { jobsUnderWay } from './live'
 import { getGroupProcessedDir, isFlatGroup } from './process'
@@ -8,13 +8,6 @@ import type { Manifest, ManifestFile } from './types'
 
 const busyWith = (scope: BusyScope, among?: Work['type'][]) =>
   busyAmong(jobsUnderWay().flatMap(workOf), scope, among)
-
-const busySaid = (busy: Busy) =>
-  busy === 'processing'
-    ? 'It is being processed — wait for it to finish.'
-    : busy === 'uploading'
-      ? 'It is being uploaded — wait for the upload to finish.'
-      : 'Its film is being rendered — wait for the render to finish, or cancel it.'
 
 const jumpsOfMontage = (manifest: Manifest, outputDir: string, groupId: string) => {
   const group = manifest.groups.find((g) => g.id === groupId)
@@ -47,4 +40,4 @@ const busyWithFiles = (manifest: Manifest, ids: Set<string>) => {
   return busyWith(scope, loose ? ['process', 'render'] : undefined)
 }
 
-export { busySaid, busyWith, busyWithFiles, jumpsOfMontage, scopeOfFiles }
+export { busyWith, busyWithFiles, jumpsOfMontage, scopeOfFiles }

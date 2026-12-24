@@ -15,8 +15,6 @@ type Job = Extract<LiveEvent, { kind: 'job' }>
 type Recorded = {
   kind: Transfer['kind']
   outputDir?: string
-  to?: string
-  label?: string
   quietIfIdle?: boolean
   passOver?: boolean
 }
@@ -105,15 +103,15 @@ const following = (work: z.infer<typeof workSchema>, fileId: string | undefined)
 }
 
 const transferOf = (
-  { kind, to, label, quietIfIdle, passOver }: Recorded,
-  { label: called, stage, outcome, reason, rows }: Job & { rows: JobRow[] }
+  { kind, quietIfIdle, passOver }: Recorded,
+  { label, stage, outcome, reason, rows }: Job & { rows: JobRow[] }
 ) => {
   const passed = passOver ? rows.filter((row) => row.at === 'skipped' && !row.note) : []
   const listed = rows.filter((row) => !passed.includes(row))
   if (quietIfIdle && stage === 'done' && listed.every((row) => row.at === 'later')) return null
   return {
     kind,
-    label: label ?? rows[0]?.name ?? called,
+    label: rows[0]?.name ?? label,
     state:
       stage === 'failed'
         ? ('failed' as const)
@@ -125,7 +123,7 @@ const transferOf = (
       name: row.name,
       size: row.size,
       ...(row.note ? { note: row.note } : {}),
-      ...(row.to ? { to: row.to } : to && row.at === 'done' ? { to } : {}),
+      ...(row.to ? { to: row.to } : {}),
       result: row.at === 'later' || row.at === 'now' ? ('left' as const) : row.at
     })),
     ...(passed.length > 0 ? { passedOver: passed.length } : {})
