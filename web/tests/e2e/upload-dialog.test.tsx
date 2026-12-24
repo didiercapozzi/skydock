@@ -128,6 +128,17 @@ describe('uploading a montage — the zips', () => {
     expect(requests).toEqual([])
   })
 
+  test('puts a zip made anew in Backup as the first one was, while nothing has been put anywhere by hand', async () => {
+    setSendPlan(DEFAULT_PLAN)
+    await renderBoard()
+    await userEvent.click(dialog().getByRole('button', { name: `Remove ${STEM}.full.zip` }))
+
+    await userEvent.click(dialog().getByLabelText('Original videos', { exact: true }))
+    await userEvent.fill(zip('videos').getByLabelText('Name ends with'), 'clips')
+
+    await expect.element(place('Backup').getByText(`${STEM}.clips.zip`)).toBeInTheDocument()
+  })
+
   test('puts a part dragged onto the drop area into a new zip, the same part in two zips', async () => {
     setSendPlan(DEFAULT_PLAN)
     await renderBoard()

@@ -73,10 +73,13 @@ const getThumbUrl = (filePath: string, seekSeconds: number, width = 80) =>
 const getPictureUrl = (file: ManifestFile, fact: ProxyFact | undefined, width: number) =>
   getThumbUrl(fact?.play ?? file.path, 0.5, width)
 
+const fileKey = ({ id, path }: ManifestFile) => `${id} ${path}`
+
 const getTrackUrl = (filePath: string) => `/api/track${relativeToOutput(filePath)}`
 
 export {
   dayShort,
+  fileKey,
   setOutputRoot,
   dayWritten,
   formatFilmSize,

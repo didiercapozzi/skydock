@@ -318,6 +318,7 @@ const FileBrowser = ({
       )}
       {open && (
         <section
+          key={open.key}
           aria-label={label}
           className='flex flex-col gap-4.5'>
           {montage && <MontageActions group={montage} />}
@@ -329,11 +330,9 @@ const FileBrowser = ({
           )}
           {!montage?.freed && (
             <>
-              <div className='flex items-center gap-3'>
-                <h3 className='m-0 font-display text-title font-semibold tracking-title'>
-                  {montage ? t`Its files` : label}
-                </h3>
-                <span className='inline-flex h-6 items-center rounded-full bg-well px-2.5 text-small font-bold text-ink-2'>
+              <div className='flex items-center gap-3 font-display text-title font-semibold tracking-title'>
+                {montage ? <h3 className='m-0 text-title font-semibold'>{t`Its files`}</h3> : label}
+                <span className='inline-flex h-6 items-center rounded-full bg-well px-2.5 font-sans text-small font-bold tracking-normal text-ink-2'>
                   {open.kind === 'loose'
                     ? t`in no jump · ${open.files.length}`
                     : counts(open.files)}

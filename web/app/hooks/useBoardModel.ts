@@ -13,8 +13,7 @@ import type {
   Destination,
   ManifestFile,
   ManifestGroup,
-  SendPlan,
-  StorageLook
+  SendPlan
 } from '@skydock/scripts'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useNavigate, useOutletContext, useParams } from 'react-router'
@@ -48,12 +47,8 @@ const FLASH_MS = 1800
 
 const useBoardModel = ({
   outputDir,
-  storageLook,
   ...loaded
-}: Parameters<typeof useBoardState>[0] & {
-  outputDir: string
-  storageLook?: Promise<StorageLook>
-}) => {
+}: Parameters<typeof useBoardState>[0] & { outputDir: string }) => {
   setOutputRoot(outputDir)
   const [dialog, setDialog] = useState<BoardDialog>(null)
   const [transfersShown, setTransfersShown] = useState(0)
@@ -61,7 +56,7 @@ const useBoardModel = ({
   const [flashPlace, setFlashPlace] = useState<string | null>(null)
   const board = useBoardState(loaded)
   const { groups, looseFiles, destinations, uploading, setNote, setProblem, save, send } = board
-  const nas = useNas(board, board.hearStorage, storageLook)
+  const nas = useNas(board, board.hearStorage)
   const sendPlan = useSendPlan()
   const view = useFileView()
   const place = placeFromParams(useParams())
@@ -243,16 +238,17 @@ const useBoardModel = ({
     goTo(placeHref(theirs))
     if (!(await saved) && opened.current === placeKey(theirs)) goTo(placeHref(place, looking))
   }
-  const sayMade = (who: string, { joining = false, copied = false }) => {
-    const made = joining ? t`Joined ${who}’s montage` : t`Made ${who}’s montage`
-    setNote(copied ? `${made} — ${t`copied, the destination keeps its own`}` : made)
-    flash({ kind: 'pax', name: who })
-  }
+  const sayMade = (who: string, joining: boolean) =>
+    setNote(joining ? t`Joined ${who}’s montage` : t`Made ${who}’s montage`)
   const nameMontage = (groupId: string, passenger: Passenger, open = true) => {
     const who = passengerName(passenger)
     if (freedMontageOf(who)) return
     const saved = toMontage([groupId], passenger)
-    sayMade(who, { joining: montagesOf(who).some(({ id }) => id !== groupId) })
+    sayMade(
+      who,
+      montagesOf(who).some(({ id }) => id !== groupId)
+    )
+    flash({ kind: 'pax', name: who })
     if (open) void follow(who, saved)
   }
   const renameMontage = (groupId: string, passenger: Passenger) => {
@@ -267,7 +263,8 @@ const useBoardModel = ({
     clearSelection()
     const made = await send({ intent: 'make-montage', fileIds: idsOf(files), name: who })
     if (!made) return
-    sayMade(who, { joining: montagesOf(who).length > 0, copied: !files.every(inUnsorted) })
+    if (!made.copied) sayMade(who, montagesOf(who).length > 0)
+    flash({ kind: 'pax', name: who })
     if (open) goTo(placeHref({ kind: 'pax', name: who }))
   }
   const nameDropped = (what: { groupId?: string; fileIds?: string[] }, passenger: Passenger) =>

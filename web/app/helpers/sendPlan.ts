@@ -93,11 +93,11 @@ const typedInto = ({ at, text, before }: Typing): SendPlan | null => {
   const was = before.zips[at]?.ending
   if (was === undefined || was === ending) return before
   if (before.zips.some((zip) => zip.ending === ending)) return null
-  const { [zipKey(was)]: to = [], ...placed } = before.placed
+  const { [zipKey(was)]: to, ...placed } = before.placed
   return {
     ...before,
     zips: before.zips.map((zip) => (zip.ending === was ? { ...zip, ending } : zip)),
-    placed: { ...placed, [zipKey(ending)]: to }
+    placed: to ? { ...placed, [zipKey(ending)]: to } : placed
   }
 }
 

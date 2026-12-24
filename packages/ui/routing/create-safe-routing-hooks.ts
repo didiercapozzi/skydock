@@ -18,31 +18,29 @@ const createSafeRoutingHooks = <const TRoutes extends Routes>({
 }) => {
   const useSafeFetcher = <const TPage extends PageOf<TRoutes>>(url: TPage) => {
     type Answer = AnswerOf<TRoutes, TPage>
-    const { data, load, state, submit } = useFetcher()
+    const { data, state, submit } = useFetcher()
     const [answered, setAnswered] = useState<{ tell: (answer: Answer) => void }>()
     const turn = useRef<Promise<unknown>>(Promise.resolve())
     const action = href({ url } as SafeHrefArgs<TRoutes, TPage>)
 
     useEffect(() => answered?.tell(data), [answered, data])
 
-    const inTurn = (ask: () => Promise<void>) => {
-      const answer = turn.current.then(
-        () =>
-          new Promise<Answer>((tell) => {
-            void ask().then(() => startTransition(() => setAnswered({ tell })))
-          })
-      )
-      turn.current = answer
-      return answer
-    }
+    const ask = (asked: SafeActionArgs<TRoutes, TPage>['actionArgs']) =>
+      new Promise<Answer>((tell) => {
+        void submit(asked as SubmitTarget, {
+          method: 'post',
+          encType: 'application/json',
+          action
+        }).then(() => startTransition(() => setAnswered({ tell })))
+      })
 
     return {
       busy: state !== 'idle',
-      load: () => inTurn(() => load(action)),
-      submit: (asked: SafeActionArgs<TRoutes, TPage>['actionArgs']) =>
-        inTurn(() =>
-          submit(asked as SubmitTarget, { method: 'post', encType: 'application/json', action })
-        )
+      submit: (asked: SafeActionArgs<TRoutes, TPage>['actionArgs']) => {
+        const answer = turn.current.then(() => ask(asked))
+        turn.current = answer
+        return answer
+      }
     }
   }
 

@@ -9,7 +9,7 @@ import { Icon } from './icons'
 import type { IconName } from './icons'
 import { fromLocalInput, toLocalInput } from './jump-time'
 import { INPUT, Modal, Spacer } from './modal'
-import { dateLabel, formatSize, getFileUrl, getThumbUrl, hhmm, isVideoFile } from './utils'
+import { dateLabel, fileKey, formatSize, getFileUrl, getThumbUrl, hhmm, isVideoFile } from './utils'
 import { VideoCropper } from './video-cropper'
 
 type Side = 'left' | 'right'
@@ -189,7 +189,7 @@ const JumpSide = ({
         <div className='flex h-80 shrink-0 flex-col gap-2 border-t border-line-2 px-4 py-3'>
           {isVideoFile(file.filename) ? (
             <Clip
-              key={file.id}
+              key={fileKey(file)}
               path={proxies[file.path]?.play ?? file.path}
             />
           ) : (

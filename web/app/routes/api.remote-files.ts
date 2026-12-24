@@ -5,16 +5,16 @@ import {
   listRemoteFiles,
   loadManifestAsync
 } from '@skydock/scripts'
-import type { Route } from './+types/api.remote-files'
+import type { StorageLook } from '@skydock/scripts'
+import { connectionOf } from '../../../packages/skydock-scripts/src/storageLook'
 
-const loader = async (_args: Route.LoaderArgs) => {
+const loader = async () => {
   const session = await ensureNasSession()
-  if (!session) return Response.json({ ok: false as const, reason: 'not-connected' })
-
-  const manifest = await loadManifestAsync(getManifestPath(getOutputDir()))
-  if (!manifest) return Response.json({ ok: false as const, reason: 'no-manifest' })
-
-  return Response.json({ ok: true as const, ...(await listRemoteFiles(manifest, session)) })
+  const manifest = session && (await loadManifestAsync(getManifestPath(getOutputDir())))
+  return Response.json({
+    nas: connectionOf(session),
+    remote: manifest ? await listRemoteFiles(manifest, session) : undefined
+  } satisfies StorageLook)
 }
 
 export { loader }

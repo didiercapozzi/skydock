@@ -13,7 +13,6 @@ import {
   saveNasSession
 } from '../src/nas'
 import type { DsmConfig } from '../src/nas'
-import { lookAtStorageSoon } from '../src/storageLook'
 
 let tmpDir: string
 
@@ -82,15 +81,18 @@ describe('a login that fails', () => {
   })
 })
 
-describe('a board opened while the storage is slow to answer', () => {
-  it('is told nothing of the storage yet, rather than that it is not connected', async () => {
-    const env = process.env.SKYDOCK_CONFIG_DIR
-    process.env.SKYDOCK_CONFIG_DIR = tmpDir
-    await saveNasSession({ hostname: 'https://nas.local', username: 'u', sessionId: 'sid' }, tmpDir)
-    stubFetch(() => new Promise<Response>(() => {}))
+describe('a storage that does not answer', () => {
+  it('is asked once, and not waited for a second time to log in again', async () => {
+    dsm.validate.mockResolvedValue(false)
+    await loginWithSession(club, dsm, tmpDir)
+    const heard: string[] = []
+    stubFetch((url) => {
+      heard.push(url)
+      throw new TypeError('fetch failed')
+    })
 
-    expect(await lookAtStorageSoon(tmpDir, 20)).toEqual({})
-    process.env.SKYDOCK_CONFIG_DIR = env
+    expect(await ensureNasSession(tmpDir)).toBeNull()
+    expect(heard).toHaveLength(1)
   })
 })
 

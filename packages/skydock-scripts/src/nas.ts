@@ -184,11 +184,8 @@ const listShares = (host: string, sid: string) =>
     _sid: sid
   })
 
-const dsmValidateSession = (host: string, sid: string) =>
-  listShares(host, sid).then(
-    ({ success }) => success,
-    () => false
-  )
+const dsmValidateSession = async (host: string, sid: string) =>
+  (await listShares(host, sid)).success
 
 const normalizeNasPath = (input: string) => {
   const trimmed = input.trim()
@@ -484,9 +481,12 @@ const refreshStoredSession = async (
 
 const ensureNasSession = async (configDir?: string) => {
   const stored = await loadNasSession(configDir)
-  if (!stored || (await dsmValidateSession(stored.hostname, stored.sessionId))) return stored
-  const sessionId = await refreshStoredSession(stored, configDir).catch(() => null)
-  return sessionId === null ? null : { ...stored, sessionId }
+  try {
+    if (!stored || (await dsmValidateSession(stored.hostname, stored.sessionId))) return stored
+    return { ...stored, sessionId: await refreshStoredSession(stored, configDir) }
+  } catch {
+    return null
+  }
 }
 
 const loginWithSession = async (

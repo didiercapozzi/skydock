@@ -1644,10 +1644,6 @@ msgstr "kopiert und hier aufgeführt — auf der Kamera selbst löschen"
 msgid "copied, not uploaded"
 msgstr "kopiert, nicht hochgeladen"
 
-#: app/hooks/useBoardModel.ts
-msgid "copied, the destination keeps its own"
-msgstr "kopiert, das Ziel behält die eigenen"
-
 #: app/components/email-dialog.tsx
 msgid "Copies the email and opens a new message, addressed and titled — paste it in, then press Send"
 msgstr "Kopiert die E-Mail und öffnet eine neue Nachricht mit Empfänger und Betreff — einfügen und dann auf Senden drücken"
@@ -1655,6 +1651,10 @@ msgstr "Kopiert die E-Mail und öffnet eine neue Nachricht mit Empfänger und Be
 #: app/components/file-list.tsx
 msgid "copy"
 msgstr "Kopie"
+
+#: app/components/place-panel.tsx
+msgid "Copy"
+msgstr "Kopieren"
 
 #. placeholder {0}: chosenToCopy.length
 #: app/components/camera-files.tsx

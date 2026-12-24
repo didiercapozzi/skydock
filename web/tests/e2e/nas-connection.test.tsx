@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { createRoutesStub } from 'react-router'
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
@@ -25,6 +25,8 @@ const renderBoard = async () => {
   ])
   return render(createElement(Stub, { initialEntries: ['/'] }))
 }
+
+afterEach(() => vi.unstubAllGlobals())
 
 describe('connecting to the storage', () => {
   test('offers to connect while no session exists', async () => {
@@ -53,16 +55,20 @@ describe('connecting to the storage', () => {
 describe('a storage slow to answer when the board opens', () => {
   test('is waited for, and never said to be disconnected meanwhile', async () => {
     let answers = (_: unknown) => {}
+    vi.stubGlobal('fetch', (url: string) =>
+      new Promise((told) => {
+        if (url === '/api/nas') answers = (nas) => told(Response.json({ nas }))
+      })
+    )
     const Stub = createRoutesStub([
-      boardRoute(() => ({ ...emptyBoard, nas: undefined, storageLook: Promise.resolve({}) })),
-      { path: '/api/manifest', action: async () => ({ ok: true }) },
-      { path: '/api/storage-look', loader: () => new Promise((resolve) => (answers = resolve)) }
+      boardRoute(() => ({ ...emptyBoard, nas: undefined })),
+      { path: '/api/manifest', action: async () => ({ ok: true }) }
     ])
     await render(createElement(Stub, { initialEntries: ['/'] }))
     await expect.element(page.getByRole('button', { name: 'Checking the storage…' })).toBeVisible()
     await expect.element(page.getByRole('button', { name: 'Connect the storage' })).not.toBeInTheDocument()
 
-    answers({ nas: { connected: true, hostname: 'https://nas.local:5001', username: 'admin' } })
+    answers({ connected: true, hostname: 'https://nas.local:5001', username: 'admin' })
 
     await expect.element(page.getByTitle(/^Connected to/)).toBeVisible()
   })

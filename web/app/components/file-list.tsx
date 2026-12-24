@@ -13,7 +13,7 @@ import type { LiveFile } from '../hooks/liveStore'
 import { Mini } from './buttons'
 import { FileRow, Thumb } from './file-row'
 import { Icon } from './icons'
-import { clock, formatSize, getPictureUrl, hhmm, isVideoFile } from './utils'
+import { clock, fileKey, formatSize, getPictureUrl, hhmm, isVideoFile } from './utils'
 
 type Kind = 'all' | 'video' | 'photo'
 
@@ -595,14 +595,14 @@ const Lane = ({
         {lane.slice(0, shown).map((file) =>
           shape === 'rows' ? (
             <Row
-              key={file.id}
+              key={fileKey(file)}
               item={itemOf(file)}
               name={deliveredName(file)}
               prepared={prepared}
             />
           ) : (
             <Tile
-              key={file.id}
+              key={fileKey(file)}
               item={itemOf(file)}
               picture={pictureWidthFor(tileSize)}
             />

@@ -78,6 +78,7 @@ const details = () => page.getByRole('complementary', { name: 'Details' })
 afterEach(() => {
   asked.length = 0
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('two things asked one after the other', () => {
@@ -195,17 +196,25 @@ describe('a change not saved yet', () => {
 
 describe('files the storage no longer holds', () => {
   test('leave the page as soon as the look at the storage has said so', async () => {
-    let look = (_: unknown) => {}
+    const nas = { connected: true, hostname: 'https://nas.local', username: 'admin' }
+    let look: ((seen: unknown) => void) | undefined
+    vi.stubGlobal('fetch', async (url: string) =>
+      url === '/api/nas'
+        ? Response.json({ nas })
+        : new Promise((told) => {
+            if (url === '/api/storage-look') look = (seen) => told(Response.json(seen))
+          })
+    )
     await mount(
-      boardOf({
-        looseFiles: [file('here'), file('gone')],
-        storageLook: new Promise((said) => (look = said))
-      }),
+      boardOf({ nas: undefined, looseFiles: [file('here'), file('gone')] }),
       () => ({ groups: [], looseFiles: [file('here')] })
     )
     await expect.element(page.getByRole('button', { name: /gone\.MP4/ }).first()).toBeVisible()
 
-    look({ nas: { connected: true, hostname: 'https://nas.local' }, changed: true })
+    await expect.element(page.getByTitle(/^Connected to/)).toBeVisible()
+    await vi.waitFor(() => expect(look).toBeDefined())
+
+    look?.({ nas, changed: true })
 
     await expect.element(page.getByRole('button', { name: /gone\.MP4/ })).not.toBeInTheDocument()
     await expect.element(page.getByRole('button', { name: /here\.MP4/ }).first()).toBeVisible()

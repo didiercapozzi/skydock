@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from 'node:timers/promises'
 import type { StorageLook } from './boardAnswer'
 import { keepBackupAsPlace } from './destinations'
 import { forgetLostFiles } from './forgetLost'
@@ -50,20 +49,20 @@ const lookWith = async (session: NasSession, outputDir: string) => {
   }
 }
 
+const connectionOf = (session: NasSession | null) => ({
+  connected: session !== null,
+  hostname: session?.hostname ?? null,
+  username: session?.username ?? null
+})
+
 const lookAtStorage = async (outputDir: string): Promise<StorageLook> => {
   const session = await ensureNasSession()
-  if (!session) return { nas: { connected: false, hostname: null, username: null } }
-  const { hostname, username } = session
-  const seen = await lookWith(session, outputDir).catch((e: unknown) => {
-    console.warn(`[Board] What the storage holds could not be looked at: ${messageOf(e)}`)
-    return {}
-  })
-  return { nas: { connected: true, hostname, username }, ...seen }
+  const seen =
+    session &&
+    (await lookWith(session, outputDir).catch((e: unknown) => {
+      console.warn(`[Board] What the storage holds could not be looked at: ${messageOf(e)}`)
+    }))
+  return { nas: connectionOf(session), ...seen }
 }
 
-const PATIENCE_MS = 4000
-
-const lookAtStorageSoon = (outputDir: string, patience = PATIENCE_MS): Promise<StorageLook> =>
-  Promise.race([lookAtStorage(outputDir), sleep(patience, {})])
-
-export { lookAtStorage, lookAtStorageSoon }
+export { connectionOf, lookAtStorage }

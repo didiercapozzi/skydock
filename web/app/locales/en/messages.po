@@ -1644,10 +1644,6 @@ msgstr "copied off and listed here — delete on the camera itself"
 msgid "copied, not uploaded"
 msgstr "copied, not uploaded"
 
-#: app/hooks/useBoardModel.ts
-msgid "copied, the destination keeps its own"
-msgstr "copied, the destination keeps its own"
-
 #: app/components/email-dialog.tsx
 msgid "Copies the email and opens a new message, addressed and titled — paste it in, then press Send"
 msgstr "Copies the email and opens a new message, addressed and titled — paste it in, then press Send"
@@ -1655,6 +1651,10 @@ msgstr "Copies the email and opens a new message, addressed and titled — paste
 #: app/components/file-list.tsx
 msgid "copy"
 msgstr "copy"
+
+#: app/components/place-panel.tsx
+msgid "Copy"
+msgstr "Copy"
 
 #. placeholder {0}: chosenToCopy.length
 #: app/components/camera-files.tsx

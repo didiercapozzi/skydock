@@ -10,6 +10,7 @@ import {
   needsCode
 } from '@skydock/scripts'
 import { z } from 'zod'
+import { connectionOf } from '../../../packages/skydock-scripts/src/storageLook'
 import { createValidatedFormAction, refuse } from '../../../packages/ui/forms/server'
 
 const actionArgs = z.object({
@@ -21,6 +22,8 @@ const actionArgs = z.object({
   path: z.string().optional(),
   name: z.string().optional()
 })
+
+const loader = async () => Response.json({ nas: connectionOf(await ensureNasSession()) })
 
 const connected = async () =>
   (await ensureNasSession()) ??
@@ -60,4 +63,4 @@ const action = createValidatedFormAction()({
   }
 })
 
-export { action, actionArgs }
+export { action, actionArgs, loader }

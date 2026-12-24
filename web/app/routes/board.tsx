@@ -1,12 +1,9 @@
 import { getOutputDir, idsOf, isTakenUpAgain } from '@skydock/scripts/client'
 import { flushBoardChanges, getManifestPath, readRecordAsync } from '@skydock/scripts'
 import { diskSpace } from '../../../packages/skydock-scripts/src/diskSpace'
-import { lookAtStorageSoon } from '../../../packages/skydock-scripts/src/storageLook'
 import { t } from '@lingui/core/macro'
 import { useEffect, useEffectEvent } from 'react'
 import { Outlet, useNavigation } from 'react-router'
-import type { ShouldRevalidateFunctionArgs } from 'react-router'
-import { z } from 'zod'
 import { BoardHeader, StatusBar } from '../components/board-header'
 import type { NasLink } from '../components/board-header'
 import { NewCameraDialog } from '../components/camera-dialogs'
@@ -30,10 +27,7 @@ import { usePending } from '../hooks/usePending'
 import { useRoundedWindow } from '../hooks/useWindowFrame'
 import type { Route } from './+types/board'
 
-const justConnected = z.object({ connected: z.literal(true) })
-
-const shouldRevalidate = ({ actionResult }: ShouldRevalidateFunctionArgs) =>
-  justConnected.safeParse(actionResult).success
+const shouldRevalidate = () => false
 
 const loader = async (_args: Route.LoaderArgs) => {
   const outputDir = getOutputDir()
@@ -48,7 +42,6 @@ const loader = async (_args: Route.LoaderArgs) => {
     ...(await boardAnswer(manifest ?? { version: 1, createdAt: '', files: [], groups: [] }, at)),
     disk: await diskSpace(outputDir),
     outputDir,
-    storageLook: lookAtStorageSoon(outputDir),
     hasManifest: manifest !== null || unreadable,
     unreadable
   }

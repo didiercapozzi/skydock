@@ -174,7 +174,7 @@ const UploadDialog = ({
       <div className='grid min-h-0 flex-1 grid-cols-[520px_minmax(0,1fr)] max-roomy:grid-cols-1 max-roomy:overflow-auto'>
         <div className='flex min-h-0 flex-col shadow-divider max-roomy:shadow-none'>
           <ZipsStep
-            plan={plan}
+            plan={kept}
             parts={parts}
             stem={stem}
             waitingForFilm={waitingForFilm}

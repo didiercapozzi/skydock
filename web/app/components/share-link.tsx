@@ -5,10 +5,12 @@ import { Mini } from './buttons'
 const LinkButtons = ({
   shareUrl,
   busy = false,
+  copy = t`Copy link`,
   onLink
 }: {
   shareUrl?: string
   busy?: boolean
+  copy?: string
   onLink: (make: boolean) => void
 }) =>
   shareUrl ? (
@@ -16,7 +18,7 @@ const LinkButtons = ({
       <Mini
         title={t`Copy the link`}
         onClick={() => void copyText(shareUrl)}>
-        {t`Copy link`}
+        {copy}
       </Mini>
       <Mini
         disabled={busy}

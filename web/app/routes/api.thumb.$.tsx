@@ -5,6 +5,7 @@ import type { Stats } from 'node:fs'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import { z } from 'zod'
+import { statOrNull } from '../../../packages/skydock-scripts/src/lib/fs'
 import { limited } from '../../../packages/skydock-scripts/src/lib/queue'
 import { inWorkFolder, onCamera } from '../helpers/serve-file'
 
@@ -110,7 +111,9 @@ const loader = async ({
     await keep(kept, jpeg)
     return asJpeg(jpeg)
   } catch {
-    return new Response('Thumbnail unavailable', { status: 404 })
+    return (await statOrNull(filePath))
+      ? new Response('Thumbnail unavailable', { status: 404 })
+      : new Response(null, { status: 204 })
   }
 }
 

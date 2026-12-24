@@ -18,10 +18,20 @@ const inertNodeModules = (): Plugin => ({
   }
 })
 
+const neverTheRealBoard = (): Plugin => ({
+  name: 'never-the-real-board',
+  configureServer: ({ middlewares }) => {
+    middlewares.use('/api', (_, answer) => {
+      answer.setHeader('Content-Type', 'application/json')
+      answer.end(JSON.stringify({ ok: false, reason: 'test' }))
+    })
+  }
+})
+
 export default mergeConfig(
   viteConfig,
   defineConfig({
-    plugins: [inertNodeModules()],
+    plugins: [inertNodeModules(), neverTheRealBoard()],
     optimizeDeps: { include: ['react-dom/server'] },
     test: {
       include: ['tests/e2e/**/*.test.{ts,tsx}'],

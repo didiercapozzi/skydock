@@ -189,6 +189,43 @@ describe('a jump’s card while a name is searched', () => {
   })
 })
 
+describe('the files of the jump that is open', () => {
+  const twins = (jump: string, count: number, from: number) =>
+    Array.from({ length: count }, (_, n) =>
+      file(`${jump}${Math.floor(n / 2)}`, from + n, {
+        path: `/o/${jump}_${n}.MP4`,
+        filename: `${jump}_${n}.MP4`
+      })
+    )
+  const card = (name: RegExp) => page.getByRole('button', { name })
+  const listed = (jump: string) =>
+    document.querySelectorAll(`section[aria-label="${jump}"] [role=button][data-file]`).length
+
+  test('are its own only, from the first page of the list, when another jump was open before', async () => {
+    const jump = (id: string, count: number, from: number) => ({
+      id,
+      label: id,
+      day: '01.08.2026',
+      files: twins(id, count, from)
+    })
+    await open(placeHref({ kind: 'sort' }, { by: 'jump' }), {
+      groups: [jump('a', 130, AT), jump('b', 60, AT + 7200)]
+    })
+    await userEvent.click(card(/^Jump 1, /))
+    const all = card(/^Show all 130$/)
+    await expect.element(all).toBeInTheDocument()
+    ;(all.element() as HTMLElement).focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(() => listed('Jump 1')).toBe(130)
+
+    await userEvent.click(card(/^Jump 2, /))
+
+    await expect.element(page.getByText('b_59.MP4')).toBeVisible()
+    expect(listed('Jump 2')).toBe(40)
+    expect(document.querySelector('section[aria-label="Jump 2"]')?.textContent).not.toContain('a_')
+  })
+})
+
 describe('the bin', () => {
   test('narrows what it lists by name', async () => {
     await open('/bin', {})

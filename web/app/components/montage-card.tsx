@@ -16,7 +16,7 @@ import { heldNote } from '../helpers/notes'
 import type { Inside, Parcel, ParcelItem } from '../helpers/parcels'
 import type { Uploading } from '../hooks/useBoardState'
 import { LinkButtons } from './share-link'
-import { formatFilmSize, getFileUrl, getPictureUrl, hhmm, localeDate, pad } from './utils'
+import { fileKey, formatFilmSize, getFileUrl, getPictureUrl, hhmm, localeDate, pad } from './utils'
 
 type Passenger = NonNullable<ManifestGroup['passenger']>
 
@@ -107,7 +107,7 @@ const PassengerFrames = ({
       .slice(0, FRAMES)
       .map((file) => (
         <img
-          key={file.id}
+          key={fileKey(file)}
           src={getPictureUrl(file, proxies[file.path], 80)}
           alt=''
           loading='lazy'

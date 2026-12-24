@@ -51,6 +51,7 @@ const DropzonePanel = ({ name }: { name: string }) => {
             <LinkButtons
               shareUrl={shareUrl}
               busy={board.doing !== null}
+              copy={t`Copy`}
               onLink={(make) =>
                 void board.send({ intent: 'destination-link', link: { folder: path, make } })
               }
