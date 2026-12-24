@@ -18,8 +18,6 @@ const actionArgs = z.object({
     /* the record changed outside this page: the board looks at it again, writing nothing */
     'look-at-board',
     'upload-group',
-    /* a page that came back while something was being uploaded waits here for it to finish */
-    'upload-wait',
     /* what is being uploaded, stopped */
     'cancel-upload',
     'cancel-render',

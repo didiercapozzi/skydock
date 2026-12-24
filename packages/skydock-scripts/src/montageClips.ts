@@ -2,10 +2,12 @@ import { createHash } from 'node:crypto'
 import { copyFile, mkdir, readdir, rm } from 'node:fs/promises'
 import * as path from 'node:path'
 import { changedOnBoard } from './boardChange'
+import { busyWith } from './busy'
 import { pathExists } from './lib/fs'
 import { singleFlight } from './lib/singleFlight'
+import { inTurns } from './lib/turns'
 import { loadManifestAsync } from './manifest'
-import { getGroupProcessedDir, processingAll, turnPhoto, writeCutProxy } from './process'
+import { getGroupProcessedDir, turnPhoto, writeCutProxy } from './process'
 import { getCutProxyDir } from './proxy'
 import type { Manifest, ManifestFile, ManifestGroup } from './types'
 import { getManifestPath, getOutputDir, isVideoFile } from './utils'
@@ -92,14 +94,11 @@ const repairCutProxies = singleFlight(async (outputDir?: string) => {
   return manifest ? await cutProxiesOf(manifest, dir) : 0
 })
 
-let cutting: Promise<unknown> = Promise.resolve()
+const inTurn = inTurns()
 
 /* one at a time: a small copy is written once, even if the editor and a pass ask for it together */
-const cutProxiesOf = (manifest: Manifest, outputDir: string, only?: string) => {
-  const turn = cutting.then(() => cutAll(manifest, outputDir, only))
-  cutting = turn.catch(() => undefined)
-  return turn
-}
+const cutProxiesOf = (manifest: Manifest, outputDir: string, only?: string) =>
+  inTurn(() => cutAll(manifest, outputDir, only))
 
 const cutAll = async (manifest: Manifest, outputDir: string, only?: string) => {
   let made = 0
@@ -114,7 +113,7 @@ const cutAll = async (manifest: Manifest, outputDir: string, only?: string) => {
     }
     const wanted = new Set(clips.flatMap((c) => (c.cut ? [path.basename(c.cut)] : [])))
     const folder = getCutProxyDir(outputDir, group.id)
-    if (processingAll().some((one) => one.groupIds.includes(group.id))) continue
+    if (busyWith({ groupIds: [group.id] }, ['process'])) continue
     for (const name of await readdir(folder).catch(() => [] as string[]))
       if (!wanted.has(name) && !name.startsWith('.'))
         await rm(path.join(folder, name), { force: true })

@@ -21,7 +21,7 @@ import {
 import { singleFlight } from './lib/singleFlight'
 import { every } from './lib/watching'
 import { messageOf } from './lib/words'
-import { job, publish } from './live'
+import { job, publish, stopJobs } from './live'
 import type { JobOutcome } from './liveShape'
 import { scanMedia } from './scan'
 import { getTrashDir } from './utils'
@@ -114,11 +114,10 @@ const count = (mount: string, outputDir: string) => {
   })
 }
 
-const copyOff = async ({ mount, only }: Wanted, { signal }: AbortController, outputDir: string) => {
+const copyOff = async ({ mount, only }: Wanted, outputDir: string) => {
   const copying = job({
     type: 'camera-copy',
     label: cameraName(mount),
-    total: 0,
     record: { kind: 'camera', outputDir, quietIfIdle: true, passOver: true }
   })
   const arrived: string[] = []
@@ -126,8 +125,6 @@ const copyOff = async ({ mount, only }: Wanted, { signal }: AbortController, out
   const onProgress = (progress: CopyProgress) => {
     last = progress
     const { done, total, files, part = 0 } = progress
-    copying.expect(total)
-    copying.at(done)
     if (files) copying.rows(files.map((file, at) => ({ key: String(at), ...file })))
     if (progress.last)
       copying.row({
@@ -149,7 +146,7 @@ const copyOff = async ({ mount, only }: Wanted, { signal }: AbortController, out
     skipped: last.skipped,
     ...(last.unreadable ? { unreadable: last.unreadable } : {})
   })
-  const options = { outputDir, onProgress, onCopied, stop: signal }
+  const options = { outputDir, onProgress, onCopied, stop: copying.signal }
   try {
     last = isKioCamera(mount)
       ? await goOverKde({ ...options, camera: mount, fetch: only && (({ url }) => only.has(url)) })
@@ -170,13 +167,12 @@ const copyQueued = async (outputDir: string) => {
   const state = cameras()
   if (state.copying) return
   for (let next = state.queue.shift(); next; next = state.queue.shift()) {
-    const { mount } = next
-    const stop = new AbortController()
-    state.copying = { ...next, stop }
-    await copyOff(next, stop, outputDir)
+    state.copying = next
+    await copyOff(next, outputDir)
     state.copying = null
-    const key = state.met.get(mount)?.key
-    if (!knownCameras().some((known) => known.auto && known.key === key)) count(mount, outputDir)
+    const key = state.met.get(next.mount)?.key
+    if (!knownCameras().some((known) => known.auto && known.key === key))
+      count(next.mount, outputDir)
   }
 }
 
@@ -262,10 +258,9 @@ const copyAgain = async (
 
 const stopCameraCopy = () => {
   const state = cameras()
-  const { copying, queue } = state
+  const waiting = state.queue.length > 0
   state.queue = []
-  copying?.stop.abort()
-  return copying !== null || queue.length > 0
+  return stopJobs(({ type }) => type === 'camera-copy') || waiting
 }
 
 export { answerCamera, askKde, copyAgain, lookForCameras, stopCameraCopy, watchCameras }

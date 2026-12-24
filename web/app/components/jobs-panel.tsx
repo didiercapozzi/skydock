@@ -152,22 +152,20 @@ const looksOf = ({ type, label, stage, done, total, rows, phase }: Job): Looks =
           return {
             title: where,
             ...(href ? { href } : {}),
-            ...(row.phase === 'zipping'
-              ? {
-                  doing: t`Zipping`,
-                  note: `${t`zipping`} · ${Math.round((row.part ?? 0) * 100)}%`
-                }
-              : row.phase === 'zipped'
-                ? { note: t`zipped` }
-                : row.phase === 'sending'
-                  ? { doing: t`Sending` }
-                  : row.phase === 'there'
-                    ? { note: t`already uploaded — not sent again` }
-                    : row.phase === 'taken'
-                      ? { note: t`already on the storage` }
-                      : row.phase === 'failed'
-                        ? { note: t`not sent` }
-                        : {})
+            ...(row.phase === 'taken'
+              ? { note: t`already on the storage` }
+              : row.phase === 'there'
+                ? { note: t`already uploaded — not sent again` }
+                : row.phase === 'zipped'
+                  ? { note: t`zipped` }
+                  : row.at === 'failed'
+                    ? { note: t`not sent` }
+                    : row.phase === 'zipping'
+                      ? {
+                          doing: t`Zipping`,
+                          note: `${t`zipping`} · ${Math.round((row.part ?? 0) * 100)}%`
+                        }
+                      : {})
           }
         }
       }

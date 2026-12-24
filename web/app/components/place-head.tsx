@@ -158,7 +158,7 @@ const DropzoneCard = ({ name, files }: { name: string; files: ManifestFile[] }) 
   }
 
   if (toUpload > 0) {
-    const mine = uploading?.key === `dest:${name}`
+    const mine = uploading?.destinations?.includes(name)
     const uploadLabel = uploading?.label ?? ''
     return (
       <StatusCard

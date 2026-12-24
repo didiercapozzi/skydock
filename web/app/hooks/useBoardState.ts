@@ -3,9 +3,9 @@ import type { BusyScope } from '@skydock/scripts'
 import {
   boardAnswerSchema,
   busyAmong,
-  montageUploadKey,
   passengerName,
-  transfersFileSchema
+  transfersFileSchema,
+  workOf
 } from '@skydock/scripts/client'
 import type { Work } from '@skydock/scripts/client'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -25,9 +25,10 @@ import { useLiveProgress } from './useLiveProgress'
 
 type Loaded = Told & {
   unreadable: boolean
-  uploading: { key: string; label: string } | null
   storageLook?: Promise<StorageLook>
 }
+
+type Uploading = Pick<Job, 'type' | 'label' | 'groupIds' | 'destinations'>
 
 type Doing = Omit<ActionData, 'intent'> & { intent: ActionData['intent'] | 'scan' | 'import' }
 
@@ -46,8 +47,6 @@ const ASKS_THE_STORAGE = [
   'montage-link'
 ] satisfies ActionData['intent'][] as string[]
 
-const UPLOAD_WAIT: ActionData = { intent: 'upload-wait' }
-
 const isEdit = (one: Doing): one is ActionData => one.intent === 'save-groups'
 
 const isUpload = (one: Doing): one is ActionData =>
@@ -55,12 +54,13 @@ const isUpload = (one: Doing): one is ActionData =>
 
 const uploadIn = (
   { intent, destination = '', groupId = '', name = '' }: ActionData,
-  board: Board
-) => {
-  if (intent === 'upload-group') return { key: `dest:${destination}`, label: destination }
-  if (intent === 'send-files') return { key: `files:${name}`, label: name }
-  const group = board.groups.find(({ id }) => id === groupId)
-  return { key: montageUploadKey(groupId), label: passengerName(group?.passenger) }
+  { groups }: Board
+): Uploading => {
+  if (intent === 'upload-group')
+    return { type: 'upload', label: destination, destinations: [destination] }
+  if (intent === 'send-files') return { type: 'upload', label: name }
+  const group = groups.find(({ id }) => id === groupId)
+  return { type: 'upload', label: passengerName(group?.passenger), groupIds: [groupId] }
 }
 
 const transferJustFailed = async () => {
@@ -69,14 +69,9 @@ const transferJustFailed = async () => {
   return latest?.state === 'failed' && Date.now() / 1000 - latest.at < JUST_NOW_S
 }
 
-const workOf = ({ type, groupIds = [], destinations = [] }: Job): Work[] =>
-  type === 'process' || type === 'upload' || type === 'render'
-    ? [{ type, groupIds, destinations }]
-    : []
-
 const useBoardState = (loaded: Loaded) => {
   const [told, setTold] = useState(() => withAnswer(NOTHING, loaded))
-  const [waiting, setWaiting] = useState<Doing[]>(loaded.uploading ? [UPLOAD_WAIT] : [])
+  const [waiting, setWaiting] = useState<Doing[]>([])
   const [note, setNoted] = useState<Note | null>(
     loaded.unreadable
       ? {
@@ -100,9 +95,9 @@ const useBoardState = (loaded: Loaded) => {
     waiting.some(
       (one) => one.intent === intent && (!what || [one.destination, one.groupId].includes(what))
     )
-  const upload = waiting.find(isUpload)
-  const uploading =
-    upload && (upload.intent === 'upload-wait' ? loaded.uploading : uploadIn(upload, board))
+  const going = useJobs().filter(({ stage }) => stage !== 'failed')
+  const underWay = [...going, ...waiting.filter(isUpload).map((one) => uploadIn(one, board))]
+  const works = underWay.flatMap(workOf)
 
   const say = async (next: Note | null) => {
     setNoted(next)
@@ -227,13 +222,6 @@ const useBoardState = (loaded: Loaded) => {
     }
   }, [storageLook])
 
-  const waitForUpload = useEffectEvent(() => {
-    if (loaded.uploading) void change(UPLOAD_WAIT).then(() => done(UPLOAD_WAIT))
-  })
-  useEffect(() => waitForUpload(), [])
-
-  const going = useJobs().filter(({ stage }) => stage !== 'failed')
-  const works = going.flatMap(workOf)
   const busyWith = (scope: BusyScope, among?: Work['type'][]) => busyAmong(works, scope, among)
   const processingOf = (scope: BusyScope) =>
     going.find((job) => job.type === 'process' && busyAmong(workOf(job), scope))?.id ?? null
@@ -243,7 +231,8 @@ const useBoardState = (loaded: Loaded) => {
     groups: withoutDeadLinks(board),
     doing,
     isDoing,
-    uploading: uploading ?? null,
+    going,
+    uploading: underWay.find(({ type }) => type === 'upload') ?? null,
     note,
     setNote,
     setProblem,
@@ -258,4 +247,4 @@ const useBoardState = (loaded: Loaded) => {
 }
 
 export { useBoardState }
-export type { Doing }
+export type { Doing, Uploading }

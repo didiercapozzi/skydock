@@ -14,22 +14,13 @@ const sendFilesIntent: Intent = async ({ data, manifest, outputDir }) => {
   if (files.length === 0) refuse('Those files are not on the board any more.')
   const session = await connectFirst()
   const name = data.name?.trim() || 'files'
-  return reportedUpload(
-    { key: `files:${name}`, label: name, groupIds: [], outputDir },
-    async (report) => {
-      const { uploaded, skipped, originsProblem } = await uploadFiles({
-        outputDir,
-        manifest,
-        files,
-        name,
-        session,
-        plan: planOf(data.plan),
-        ...report.hears
-      })
-      report.done()
-      return { uploaded, skipped, storageProblem: originsProblem }
-    }
+  const plan = planOf(data.plan)
+  const sent = await reportedUpload({ label: name, outputDir }, (sending) =>
+    uploadFiles({ outputDir, manifest, files, name, session, plan, sending })
   )
+  if (!sent) return { uploadCancelled: true }
+  const { uploaded, skipped, originsProblem } = sent
+  return { uploaded, skipped, storageProblem: originsProblem }
 }
 
 export { sendFilesIntent }

@@ -1,4 +1,4 @@
-import { getManifestPath, getOutputDir, openBoard, processingNow } from '@skydock/scripts'
+import { getManifestPath, getOutputDir, jobsUnderWay, openBoard } from '@skydock/scripts'
 import { z } from 'zod'
 import { createValidatedFormAction, refuse } from '../../../packages/ui/forms/server'
 import {
@@ -62,7 +62,8 @@ const action = createValidatedFormAction()({
       return copyFrom(copyFiles.mount, new Set(copyFiles.paths))
     }
     if (copy) return copyFrom(copy)
-    if (processingNow()) refuse('Something is being processed — wait for it to finish.')
+    if (jobsUnderWay('process').length > 0)
+      refuse('Something is being processed — wait for it to finish.')
     const manifest = await openBoard(getManifestPath(outputDir))
     const deleted = await deleteFromCameras({ paths: paths ?? [], manifest, outputDir })
     return { deleted, cameras: await listCameras(outputDir) }

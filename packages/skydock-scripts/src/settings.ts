@@ -4,6 +4,7 @@ import * as path from 'node:path'
 import { z } from 'zod'
 import { writeJsonAtomic } from './lib/fs'
 import { jsonText } from './lib/json'
+import { inTurns } from './lib/turns'
 import { getConfigDir, getOutputDir } from './utils'
 
 const settingsSchema = z.looseObject({ outputDir: z.string().optional() })
@@ -25,16 +26,7 @@ const readFile = (target: string) => {
   }
 }
 
-let turn: Promise<void> = Promise.resolve()
-
-const inSettingsTurn = <T>(work: () => Promise<T>) => {
-  const mine = turn.then(work)
-  turn = mine.then(
-    () => {},
-    () => {}
-  )
-  return mine
-}
+const inSettingsTurn = inTurns()
 
 const writeSettings = async (next: Settings, configDir?: string) => {
   const target = settingsPath(configDir)

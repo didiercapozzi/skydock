@@ -432,7 +432,7 @@ describe('deleting from a camera', () => {
     const storage: Record<string, string> = {}
     const manifest = board([dropzone([sentAsCopy(file, storage)])])
     withStorage(storage)
-    cameras().copying = { mount: root, stop: new AbortController() }
+    cameras().copying = { mount: root }
 
     await expect(remove(root, manifest)).rejects.toThrow(/being copied/)
   })

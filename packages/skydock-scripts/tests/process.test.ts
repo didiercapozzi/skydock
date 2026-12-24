@@ -2,12 +2,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { subscribe } from '../src/live'
+import { jobsUnderWay, subscribe } from '../src/live'
 import type { LiveEvent } from '../src/live'
 import { fileStatus } from '../src/fileStatus'
 import { loadManifestAsync, pairStamp, saveManifest } from '../src/manifest'
 import { copyFiles, copyIntoMontage } from '../src/moveFiles'
-import { cancelProcessing, processingAll, processingNow, processJumps } from '../src/process'
+import { cancelProcessing, processJumps } from '../src/process'
 import { setProxyEncoder } from '../src/proxy'
 import type { Manifest, ManifestFile, ManifestGroup } from '../src/types'
 import { createTmpDir, execSyncMock, fakeTools, tellTools } from './fixtures'
@@ -514,14 +514,14 @@ describe('while a processing is running', () => {
     })
 
     const first = processJumps({ manifestPath, outputDir, groupIds: ['g1'] })
-    expect(processingNow()).toEqual({ groupIds: ['g1'], destinations: [] })
+    expect(jobsUnderWay('process')[0]).toMatchObject({ groupIds: ['g1'], destinations: [] })
     const second = processJumps({ manifestPath, outputDir })
-    expect(processingAll()).toHaveLength(2)
-    expect(processingNow()).toEqual({ groupIds: ['g1'], destinations: [] })
+    expect(jobsUnderWay('process')).toHaveLength(2)
+    expect(jobsUnderWay('process')[0]).toMatchObject({ groupIds: ['g1'], destinations: [] })
     await first
     await expect(second).resolves.toMatchObject({ processedGroups: 1 })
 
-    expect(processingNow()).toBeNull()
+    expect(jobsUnderWay('process')).toEqual([])
   })
 
   it('takes the same run asked for again while it waits as the one already waiting', async () => {
@@ -534,7 +534,7 @@ describe('while a processing is running', () => {
     const first = processJumps({ manifestPath, outputDir, groupIds: ['g1'] })
     const second = processJumps({ manifestPath, outputDir })
     const again = processJumps({ manifestPath, outputDir })
-    expect(processingAll()).toHaveLength(2)
+    expect(jobsUnderWay('process')).toHaveLength(2)
     await Promise.all([first, second, again])
   })
 
@@ -848,7 +848,7 @@ describe('cancelling what is being processed', () => {
     await expect(run).rejects.toThrow(/cancelled/)
     expect(delivered()).toEqual([])
     expect((await loadManifestAsync(manifestPath))?.files.some((f) => f.processed)).toBe(false)
-    expect(processingNow()).toBeNull()
+    expect(jobsUnderWay('process')).toEqual([])
   })
 
   it('stops one run by the id of its task, and leaves the others going', async () => {

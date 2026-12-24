@@ -1,34 +1,13 @@
 import { filesAmong } from './boardFiles'
-import { busyAmong } from './busyScope'
+import { busyAmong, workOf } from './busyScope'
 import type { Busy, BusyScope, Work } from './busyScope'
-import { renderingNow } from './filmRender'
-import { getGroupProcessedDir, isFlatGroup, processingAll } from './process'
 import { idsOf } from './lib/words'
+import { jobsUnderWay } from './live'
+import { getGroupProcessedDir, isFlatGroup } from './process'
 import type { Manifest, ManifestFile } from './types'
-import { uploadingNow } from './uploading'
 
-const workNow = (): Work[] => {
-  const upload = uploadingNow()
-  return [
-    ...processingAll().map((run) => ({ type: 'process' as const, ...run })),
-    ...(upload
-      ? [
-          {
-            type: 'upload' as const,
-            groupIds: upload.groupIds,
-            destinations: upload.key.startsWith('dest:') ? [upload.key.slice('dest:'.length)] : []
-          }
-        ]
-      : []),
-    ...[...renderingNow().keys()].map((id) => ({
-      type: 'render' as const,
-      groupIds: [id],
-      destinations: []
-    }))
-  ]
-}
-
-const busyWith = (scope: BusyScope, among?: Work['type'][]) => busyAmong(workNow(), scope, among)
+const busyWith = (scope: BusyScope, among?: Work['type'][]) =>
+  busyAmong(jobsUnderWay().flatMap(workOf), scope, among)
 
 const busySaid = (busy: Busy) =>
   busy === 'processing'

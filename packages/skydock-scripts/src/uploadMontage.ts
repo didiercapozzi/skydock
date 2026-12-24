@@ -1,7 +1,7 @@
 import { mkdir, rename } from 'node:fs/promises'
 import * as path from 'node:path'
-import type { ArchiveProgress } from './archive'
-import type { CheckProgress, PlanProgress, UploadProgress, UploadVerdict } from './publish'
+import type { RunningJob } from './live'
+import type { UploadVerdict } from './publish'
 import type { NasSession } from './nas'
 import { projectFolderOf, sendItems } from './sending'
 import type { SendItem } from './sending'
@@ -58,20 +58,14 @@ const uploadMontage = async ({
   group: asked,
   session,
   plan,
-  onArchive,
-  onProgress,
-  onCheck,
-  onPlan
+  sending
 }: {
   outputDir: string
   manifest: Manifest
   group: ManifestGroup
   session: NasSession
   plan: SendPlan
-  onArchive?: (progress: ArchiveProgress & { name: string }) => void
-  onProgress?: (progress: UploadProgress & { groupIds: string[] }) => void
-  onCheck?: (progress: CheckProgress) => void
-  onPlan?: (plan: PlanProgress) => void
+  sending?: RunningJob
 }) => {
   if (!isNamedMontage(asked))
     throw new Error('Only a montage is uploaded this way — give it a name first.')
@@ -113,10 +107,7 @@ const uploadMontage = async ({
     label: passengerName(group.passenger),
     groupIds: [group.id],
     shares: (here) => here.some((item) => item.holds.includes('film')),
-    onArchive,
-    onProgress,
-    onCheck,
-    onPlan
+    sending
   })
 
   const firstRemote = (item: SendItem) => remoteOf.get((plan.placed[item.key] ?? [])[0]!)!
@@ -138,13 +129,12 @@ const uploadMontage = async ({
       return verdict ? [verdict] : []
     })
   }
-  const sharing = result.shareUrls.find((s) => s.target.share)
   return {
     ...result,
     film,
     record: {
       at: nowSeconds(),
-      shareUrl: sharing?.shareUrl,
+      shareUrl: result.shareUrls[0],
       film: recordOf(looseOf('film')),
       photos: recordOf(zipHolding('photos')),
       rushes: recordOf(zipHolding('videos')),

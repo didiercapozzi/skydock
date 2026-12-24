@@ -5,8 +5,6 @@ import {
   idsOf,
   isNamedMontage,
   listRemoteFiles,
-  pastCancelling,
-  scopeKey,
   statProcessedOutputs,
   uploadGate,
   uploadScope
@@ -38,28 +36,25 @@ const uploadGroup: Intent = async ({ data, manifest, manifestPath, outputDir }) 
   const gate = uploadGate(files, (file) => ({ output: outputs[file.id] }))
   if (gate.blocked) refuse(`${gate.message} — process before uploading.`)
   const label = destination ?? asked.map((g) => g.label).join(', ')
-  return reportedUpload(
-    { key: scopeKey(scope), label, groupIds, destination, outputDir },
-    async (report) => {
-      const { uploaded, skipped, originsProblem, ...sent } = await uploadScope({
-        outputDir,
-        manifest,
-        session,
-        scope,
-        ...report.hears
-      })
-      const proved = new Map(sent.files.map((verdict) => [verdict.localPath, verdict]))
+  const destinations = destination ? [destination] : []
+  const sent = await reportedUpload(
+    { label, groupIds, destinations, outputDir },
+    async (sending) => {
+      const upload = await uploadScope({ outputDir, manifest, session, scope, sending })
+      const proved = new Map(upload.files.map((verdict) => [verdict.localPath, verdict]))
       const { board } = await changeBoard(manifestPath, (saved) => {
         for (const file of saved.files) {
           const verdict = file.processed && proved.get(file.processed.path)
           if (verdict) file.uploaded = verdict
         }
       })
-      report.done()
-      const remote = await pastCancelling(() => listRemoteFiles(board, session))
-      return { remote, uploaded, skipped, storageProblem: originsProblem }
+      return { ...upload, board }
     }
   )
+  if (!sent) return { uploadCancelled: true }
+  const { board, uploaded, skipped, originsProblem } = sent
+  const remote = await listRemoteFiles(board, session)
+  return { remote, uploaded, skipped, storageProblem: originsProblem }
 }
 
 export { uploadGroup }

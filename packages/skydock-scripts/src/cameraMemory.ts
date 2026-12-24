@@ -16,7 +16,7 @@ type Kde = {
 type Cameras = {
   met: Map<string, Met>
   queue: Wanted[]
-  copying: (Wanted & { stop: AbortController }) | null
+  copying: Wanted | null
   kde: Kde
   stopWatching?: () => void
 }

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { editsOf } from './boardChange'
 import { pathExists, statOrNull, writeJsonIfChanged } from './lib/fs'
 import { jsonText } from './lib/json'
+import { inTurns } from './lib/turns'
 import { messageOf } from './lib/words'
 import { groupsFileSchema, manifestFileSchema, manifestSchema } from './types'
 import type { GroupsFile, Manifest, ManifestFile } from './types'
@@ -108,7 +109,7 @@ const pairStamp = async (manifestPath: string) =>
 
 declare global {
   var skydockManifestWritten: Map<string, string> | undefined
-  var skydockManifestTurns: Map<string, Promise<unknown>> | undefined
+  var skydockManifestTurns: Map<string, ReturnType<typeof inTurns>> | undefined
   var skydockBoardChanges: Map<string, Waiting> | undefined
 }
 
@@ -128,16 +129,13 @@ const writeManifest = async (manifestPath: string, manifest: Manifest) => {
   writtenHere().set(manifestPath, await pairStamp(manifestPath))
 }
 
-const turns = () => (globalThis.skydockManifestTurns ??= new Map())
+const turns = () =>
+  (globalThis.skydockManifestTurns ??= new Map<string, ReturnType<typeof inTurns>>())
 
 const inTurn = <T>(manifestPath: string, work: () => Promise<T>) => {
-  const before = turns().get(manifestPath) ?? Promise.resolve()
-  const turn = before.then(work)
-  turns().set(
-    manifestPath,
-    turn.catch(() => undefined)
-  )
-  return turn
+  const turn = turns().get(manifestPath) ?? inTurns()
+  turns().set(manifestPath, turn)
+  return turn(work)
 }
 
 const saveManifest = (manifestPath: string, manifest: Manifest) =>

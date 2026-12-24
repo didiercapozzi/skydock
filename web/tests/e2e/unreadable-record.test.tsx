@@ -19,7 +19,6 @@ describe('a board whose record cannot be read', () => {
       hasManifest: true,
       unreadable: true,
       processing: null,
-      uploading: null,
       nas: { connected: false, hostname: null, username: null }
     }
     const Stub = createRoutesStub([boardRoute(() => board)])

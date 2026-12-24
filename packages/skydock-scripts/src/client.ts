@@ -1,5 +1,5 @@
 export { boardAnswerSchema, cameraCopiedSchema, remoteListingSchema } from './boardAnswer'
-export { busyAmong } from './busyScope'
+export { busyAmong, workOf } from './busyScope'
 export type { Busy, BusyScope, Work } from './busyScope'
 export { groupableCount, offGap, startOfFiles } from './clustering'
 export { MOMENTS } from './moments'
@@ -96,7 +96,7 @@ export { goneFromStorage, goneSent } from './gone'
 export { cutFrom, jumpTrim } from './jumpMoments'
 export { jsonText } from './lib/json'
 export { idsOf } from './lib/words'
-export { liveEventSchema, mergeRow } from './liveShape'
+export { isTakenUpAgain, liveEventSchema, mergeRow } from './liveShape'
 export { folderOfUpload, lostOf } from './montageEntry'
 export { editNameOf, filmNameOf, FREED_LOCKED } from './montageNames'
 export { editsOf, handedOver, reshapedOnBoard, sameEdits } from './boardChange'
@@ -136,7 +136,6 @@ export {
   manifestGroupSchema,
   sendPlanSchema
 } from './types'
-export { montageUploadKey } from './uploadProgress'
 export {
   MONTAGES_FOLDER,
   buildPassengerFolder,

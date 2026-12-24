@@ -38,7 +38,7 @@ import { deleteMontageIntent, resetMontageIntent, startEditAgainIntent } from '.
 import { trashUnsortedIntent } from './manifest/trash-unsorted'
 import { uploadGroup } from './manifest/upload-group'
 import { cancelRender } from './manifest/render-cancel'
-import { cancelUpload, uploadWait } from './manifest/upload-wait'
+import { cancelUpload } from './manifest/upload-cancel'
 import { sendFilesIntent } from './manifest/send-files'
 import { uploadMontageIntent } from './manifest/upload-montage'
 
@@ -80,7 +80,6 @@ const intents = {
   'upload-group': uploadGroup,
   'upload-montage': uploadMontageIntent,
   'send-files': sendFilesIntent,
-  'upload-wait': uploadWait,
   'cancel-upload': cancelUpload,
   'free-montage': freeMontageIntent,
   'free-dropzone': freeDropzoneIntent,

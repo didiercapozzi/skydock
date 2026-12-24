@@ -4,16 +4,19 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import {
   getGroupProcessedDir,
+  job,
+  jobsUnderWay,
   loadManifestAsync,
-  processingNow,
   runUpload,
   saveManifest,
+  subscribe,
   uploadingNow,
   UPLOADED_LOCKED
 } from '@skydock/scripts'
 import { stopIfUploadCancelled } from '../../../packages/skydock-scripts/src/uploading'
 import type { Manifest, ManifestFile, ManifestGroup } from '@skydock/scripts'
 import { action } from '../../app/routes/api.manifest'
+import { reportedUpload } from '../../app/routes/manifest/progress'
 import { createTmpDir, routeArgs } from './fixtures'
 
 type Refusal = { success: false; status: number; globalErrors?: string[] }
@@ -233,7 +236,7 @@ describe('changes made on the board', () => {
 
   describe('an upload going', () => {
     const going = () =>
-      runUpload({ key: 'montage:group_1', label: 'Luc Favre' }, async () => {
+      runUpload({ label: 'Luc Favre', groupIds: ['group_1'] }, async () => {
         for (;;) {
           stopIfUploadCancelled()
           await sleep(5)
@@ -258,49 +261,44 @@ describe('changes made on the board', () => {
       expect(res.globalErrors?.[0]).toContain('Nothing is being uploaded')
     })
 
-    it('is waited for by a page that comes back to it', async () => {
+    it('tells the board once it has ended, for a page that came back to it meanwhile', async () => {
       await writeManifest([group({ id: 'group_1', files: [file({ id: 'a' })] })])
-      const upload = going()
-      upload.catch(() => undefined)
-      const waiting = send({ intent: 'upload-wait' })
-      let answered = false
-      void waiting.then(() => (answered = true))
-      await sleep(30)
-      expect(answered).toBe(false)
+      const heard: string[] = []
+      const stop = subscribe((event) => heard.push(event.kind === 'job' ? event.stage : event.kind))
 
-      await send({ intent: 'cancel-upload' })
+      await reportedUpload({ label: 'Luc Favre', outputDir: tmpDir }, async () => undefined)
+      stop()
 
-      expect(answer(await waiting).groups).toHaveLength(1)
+      expect(heard.slice(-2)).toEqual(['done', 'board'])
     })
   })
 
   describe('a film being rendered', () => {
+    const rendering = (id: string) =>
+      job({ type: 'render', label: id, scope: { groupIds: [id], destinations: [] } })
+
     it('is stopped by cancelling it', async () => {
       await writeManifest([group({ id: 'group_1', files: [file({ id: 'a' })] })])
-      const stop = new AbortController()
-      globalThis.skydockRendering = new Map([['group_1', stop]])
+      const film = rendering('group_1')
 
       const res = (await send({ intent: 'cancel-render' })) as { renderCancelled?: boolean }
 
       expect(res.renderCancelled).toBe(true)
-      expect(stop.signal.aborted).toBe(true)
-      globalThis.skydockRendering = undefined
+      expect(film.signal.aborted).toBe(true)
+      film.finish()
     })
 
     it('stops only the montage named, and another film goes on rendering', async () => {
       await writeManifest([group({ id: 'group_1', files: [file({ id: 'a' })] })])
-      const luc = new AbortController()
-      const marie = new AbortController()
-      globalThis.skydockRendering = new Map([
-        ['group_1', luc],
-        ['group_2', marie]
-      ])
+      const luc = rendering('group_1')
+      const marie = rendering('group_2')
 
       await send({ intent: 'cancel-render', groupId: 'group_2' })
 
       expect(marie.signal.aborted).toBe(true)
       expect(luc.signal.aborted).toBe(false)
-      globalThis.skydockRendering = undefined
+      luc.finish()
+      marie.finish()
     })
 
     describe('holds its own montage, and nothing else', () => {
@@ -312,25 +310,20 @@ describe('changes made on the board', () => {
           files: [file({ id: 'a' })]
         })
       const other = () => group({ id: 'group_2', files: [file({ id: 'b' })] })
-      const rendering = 'Its film is being rendered — wait for the render to finish, or cancel it.'
+      const held = 'Its film is being rendered — wait for the render to finish, or cancel it.'
 
       beforeEach(async () => {
         await writeManifest([luc(), other()])
-        globalThis.skydockRendering = new Map([['group_1', new AbortController()]])
-      })
-
-      afterEach(() => {
-        globalThis.skydockRendering = undefined
+        const film = rendering('group_1')
+        return () => film.finish()
       })
 
       it('refuses resetting, deleting or putting its files in the bin while it renders', async () => {
         for (const intent of ['reset-montage', 'delete-montage'] as const)
-          expect(refusal(await send({ intent, groupId: 'group_1' })).globalErrors?.[0]).toBe(
-            rendering
-          )
+          expect(refusal(await send({ intent, groupId: 'group_1' })).globalErrors?.[0]).toBe(held)
         expect(
           refusal(await send({ intent: 'trash-unsorted', fileIds: ['a'] })).globalErrors?.[0]
-        ).toBe(rendering)
+        ).toBe(held)
       })
 
       it('refuses processing it again while it renders', async () => {
@@ -350,7 +343,7 @@ describe('changes made on the board', () => {
 
       it('lets Fresh files be reset while it renders', async () => {
         const res = await send({ intent: 'reset-fresh', resetWhat: 'times' })
-        expect(refusal(res).globalErrors?.[0] ?? '').not.toBe(rendering)
+        expect(refusal(res).globalErrors?.[0] ?? '').not.toBe(held)
       })
     })
 
@@ -378,7 +371,7 @@ describe('changes made on the board', () => {
       fs.writeFileSync(path.join(folder, 'luc.edit.json'), '{}')
 
       const res = answer(await send({ intent: 'process', groupId: 'group_1' }))
-      await expect.poll(processingNow).toBeFalsy()
+      await expect.poll(() => jobsUnderWay('process')).toEqual([])
 
       expect(res.groups).toHaveLength(1)
       expect(fs.readFileSync(path.join(folder, 'luc.edit.json'), 'utf-8')).toBe('{}')

@@ -1,4 +1,5 @@
-import { workUnderWay } from '@skydock/scripts'
+import { jobsUnderWay } from '@skydock/scripts'
+import { isTakenUpAgain } from '@skydock/scripts/client'
 
 const SAID: Record<string, (label: string) => string> = {
   upload: (label) => `An upload is running (${label})`,
@@ -13,7 +14,6 @@ const SAID: Record<string, (label: string) => string> = {
   'copy-back': () => 'Files are being copied back',
   bin: () => 'Files are being brought back from the bin',
   trash: () => 'Files are being put in the bin',
-  template: (label) => `The template ${label} is being added`,
   'camera-delete': () => 'Files are being deleted off a camera'
 }
 
@@ -27,7 +27,7 @@ const IF_STOPPED: Record<string, string> = {
 }
 
 const loader = () => {
-  const work = workUnderWay()
+  const work = jobsUnderWay().filter((job) => !isTakenUpAgain(job))
   const said = [
     ...new Set(work.map(({ type, label }) => SAID[type]?.(label) ?? 'SkyDock is working'))
   ]

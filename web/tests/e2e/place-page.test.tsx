@@ -221,6 +221,58 @@ describe('a dialog', () => {
   })
 })
 
+describe('an upload going that this page did not ask for', () => {
+  const PROCESSED = { path: '/p/Yverdon/a.mp4', size: 1, at: AT, source: { id: 'a', size: 1, mtime: AT } }
+  const ready = {
+    ...connected,
+    destinations: [{ name: 'Yverdon', path: DIR }, { name: 'Colombier', path: '/SkyDock/Colombier' }],
+    looseFiles: [file('a', AT, { destination: 'Yverdon', processed: PROCESSED })],
+    outputs: { a: { exists: true, size: 1 } }
+  }
+  const uploading = (destination: string, more: Record<string, unknown> = {}) =>
+    stream?.onmessage?.({
+      data: JSON.stringify({
+        kind: 'job',
+        id: 'u1',
+        type: 'upload',
+        label: destination,
+        stage: 'working',
+        done: 0,
+        total: 1,
+        groupIds: [],
+        destinations: [destination],
+        ...more
+      })
+    })
+
+  test('is said on its own page, where nothing is offered to upload again until it ends', async () => {
+    await open('/dropzone/Yverdon', ready)
+    const upload = page.getByRole('button', { name: 'Upload 1 file' })
+    await expect.element(upload).toBeEnabled()
+
+    uploading('Yverdon')
+
+    await expect.element(page.getByRole('button', { name: 'Uploading…' })).toBeDisabled()
+
+    uploading('Yverdon', { stage: 'done' })
+
+    await expect.element(upload).toBeEnabled()
+  })
+
+  test('holds Upload everywhere else too, saying what is being uploaded', async () => {
+    await open('/dropzone/Yverdon', ready)
+    const upload = page.getByRole('button', { name: 'Upload 1 file' })
+    await expect.element(upload).toBeEnabled()
+
+    uploading('Colombier')
+
+    await expect.element(upload).toBeDisabled()
+    await expect
+      .element(upload)
+      .toHaveAttribute('title', 'Uploading Colombier — wait for it, or cancel it')
+  })
+})
+
 describe('a camera’s switch', () => {
   test('says why when it could not be saved', async () => {
     await open('/camera/name:GOPRO', {})

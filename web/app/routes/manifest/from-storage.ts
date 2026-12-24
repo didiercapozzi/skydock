@@ -15,7 +15,6 @@ const bringBackIntent: Intent = async (asked) => {
     {
       type: 'bring',
       label: '',
-      total: 1,
       record: { kind: 'bring', outputDir, to: 'this machine' }
     },
     async (bringing) => {

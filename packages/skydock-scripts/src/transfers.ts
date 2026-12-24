@@ -4,6 +4,7 @@ import * as path from 'node:path'
 import { nowSeconds } from './lib/clock'
 import { writeJsonAtomic } from './lib/fs'
 import { jsonText } from './lib/json'
+import { inTurns } from './lib/turns'
 import { transfersFileSchema } from './transferShape'
 import type { Transfer, TransferItem } from './transferShape'
 import { getStatusDir } from './utils'
@@ -27,18 +28,9 @@ const load = async (outputDir?: string) => {
   }
 }
 
-let writing: Promise<unknown> = Promise.resolve()
+const inTurn = inTurns()
 
-const readTransfers = async (outputDir?: string) => {
-  await writing
-  return load(outputDir)
-}
-
-const inTurn = <T>(job: () => Promise<T>) => {
-  const run = writing.then(job)
-  writing = run.catch(() => undefined)
-  return run
-}
+const readTransfers = (outputDir?: string) => inTurn(() => load(outputDir))
 
 const fitted = (items: TransferItem[], passedOver: number) => {
   if (items.length <= ITEMS_KEPT) return { items, passedOver, more: 0 }

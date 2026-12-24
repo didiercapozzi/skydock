@@ -9,8 +9,6 @@ import { stopIfUploadCancelled, stopSignal, UploadCancelled } from './uploading'
 
 type ArchiveEntry = { file: string; name: string }
 
-type ArchiveProgress = { entries: number; totalEntries: number; bytes: number; totalBytes: number }
-
 const VIDEO_LEVEL = 0
 
 const PHOTO_LEVEL = 1
@@ -45,7 +43,7 @@ const isArchiveFresh = async (zipPath: string, entries: ArchiveEntry[]) => {
 const writeArchive = async (
   zipPath: string,
   entries: ArchiveEntry[],
-  options?: { level?: number; onProgress?: (progress: ArchiveProgress) => void }
+  { level = PHOTO_LEVEL, onPart }: { level?: number; onPart?: (part: number) => void } = {}
 ) => {
   if (entries.length === 0) return null
   if (await isArchiveFresh(zipPath, entries)) return zipPath
@@ -54,7 +52,7 @@ const writeArchive = async (
   const part = `${zipPath}.part`
   const output = createWriteStream(part)
   const archive = new ZipArchive({
-    zlib: { level: options?.level ?? PHOTO_LEVEL },
+    zlib: { level },
     forceZip64: true
   })
   const signal = stopSignal()
@@ -72,13 +70,8 @@ const writeArchive = async (
       })
       output.on('error', reject)
       archive.on('error', reject)
-      archive.on('progress', (progress) =>
-        options?.onProgress?.({
-          entries: progress.entries.processed,
-          totalEntries: entries.length,
-          bytes: progress.fs.processedBytes,
-          totalBytes
-        })
+      archive.on('progress', ({ fs }) =>
+        onPart?.(totalBytes > 0 ? fs.processedBytes / totalBytes : 0)
       )
       archive.pipe(output)
       for (const entry of entries) archive.file(entry.file, { name: entry.name })
@@ -95,4 +88,4 @@ const writeArchive = async (
 }
 
 export { isArchiveFresh, PHOTO_LEVEL, readContents, sameContents, VIDEO_LEVEL, writeArchive }
-export type { ArchiveEntry, ArchiveProgress }
+export type { ArchiveEntry }

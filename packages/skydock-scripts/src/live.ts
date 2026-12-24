@@ -3,9 +3,10 @@ import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import type { proxyFactSchema } from './boardAnswer'
 import { messageOf } from './lib/words'
+import { stoppable } from './tools'
 import { recordTransfer } from './transfers'
 import type { Transfer } from './transfers'
-import { liveEventSchema, mergeRow } from './liveShape'
+import { hasEnded, liveEventSchema, mergeRow } from './liveShape'
 import type { JobOutcome, JobRow, JobRowPatch, LiveEvent, workSchema } from './liveShape'
 import type { jumpMomentsSchema } from './types'
 
@@ -20,51 +21,63 @@ type Recorded = {
   passOver?: boolean
 }
 
+type Running = { now: Job & { rows: JobRow[] }; stop: AbortController; ended: Promise<void> }
+
 type Bus = {
   listeners: Set<(event: LiveEvent) => void>
-  underWay: Map<string, LiveEvent>
+  jobs: Map<string, Running>
+  latest: Map<string, Exclude<LiveEvent, Job>>
 }
 
 declare global {
   var skydockLive: Bus | undefined
 }
 
-const bus = () => (globalThis.skydockLive ??= { listeners: new Set(), underWay: new Map() })
+const bus = () =>
+  (globalThis.skydockLive ??= { listeners: new Set(), jobs: new Map(), latest: new Map() })
 
-const lastSaid = (what: 'cameras' | 'disk') => bus().underWay.get(what)
+const lastSaid = (what: 'cameras' | 'disk') => bus().latest.get(what)
 
 const tell = (event: LiveEvent) => {
   for (const listener of bus().listeners) listener(event)
 }
 
 const publish = (event: Exclude<LiveEvent, Job>) => {
-  const { underWay } = bus()
-  if (event.kind === 'file') underWay.set(`${event.work}:${event.fileId}`, event)
-  if (event.kind === 'file-done') underWay.delete(`${event.work}:${event.fileId}`)
+  const { latest } = bus()
+  if (event.kind === 'file') latest.set(`${event.work}:${event.fileId}`, event)
+  if (event.kind === 'file-done') latest.delete(`${event.work}:${event.fileId}`)
   if (event.kind === 'cameras' || event.kind === 'disk') {
-    if (isDeepStrictEqual(underWay.get(event.kind), event)) return
-    underWay.set(event.kind, event)
+    if (isDeepStrictEqual(latest.get(event.kind), event)) return
+    latest.set(event.kind, event)
   }
   tell(event)
 }
 
 const subscribe = (listener: (event: LiveEvent) => void) => {
-  const { listeners, underWay } = bus()
-  for (const event of underWay.values()) listener(event)
+  const { listeners, jobs, latest } = bus()
+  for (const event of latest.values()) listener(event)
+  for (const { now } of jobs.values()) listener(now)
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
   }
 }
 
-const TAKES_UP_AGAIN = new Set<string>(['proxy', 'moments'])
+const runningJobs = (those: (job: Job) => boolean) =>
+  [...bus().jobs.values()].filter(({ now }) => those(now))
 
-const workUnderWay = () =>
-  [...bus().underWay.values()].flatMap((event) =>
-    event.kind === 'job' && !TAKES_UP_AGAIN.has(event.type)
-      ? [{ type: event.type, label: event.label }]
-      : []
-  )
+const jobsUnderWay = (type?: Job['type']) =>
+  runningJobs((one) => type === undefined || one.type === type).map(({ now }) => now)
+
+const stopJobs = (those: (job: Job) => boolean) => {
+  const going = runningJobs(those)
+  for (const { stop } of going) stop.abort()
+  return going.length > 0
+}
+
+const whenEnded = async (those: (job: Job) => boolean) => {
+  await Promise.all(runningJobs(those).map(({ ended }) => ended))
+}
 
 const STEP = 2
 const SOON_MS = 150
@@ -119,64 +132,73 @@ const transferOf = (
   }
 }
 
+type Listed = Pick<JobRow, 'key' | 'name' | 'size'> & Partial<JobRow>
+
+const listed = (row: Listed) => ({ at: 'later' as const, ...row })
+
+const STOPPED: JobOutcome = { state: 'stopped', copied: 0, skipped: 0 }
+
 const job = ({
   type,
   label,
-  total,
+  total = 0,
+  rows = [],
   record,
   scope
 }: {
   type: Job['type']
   label: string
-  total: number
+  total?: number
+  rows?: Listed[]
   scope?: { groupIds: string[]; destinations: string[] }
   record?: Recorded
 }) => {
   const id = crypto.randomUUID()
   const said = new Map<string, { at: number; part: number; phase?: string }>()
-  let now: Job & { rows: JobRow[] } = {
-    kind: 'job',
-    id,
-    type,
-    label,
-    stage: 'working',
-    done: 0,
-    total,
-    rows: [],
-    ...scope
+  const stop = new AbortController()
+  let end = () => {}
+  const ended = new Promise<void>((resolve) => (end = resolve))
+  const running: Running = {
+    now: { kind: 'job', id, type, label, stage: 'working', done: 0, total, rows: [], ...scope },
+    stop,
+    ended
   }
+  bus().jobs.set(id, running)
   const say = ({ row, ...news }: Partial<Job> = {}) => {
-    const { name: _name, ...before } = now
-    const rows = news.rows ?? now.rows
-    now = { ...before, ...news, rows: row ? mergeRow(rows, row) : rows }
-    now.done = Math.min(now.done, now.total)
+    if (!bus().jobs.has(id)) return
+    const { name: _name, ...before } = running.now
+    const known = news.rows ?? before.rows
+    const rows = row ? mergeRow(known, row) : known
+    const counted =
+      rows.length > 0 ? { done: rows.filter(hasEnded).length, total: rows.length } : {}
+    const now = { ...before, ...news, ...counted, rows }
+    running.now = now
     const over = now.stage === 'done' || now.stage === 'failed'
     const transfer = over && record && transferOf(record, now)
     if (transfer) void recordTransfer(transfer, record.outputDir).catch(() => undefined)
-    if (over) bus().underWay.delete(`job:${id}`)
-    else bus().underWay.set(`job:${id}`, now)
+    if (over) {
+      bus().jobs.delete(id)
+      end()
+    }
     tell({ ...now, row, rows: news.rows })
   }
-  say()
+  say(rows.length > 0 ? { rows: rows.map(listed) } : {})
   return {
     id,
-    scope: () => ({ groupIds: now.groupIds ?? [], destinations: now.destinations ?? [] }),
+    signal: stop.signal,
+    rowsNow: () => running.now.rows,
     widen: (groupIds: string[]) =>
-      say({ groupIds: [...new Set([...(now.groupIds ?? []), ...groupIds])] }),
+      say({ groupIds: [...new Set([...(running.now.groupIds ?? []), ...groupIds])] }),
     checking: (name?: string) => say({ stage: 'checking', name }),
     phase: (phase: string, name?: string) => say({ phase, name }),
     working: (name?: string) => say({ stage: 'working', name }),
     step: () => {
-      now.done++
+      running.now.done++
     },
-    at: (done: number) => {
-      now.done = done
+    counted: (done: number, total: number) => {
+      Object.assign(running.now, { done, total })
     },
-    expect: (total: number) => {
-      now.total = total
-    },
-    rows: (all: Array<Pick<JobRow, 'key' | 'name' | 'size'> & Partial<JobRow>>) =>
-      say({ rows: all.map((one) => ({ at: 'later' as const, ...one })) }),
+    rows: (all: Listed[]) => say({ rows: all.map(listed) }),
     row: (patch: JobRowPatch) => {
       if (patch.part !== undefined && patch.at === 'now') {
         const { key, part, phase } = patch
@@ -188,29 +210,33 @@ const job = ({
       }
       say({ row: patch })
     },
-    finish: (ended?: { outcome?: JobOutcome; reason?: string }) =>
-      say({ ...ended, stage: 'done', done: now.total }),
+    finish: (ended?: { outcome?: JobOutcome; reason?: string }) => say({ ...ended, stage: 'done' }),
     fail: (reason: string, outcome?: JobOutcome) =>
       say({
         stage: 'failed',
         reason,
         outcome,
-        rows: now.rows.map((row) => (row.at === 'now' ? { ...row, at: 'failed' as const } : row))
+        rows: running.now.rows.map((row) =>
+          row.at === 'now' ? { ...row, at: 'failed' as const } : row
+        )
       })
   }
 }
 
+type RunningJob = ReturnType<typeof job>
+
 const inJob = async <T>(
   start: Parameters<typeof job>[0],
-  work: (running: ReturnType<typeof job>) => Promise<T>
+  work: (running: RunningJob) => Promise<T>
 ) => {
   const running = job(start)
   try {
-    const result = await work(running)
+    const result = await stoppable().run(running.signal, () => work(running))
     running.finish()
     return result
   } catch (e) {
-    running.fail(messageOf(e))
+    if (running.signal.aborted) running.finish({ outcome: STOPPED })
+    else running.fail(messageOf(e))
     throw e
   }
 }
@@ -219,11 +245,14 @@ export {
   following,
   inJob,
   job,
+  jobsUnderWay,
   lastSaid,
   liveEventSchema,
   mergeRow,
   publish,
+  STOPPED,
+  stopJobs,
   subscribe,
-  workUnderWay
+  whenEnded
 }
-export type { JobRow, LiveEvent }
+export type { Job, JobRow, LiveEvent, RunningJob }

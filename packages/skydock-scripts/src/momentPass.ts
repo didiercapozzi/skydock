@@ -18,8 +18,8 @@ const ensureMoments = async (manifest: Manifest, onFound?: () => void | Promise<
   let found = 0
   const needed = await mapWithLimit(manifest.files, 16, needsMoments)
   const todo = manifest.files.filter((_, index) => needed[index])
-  const finding = todo.length > 0 ? job({ type: 'moments', label: '', total: todo.length }) : null
-  finding?.rows(todo.map((file) => ({ key: file.id, name: file.filename, size: 0 })))
+  const rows = todo.map((file) => ({ key: file.id, name: file.filename, size: 0 }))
+  const finding = todo.length > 0 ? job({ type: 'moments', label: '', rows }) : null
   for (const file of todo) {
     await untilQuiet()
     const { id: key } = file
@@ -39,7 +39,6 @@ const ensureMoments = async (manifest: Manifest, onFound?: () => void | Promise<
       reading.done(false)
       finding?.row({ key, at: 'failed', note: messageOf(e) })
     }
-    finding?.step()
   }
   finding?.finish()
   return found

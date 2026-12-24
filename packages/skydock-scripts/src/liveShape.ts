@@ -119,12 +119,19 @@ type JobOutcome = z.infer<typeof jobOutcomeSchema>
 type JobRow = z.infer<typeof jobRowSchema>
 type JobRowPatch = z.infer<typeof jobRowPatchSchema>
 
+const isTakenUpAgain = ({ type }: { type: z.infer<typeof jobTypeSchema> }) =>
+  type === 'proxy' || type === 'moments'
+
+const hasEnded = ({ at }: JobRow) => at !== 'later' && at !== 'now'
+
 const mergeRow = (rows: JobRow[], patch: JobRowPatch) =>
   rows.some((row) => row.key === patch.key)
     ? rows.map((row) => (row.key === patch.key ? { ...row, ...patch } : row))
     : [...rows, { name: patch.key, size: 0, at: 'later' as const, ...patch }]
 
 export {
+  hasEnded,
+  isTakenUpAgain,
   jobOutcomeSchema,
   jobRowPatchSchema,
   jobRowSchema,

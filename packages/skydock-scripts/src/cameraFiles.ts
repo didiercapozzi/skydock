@@ -7,9 +7,10 @@ import { cameraName, mountedCameras, overMtp } from './cameraMounts'
 import { alreadyAnywhere, copiesIndex, folderIndex, freedOnItsDay, givenBack } from './copy'
 import { computeFileId } from './fileId'
 import { findMediaFilesAsync, isUnder, moveFile, mtimeSeconds, statOrNull } from './lib/fs'
+import { inTurns } from './lib/turns'
 import { messageOf } from './lib/words'
 import { inJob } from './live'
-import type { job } from './live'
+import type { RunningJob } from './live'
 import { loadManifestAsync } from './manifest'
 import { isNamedMontage } from './montageArtifacts'
 import type { Manifest, ManifestFile, ManifestGroup } from './types'
@@ -255,7 +256,7 @@ const deleteNow = async ({
 }: {
   paths: string[]
   manifest: Manifest
-  deleting: ReturnType<typeof job>
+  deleting: RunningJob
   trashDir?: string
   mounts?: string[]
   writable?: (dir: string) => Promise<boolean>
@@ -294,12 +295,7 @@ const deleteNow = async ({
     computeFileId(file).catch(() => null)
   )
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-  let queue: Promise<unknown> = Promise.resolve()
-  const afterTheOthers = <T>(work: () => Promise<T>) => {
-    const run = queue.then(work, work)
-    queue = run.catch(() => undefined)
-    return run
-  }
+  const afterTheOthers = inTurns()
   const handle = async ({ file, name, size, mount = '' }: (typeof asked)[number]) => {
     const bin = path.join(trashDir, `camera-${cameraName(mount)}-${stamp}`)
     const half = (phase: 'checking' | 'moving', bytes: number) =>
@@ -325,7 +321,6 @@ const deleteNow = async ({
         )
       })
       deleting.row({ key: file, at: 'done', phase: 'done', part: undefined })
-      deleting.step()
       return { file, size, bin, why: null }
     } catch (e) {
       return refused(`${name}: ${messageOf(e)}`)
@@ -354,7 +349,6 @@ const deleteFromCameras = async ({
     {
       type: 'camera-delete',
       label: cameraName(mounts?.[0] ?? paths[0]?.split('/DCIM/')[0] ?? ''),
-      total: paths.length,
       ...(outputDir && paths.length > 0 ? { record: { kind: 'delete' as const, outputDir } } : {})
     },
     (deleting) => deleteNow({ ...options, deleting }).finally(() => reading.clear())

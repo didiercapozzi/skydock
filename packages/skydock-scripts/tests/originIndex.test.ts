@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import {
+  learnStorage,
   placeFolders,
   originsDirOf,
   readOriginIndex,
@@ -219,6 +220,53 @@ describe('what an upload leaves behind', () => {
           { remotePath: `${YVERDON}/two.mp4`, ...sent('bbb', 'md') }
         ])
       ).rejects.toThrow(/would not list/)
+    } finally {
+      await storage.close()
+    }
+  })
+})
+
+describe('what is learnt each time the storage is looked at', () => {
+  const manifest: Manifest = {
+    version: 1,
+    createdAt: '2026-09-25',
+    files: [],
+    groups: [],
+    destinations: [{ name: 'Yverdon', path: YVERDON }]
+  }
+  const list = `${originsDirOf([YVERDON])}/skydock-origins.json`
+
+  it('is not written again when nothing has changed up there', async () => {
+    const known = JSON.stringify({
+      version: 1,
+      files: { [`${YVERDON}/a.mp4`]: sent('aaa', 'md5-a') }
+    })
+    const storage = await startListStorage({ [list]: known })
+    try {
+      await learnStorage(manifest, storage.session, {
+        dirs: [YVERDON],
+        sizes: { [`${YVERDON}/a.mp4`]: 10 }
+      })
+
+      expect(storage.file(list)).toBe(known)
+    } finally {
+      await storage.close()
+    }
+  })
+
+  it('forgets what a file held once another of another size has taken its name', async () => {
+    const storage = await startStorage({
+      version: 1,
+      files: { [`${YVERDON}/a.mp4`]: sent('aaa', 'md5-a') }
+    })
+    try {
+      await learnStorage(manifest, storage.session, {
+        dirs: [YVERDON],
+        sizes: { [`${YVERDON}/a.mp4`]: 20 }
+      })
+
+      expect(alreadyUp(storage.held()!, 'md5-a')).toBeNull()
+      expect(sameSizeUnknown(storage.held()!, 20)).toEqual([`${YVERDON}/a.mp4`])
     } finally {
       await storage.close()
     }

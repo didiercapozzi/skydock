@@ -11,12 +11,14 @@ import type { EditClip } from './filmEditShape'
 import { counted } from './lib/counted'
 import { mediaSeconds } from './lib/media'
 import { pathExists } from './lib/fs'
-import { changeBoard, loadManifestAsync, pairStamp } from './manifest'
+import { changeBoard, loadManifestAsync } from './manifest'
+import { tellBoard } from './manifestWatch'
 import { isWholeFrame, orientationAfter, pictureFilter } from './frameCrop'
 import { cropProxy, DRI_DEVICE, proxyEncoder, videoShape } from './proxy'
 import { reframeCommands, reframed } from './reframeFilter'
 import type { ProxyEncoder } from './proxy'
-import { following, job, publish } from './live'
+import { following, inJob, stopJobs } from './live'
+import type { RunningJob } from './live'
 import { keepEdit } from './projectHistory'
 import { lastComplaint, run, runWatched, stoppable } from './tools'
 import type { Manifest, ManifestFile, ManifestGroup } from './types'
@@ -340,12 +342,7 @@ class ProcessingCancelled extends Error {
 
 const isStopped = () => stoppable().getStore()?.aborted === true
 
-const writeOne = async (
-  file: ManifestFile,
-  dest: string,
-  time: Date,
-  preparing: ReturnType<typeof job>
-) => {
+const writeOne = async (file: ManifestFile, dest: string, time: Date, preparing: RunningJob) => {
   const live = following('process', file.id)
   preparing.row({ key: file.id, at: 'now', part: 0 })
   try {
@@ -355,7 +352,6 @@ const writeOne = async (
     })
     live.done(true)
     preparing.row({ key: file.id, at: 'done' })
-    preparing.step()
   } catch (e) {
     live.done(false)
     preparing.row({ key: file.id, at: 'failed', note: messageOf(e) })
@@ -393,67 +389,52 @@ const placeOfGroup = (outputDir: string, group: ManifestGroup): Place => {
   }
 }
 
-type Running = {
-  asked: string
-  done: ReturnType<typeof runProcess>
-  stop: AbortController
-  live: ReturnType<typeof job>
+type Waiting = { asked: string; done: ReturnType<typeof runProcess> }
+
+let queue: Waiting[] = []
+
+const inItsTurn = (options: ProcessOptions, before: Promise<unknown> | undefined) => {
+  const { groupIds = [], destination } = options
+  const scope = { groupIds, destinations: destination ? [destination] : [] }
+  return inJob({ type: 'process', label: '', scope }, async (live) => {
+    try {
+      if (before) {
+        live.phase('waiting')
+        await before
+        if (live.signal.aborted) throw new ProcessingCancelled()
+        live.phase('processing')
+      }
+      return await runProcess(live, options)
+    } catch (e) {
+      throw live.signal.aborted ? new ProcessingCancelled() : e
+    }
+  })
 }
 
-let queue: Running[] = []
-
-const processingAll = () => queue.map(({ live }) => live.scope())
-
-const processingNow = () => processingAll()[0] ?? null
-
-/* Processing is a task of its own: the request that started it is long answered when it ends, and the
-   board does not hear of the manifest this server wrote itself — so it is told, whatever the end. */
-const tellBoard = async ({
-  outputDir,
-  manifestPath = getManifestPath(outputDir)
-}: ProcessOptions) =>
-  publish({ kind: 'board', stamp: await pairStamp(manifestPath).catch(() => 'gone') })
-
 const processJumps = async (options: ProcessOptions = {}) => {
-  const { manifestPath, groupIds = [], destination, fileIds } = options
+  const { groupIds = [], destination, fileIds } = options
+  const manifestPath = options.manifestPath ?? getManifestPath(options.outputDir)
   const asked = JSON.stringify([manifestPath, groupIds, destination, fileIds])
   const waiting = queue.slice(1).find((one) => one.asked === asked)
   if (waiting) return waiting.done
-  const before = queue.at(-1)?.done.catch(() => undefined)
-  const stop = new AbortController()
-  const scope = { groupIds, destinations: destination ? [destination] : [] }
-  const live = job({ type: 'process', label: '', total: 0, scope })
-  if (before) live.phase('waiting')
-  const done = (async () => {
-    await before
-    if (stop.signal.aborted) throw new ProcessingCancelled()
-    if (before) live.phase('processing')
-    return stoppable().run(stop.signal, () => runProcess(live, options))
-  })()
-  const entry: Running = { asked, done, stop, live }
+  const entry = {
+    asked,
+    done: inItsTurn(
+      options,
+      queue.at(-1)?.done.catch(() => undefined)
+    )
+  }
   queue = [...queue, entry]
   try {
-    const result = await done
-    live.finish()
-    return result
-  } catch (e) {
-    if (!stop.signal.aborted) {
-      live.fail(messageOf(e))
-      throw e
-    }
-    live.finish({ outcome: { state: 'stopped', copied: 0, skipped: 0 } })
-    throw new ProcessingCancelled()
+    return await entry.done
   } finally {
     queue = queue.filter((one) => one !== entry)
-    await tellBoard(options)
+    await tellBoard(manifestPath)
   }
 }
 
-const cancelProcessing = (id?: string) => {
-  const going = queue.filter((one) => id === undefined || one.live.id === id)
-  for (const one of going) one.stop.abort()
-  return going.length > 0
-}
+const cancelProcessing = (id?: string) =>
+  stopJobs((one) => one.type === 'process' && (id === undefined || one.id === id))
 
 type Batch = { place: Place; files: ManifestFile[]; group?: ManifestGroup; whole: boolean }
 
@@ -511,7 +492,7 @@ const namesTaken = (manifest: Manifest, outputDir: string, batches: Batch[]) => 
   return namesIn
 }
 
-const runProcess = async (preparing: ReturnType<typeof job>, options: ProcessOptions) => {
+const runProcess = async (preparing: RunningJob, options: ProcessOptions) => {
   const { outputDir = getOutputDir(), manifestPath = getManifestPath(outputDir) } = options
   const manifest = await loadManifestAsync(manifestPath)
   if (!manifest) return { copied: 0, processedGroups: 0 }
@@ -523,7 +504,6 @@ const runProcess = async (preparing: ReturnType<typeof job>, options: ProcessOpt
   const files = batches.flatMap((batch) => batch.files)
   const here = await mapWithLimit(files, 16, (f) => pathExists(f.path))
   const toWrite = files.filter((_, i) => here[i])
-  preparing.expect(toWrite.length)
   preparing.rows(toWrite.map((f) => ({ key: f.id, name: f.filename, size: f.size })))
 
   const made = new Map<string, ManifestFile['processed']>()
@@ -566,8 +546,6 @@ export {
   getDestinationDir,
   getGroupProcessedDir,
   isFlatGroup,
-  processingAll,
-  processingNow,
   isTrimmed,
   processJumps,
   recodeVideo,

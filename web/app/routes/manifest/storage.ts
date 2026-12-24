@@ -1,5 +1,5 @@
 import { earlierMontagesDirs, messageOf, montagesRemoteDir, parentOf } from '@skydock/scripts'
-import type { Manifest } from '@skydock/scripts'
+import type { BoardAnswer, Manifest } from '@skydock/scripts'
 import type { NasSession } from '../../../../packages/skydock-scripts/src/nas'
 import {
   entryOfMontage,
@@ -11,6 +11,8 @@ import type {
   MontageEntry,
   MontageIndex
 } from '../../../../packages/skydock-scripts/src/montageIndex'
+
+type Listing = Pick<BoardAnswer, 'storage' | 'storageProblem'>
 
 /* The storage's list of montages changes after the work it describes, and never instead of it: if the
    list cannot be written, the upload or the freeing still stands, and the board says the list did not
@@ -33,7 +35,11 @@ const recordOnStorage = async (
   }
 }
 
-const recordMontage = async (session: NasSession, board: Manifest, groupId: string) => {
+const recordMontage = async (
+  session: NasSession,
+  board: Manifest,
+  groupId: string
+): Promise<Listing> => {
   const group = board.groups.find((g) => g.id === groupId)
   const listed = group && entryOfMontage(group)
   return listed

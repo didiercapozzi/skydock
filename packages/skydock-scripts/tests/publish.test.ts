@@ -5,7 +5,7 @@ import * as http from 'node:http'
 import { createHash } from 'node:crypto'
 import * as path from 'node:path'
 import { dsmLogin, saveNasSession } from '../src/nas'
-import { binFor, publishJump } from '../src/publish'
+import { binFor, publishJumps } from '../src/publish'
 import {
   createTmpDir,
   jsonResponse,
@@ -77,6 +77,18 @@ const storageAnswers = (
     if (url.includes('SYNO.FileStation.List')) return listing(url, held)
     return jsonResponse({ success: true })
   })
+
+type Asked = Omit<Parameters<typeof publishJumps>[0], 'jumps'> &
+  Parameters<typeof publishJumps>[0]['jumps'][number]
+
+const publishJump = async (
+  { localDir, remoteDir, files, share, ...to }: Asked,
+  handlers?: Parameters<typeof publishJumps>[1]
+) => {
+  const jumps = [{ localDir, remoteDir, files, share }]
+  const { published, storage } = await publishJumps({ ...to, jumps }, handlers)
+  return { ...published[0]!, ...storage }
+}
 
 const sentNames = (uploads: ReceivedUpload[]) =>
   uploads.map((u) => /filename="([^"]+)"/.exec(u.body.toString('latin1'))?.[1]).sort()

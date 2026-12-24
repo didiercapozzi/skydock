@@ -309,15 +309,14 @@ const ensureProxies = async (
     async (file) => !(await pathExists(getProxyPath(file, outputDir)))
   )
   const toMake = candidates.filter((_, index) => missing[index])
-  const making = toMake.length > 0 ? job({ type: 'proxy', label: '', total: toMake.length }) : null
-  making?.rows(toMake.map((file) => ({ key: file.id, name: file.filename, size: 0 })))
+  const rows = toMake.map((file) => ({ key: file.id, name: file.filename, size: 0 }))
+  const making = toMake.length > 0 ? job({ type: 'proxy', label: '', rows }) : null
   try {
     for (const [index, file] of candidates.entries()) {
       onProgress?.(index, candidates.length, file.filename)
       const proxyPath = getProxyPath(file, outputDir)
       if (proxiesLeft().has(file.path)) {
         making?.row({ key: file.id, at: 'skipped' })
-        making?.step()
         continue
       }
       if (await pathExists(proxyPath)) {
@@ -331,7 +330,6 @@ const ensureProxies = async (
       if (!(await pathExists(file.path))) {
         proxyFailures().set(file.path, ORIGINAL_MISSING)
         making?.row({ key: file.id, at: 'failed', note: ORIGINAL_MISSING })
-        making?.step()
         continue
       }
       await untilQuiet()
@@ -343,7 +341,6 @@ const ensureProxies = async (
         }
         report.skipped++
         making?.row({ key: file.id, at: 'skipped' })
-        making?.step()
         following('proxy', file.id).done(true, {
           proxy: { path: file.path, fact: { state: 'own', play: file.path } }
         })
@@ -364,13 +361,11 @@ const ensureProxies = async (
       if (stopper.signal.aborted) {
         await rm(proxyPath, { force: true })
         making?.row({ key: file.id, at: 'skipped' })
-        making?.step()
         continue
       }
       making?.row(
         built.ok ? { key: file.id, at: 'done' } : { key: file.id, at: 'failed', note: built.reason }
       )
-      making?.step()
       if (built.ok) {
         proxyFailures().delete(file.path)
         file.proxy = proxyPath

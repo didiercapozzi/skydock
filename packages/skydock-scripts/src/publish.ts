@@ -5,7 +5,6 @@ import * as http from 'node:http'
 import * as https from 'node:https'
 import * as path from 'node:path'
 import { json } from 'node:stream/consumers'
-import { z } from 'zod'
 import { hashFile, walkFiles } from './lib/fs'
 import { alreadyUp, sameSizeUnknown, worthReading } from './originEntry'
 import type { OriginIndex } from './originEntry'
@@ -14,7 +13,6 @@ import { lastSegment, parentOf } from './paths'
 import { stopIfUploadCancelled, stopSignal, UploadCancelled } from './uploading'
 import { mapWithLimit, withRetry } from './utils'
 import {
-  dsmConfigSchema,
   dsmFileMd5,
   dsmLogin,
   dsmRequestUrl,
@@ -26,39 +24,28 @@ import {
   listNasFiles,
   loginWithSession
 } from './nas'
+import type { DsmConfig } from './nas'
 
-const publishArgsSchema = dsmConfigSchema.extend({
-  localDir: z.string(),
-  remoteDir: z.string(),
-  configDir: z.string().optional(),
-  md5Concurrency: z.number().optional(),
-  files: z.array(z.string()).optional(),
-  share: z.boolean().optional()
-})
-type PublishArgs = z.infer<typeof publishArgsSchema>
+type Jump = { localDir: string; remoteDir: string; files?: string[]; share?: boolean }
 
-const uploadProgressSchema = z.object({
-  filename: z.string(),
-  bytesUploaded: z.number(),
-  totalBytes: z.number(),
-  fileIndex: z.number().optional(),
-  totalFiles: z.number().optional(),
-  to: z.string().optional()
-})
-type UploadProgress = z.infer<typeof uploadProgressSchema>
+type UploadProgress = { filename: string; bytesUploaded: number; totalBytes: number }
 
 type CheckProgress = { checked: number; total: number; filename: string }
 
 type PlannedFile = { name: string; size: number; to: string }
-type PlanProgress = { send: PlannedFile[]; there: PlannedFile[]; taken: PlannedFile[] }
+
+type Hears = {
+  onCheck?: (progress: CheckProgress) => void
+  onPlan?: (plan: { send: PlannedFile[]; there: PlannedFile[]; taken: PlannedFile[] }) => void
+  onProgress?: (progress: UploadProgress & { to: string }) => void
+  onLanded?: (file: PlannedFile, how: 'sent' | 'there') => void
+}
 
 class UploadBlocked extends Error {
   override name = 'UploadBlocked'
 }
 
 type CopyOver = { local: string; from: string; to: string; md5: string }
-
-type Seen = { remotePath: string; size: number; md5?: string }
 
 type Origins = {
   index: OriginIndex
@@ -225,18 +212,13 @@ const planUpload = async ({
   sid,
   localDir,
   remoteDir,
-  concurrency = MD5_CONCURRENCY,
   onCheck,
   files: only,
   origins
-}: {
+}: Jump & {
   host: string
   sid: string
-  localDir: string
-  remoteDir: string
-  concurrency?: number
-  onCheck?: (progress: CheckProgress) => void
-  files?: string[]
+  onCheck?: Hears['onCheck']
   origins?: Origins
 }) => {
   const files = only ?? (await walkFiles(localDir))
@@ -263,7 +245,7 @@ const planUpload = async ({
   }
 
   let checked = 0
-  const verdicts = await mapWithLimit(candidates, concurrency, async (candidate) => {
+  const verdicts = await mapWithLimit(candidates, MD5_CONCURRENCY, async (candidate) => {
     const [local, remote] = await Promise.all([
       hashFile(candidate.local),
       dsmFileMd5(host, sid, candidate.remote)
@@ -289,7 +271,7 @@ const planUpload = async ({
         })
       )
     : []
-  const twins = await mapWithLimit(worth, concurrency, async (file) => {
+  const twins = await mapWithLimit(worth, MD5_CONCURRENCY, async (file) => {
     if (!origins) return null
     const md5 = await hashFile(file)
     const known = alreadyUp(origins.index, md5)
@@ -335,45 +317,7 @@ const planUpload = async ({
   }
 }
 
-type JumpArgs = PublishArgs & { origins?: Origins }
-
-const checkJump = async (
-  args: JumpArgs,
-  handlers?: { onCheck?: (progress: CheckProgress) => void }
-) => {
-  const sid = await loginWithSession(
-    args,
-    { login: dsmLogin, validate: dsmValidateSession },
-    args.configDir
-  )
-  const planned = await planUpload({
-    host: args.host,
-    sid,
-    localDir: args.localDir,
-    remoteDir: args.remoteDir,
-    concurrency: args.md5Concurrency,
-    onCheck: handlers?.onCheck,
-    files: args.files,
-    origins: args.origins
-  })
-  const held = new Set(planned.held)
-  const taken: PlannedFile[] = [
-    ...planned.upload.map((file) => ({
-      name: path.basename(file),
-      size: planned.sizes.get(file) ?? 0,
-      to: remoteDirOf(args.localDir, args.remoteDir, file)
-    })),
-    ...(planned.copyOver ?? []).map((over) => ({
-      name: lastSegment(over.to),
-      size: planned.sizes.get(over.local) ?? 0,
-      to: parentOf(over.to)
-    }))
-  ].filter((file) => held.has(`${file.to}/${file.name}`))
-  return { sid, planned, taken }
-}
-type Checked = Awaited<ReturnType<typeof checkJump>>
-
-const refuseTaken = (taken: PlannedFile[], onPlan?: (plan: PlanProgress) => void) => {
+const refuseTaken = (taken: PlannedFile[], onPlan: Hears['onPlan']) => {
   if (taken.length === 0) return
   onPlan?.({ send: [], there: [], taken })
   throw new UploadBlocked(
@@ -383,72 +327,101 @@ const refuseTaken = (taken: PlannedFile[], onPlan?: (plan: PlanProgress) => void
   )
 }
 
-const publishJump = async (
-  args: JumpArgs,
-  handlers?: {
-    onProgress?: (progress: UploadProgress) => void
-    onCheck?: (progress: CheckProgress) => void
-    onPlan?: (plan: PlanProgress) => void
-  },
-  ahead?: Checked
+const publishJumps = async (
+  {
+    jumps,
+    origins,
+    configDir,
+    ...login
+  }: DsmConfig & { jumps: Jump[]; origins?: Origins; configDir?: string },
+  { onCheck, onPlan, onProgress, onLanded }: Hears = {}
 ) => {
-  const checked = ahead ?? (await checkJump(args, handlers))
-  if (!ahead) refuseTaken(checked.taken, handlers?.onPlan)
-  const { sid, planned } = checked
-
-  const copied: UploadVerdict[] = []
-  const couldNotCopy: string[] = []
-  for (const over of planned.copyOver ?? []) {
+  const { host } = login
+  const sid = await loginWithSession(
+    login,
+    { login: dsmLogin, validate: dsmValidateSession },
+    configDir
+  )
+  const looked = await mapWithLimit(jumps, 1, async (jump) => {
     stopIfUploadCancelled()
-    const ok =
-      (await dsmCopyMove(args.host, sid, over.from, parentOf(over.to), { keepSource: true })) &&
-      (lastSegment(over.from) === lastSegment(over.to) ||
-        (await dsmRenameFile(
-          args.host,
-          sid,
-          `${parentOf(over.to)}/${lastSegment(over.from)}`,
-          lastSegment(over.to)
-        )))
-    if (ok) copied.push(verdict(over.local, over.to, over.md5, planned.sizes.get(over.local) ?? 0))
-    else couldNotCopy.push(over.local)
-  }
-  planned.upload.push(...couldNotCopy)
-
-  const totalFiles = planned.upload.length
-  const already = (verdict: UploadVerdict) => ({
-    name: lastSegment(verdict.remotePath),
-    size: verdict.size,
-    to: parentOf(verdict.remotePath)
-  })
-  handlers?.onPlan?.({
-    send: planned.upload.map((file) => ({
+    const plan = await planUpload({ ...jump, host, sid, onCheck, origins })
+    const goingTo = (file: string): PlannedFile => ({
       name: path.basename(file),
-      size: planned.sizes.get(file) ?? 0,
-      to: remoteDirOf(args.localDir, args.remoteDir, file)
-    })),
-    there: [...planned.skip, ...copied].map(already),
+      size: plan.sizes.get(file) ?? 0,
+      to: remoteDirOf(jump.localDir, jump.remoteDir, file)
+    })
+    return { ...jump, ...plan, goingTo }
+  })
+  const send = looked.flatMap(({ upload, copyOver, goingTo }) =>
+    [...upload, ...copyOver.map(({ local }) => local)].map(goingTo)
+  )
+  const held = new Set(looked.flatMap((plan) => plan.held))
+  refuseTaken(
+    send.filter(({ name, to }) => held.has(`${to}/${name}`)),
+    onPlan
+  )
+  onPlan?.({
+    send,
+    there: looked.flatMap(({ skip }) =>
+      skip.map(({ remotePath, size }) => ({
+        name: lastSegment(remotePath),
+        size,
+        to: parentOf(remotePath)
+      }))
+    ),
     taken: []
   })
-  const sent: UploadVerdict[] = []
-  for (const [index, file] of planned.upload.entries()) {
+
+  const copyAcross = async ({ from, to }: CopyOver) => {
     stopIfUploadCancelled()
-    const remoteDir = remoteDirOf(args.localDir, args.remoteDir, file)
-    const { md5, size } = await uploadFile(args.host, sid, remoteDir, file, (progress) =>
-      handlers?.onProgress?.({ ...progress, fileIndex: index, totalFiles, to: remoteDir })
-    )
-    sent.push(verdict(file, remoteOf(args.localDir, args.remoteDir, file), md5, size))
+    if (!(await dsmCopyMove(host, sid, from, parentOf(to), { keepSource: true }))) return false
+    const landed = `${parentOf(to)}/${lastSegment(from)}`
+    return landed === to || (await dsmRenameFile(host, sid, landed, lastSegment(to)))
+  }
+  const publishOne = async ({
+    upload,
+    copyOver,
+    skip,
+    goingTo,
+    share,
+    remoteDir
+  }: (typeof looked)[number]) => {
+    const copied: UploadVerdict[] = []
+    const refused: string[] = []
+    for (const over of copyOver) {
+      const file = goingTo(over.local)
+      if (await copyAcross(over)) {
+        copied.push(verdict(over.local, over.to, over.md5, file.size))
+        onLanded?.(file, 'there')
+      } else refused.push(over.local)
+    }
+    const sent: UploadVerdict[] = []
+    for (const local of [...upload, ...refused]) {
+      const file = goingTo(local)
+      const { name, to } = file
+      const { md5, size } = await uploadFile(host, sid, to, local, (progress) =>
+        onProgress?.({ ...progress, filename: name, to })
+      )
+      sent.push(verdict(local, `${to}/${name}`, md5, size))
+      onLanded?.(file, 'sent')
+    }
+    return {
+      shareUrl: share === false ? null : await ensureShareLink(host, sid, remoteDir),
+      uploaded: sent.length,
+      skipped: skip.length,
+      copied: copied.length,
+      files: [...sent, ...copied, ...skip]
+    }
   }
   return {
-    shareUrl: args.share === false ? null : await ensureShareLink(args.host, sid, args.remoteDir),
-    uploaded: planned.upload.length,
-    skipped: planned.skip.length,
-    copied: copied.length,
-    seen: planned.seen ?? [],
-    listed: planned.listed ?? [],
-    held: planned.held ?? [],
-    files: [...sent, ...copied, ...planned.skip]
+    published: await mapWithLimit(looked, 1, publishOne),
+    storage: {
+      seen: looked.flatMap(({ seen }) => seen),
+      dirs: looked.flatMap(({ listed }) => listed),
+      paths: [...held]
+    }
   }
 }
 
-export { binFor, checkJump, planUpload, publishJump, refuseTaken, uploadFile }
-export type { Checked, CheckProgress, PlanProgress, Seen, UploadProgress, UploadVerdict }
+export { binFor, planUpload, publishJumps, uploadFile }
+export type { Hears, UploadVerdict }

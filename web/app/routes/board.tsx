@@ -1,5 +1,5 @@
-import { getOutputDir } from '@skydock/scripts/client'
-import { flushBoardChanges, getManifestPath, readRecordAsync, uploadingNow } from '@skydock/scripts'
+import { getOutputDir, idsOf, isTakenUpAgain } from '@skydock/scripts/client'
+import { flushBoardChanges, getManifestPath, readRecordAsync } from '@skydock/scripts'
 import { diskSpace } from '../../../packages/skydock-scripts/src/diskSpace'
 import { lookAtStorageSoon } from '../../../packages/skydock-scripts/src/storageLook'
 import { t } from '@lingui/core/macro'
@@ -50,8 +50,7 @@ const loader = async (_args: Route.LoaderArgs) => {
     outputDir,
     storageLook: lookAtStorageSoon(outputDir),
     hasManifest: manifest !== null || unreadable,
-    unreadable,
-    uploading: uploadingNow()
+    unreadable
   }
 }
 
@@ -70,7 +69,7 @@ const Board = ({ loaderData }: Route.ComponentProps) => {
   }, [])
   const model = useBoardModel(loaderData)
   const { board, nas, drag, setDialog, transfers } = model
-  const { doing, isDoing, note, scan, setNote, uploading } = board
+  const { doing, going, isDoing, note, scan, setNote } = board
   const cornered = useRoundedWindow()
   const details = useDetailsColumn()
   const cameras = useCameras()
@@ -131,9 +130,7 @@ const Board = ({ loaderData }: Route.ComponentProps) => {
       : [{ label: t`Checking the storage…`, disabled: true, onClick: () => {} }]
 
   const newCamera = cameras.mounted.find(({ mount }) => cameras.prompts.includes(mount))
-  const stoppedByLeaving = jobs.filter(
-    ({ stage, type }) => stage !== 'failed' && type !== 'proxy' && type !== 'moments'
-  )
+  const stoppedByLeaving = going.filter((job) => !isTakenUpAgain(job))
 
   return (
     <main
@@ -223,14 +220,14 @@ const Board = ({ loaderData }: Route.ComponentProps) => {
         />
       )}
 
-      {(uploading || jobs.length > 0 || transfers.shown > 0) && (
+      {(jobs.length > 0 || transfers.shown > 0) && (
         <div className='fixed right-4 bottom-8.5 z-40 flex flex-col items-end gap-2'>
           <JobsPanel dsmHost={nas.host} />
           {transfers.shown > 0 && (
             <TransfersPanel
               key={transfers.shown}
               dsmHost={nas.host}
-              stamp={`${uploading?.key ?? ''}|${jobs.length}`}
+              stamp={idsOf(going).join()}
               onClose={transfers.close}
             />
           )}

@@ -84,10 +84,10 @@ import {
   renderPassengerEmail
 } from './passengerEmail'
 import type { EmailFacts, EmailLanguage, EmailTemplate, EmailVariable } from './passengerEmail'
-import { inJob, job, liveEventSchema, mergeRow, publish, subscribe, workUnderWay } from './live'
+import { inJob, job, jobsUnderWay, liveEventSchema, mergeRow, publish, subscribe } from './live'
 import type { JobRow, LiveEvent } from './live'
 import { lastSegment, parentOf } from './paths'
-import { cancelProcessing, getGroupProcessedDir, processingNow, processJumps } from './process'
+import { cancelProcessing, getGroupProcessedDir, processJumps } from './process'
 import { cutFrom, jumpTrim } from './jumpMoments'
 import { MOMENTS } from './moments'
 import type { Moment } from './moments'
@@ -117,7 +117,7 @@ import {
 } from './sending'
 import type { PartFile, SendItem } from './sending'
 import { watchMontages } from './montageWatch'
-import { watchBoard } from './manifestWatch'
+import { tellBoard, watchBoard } from './manifestWatch'
 import { furthestBehind, montageSteps } from './montageSteps'
 import type { MontageProgress, MontageStep } from './montageSteps'
 import { folderOfUpload } from './montageIndex'
@@ -147,13 +147,10 @@ import {
   goneSent,
   groupsInScope,
   listRemoteFiles,
-  scopeKey,
   earlierMontagesDirs,
   montagesRemoteDir,
   uploadScope
 } from './upload'
-import { montageUploadKey } from './uploadProgress'
-import type { UploadItem } from './uploadProgress'
 import {
   clearTransfers,
   removeTransfer,
@@ -164,7 +161,6 @@ import {
 import type { Transfer, TransferItem } from './transfers'
 import {
   cancelUploading,
-  pastCancelling,
   runUpload,
   UploadCancelled,
   uploadingNow,
@@ -196,7 +192,7 @@ export {
   busyWith,
   busyWithFiles,
   jumpsOfMontage,
-  workUnderWay,
+  jobsUnderWay,
   DEFAULT_TEMPLATE,
   DEFAULT_TEMPLATES,
   EMAIL_VARIABLES,
@@ -207,7 +203,6 @@ export {
   asEmailHtml,
   htmlOfText,
   cancelUploading,
-  pastCancelling,
   runUpload,
   UploadCancelled,
   uploadingNow,
@@ -224,6 +219,7 @@ export {
   messageOf,
   startOfFiles,
   watchMontages,
+  tellBoard,
   watchBoard,
   inJob,
   job,
@@ -313,7 +309,6 @@ export {
   MONTAGES_FOLDER,
   passengerOf,
   cancelProcessing,
-  processingNow,
   processJumps,
   groupableCount,
   regroupLooseFiles,
@@ -322,7 +317,6 @@ export {
   sameEditedGroup,
   saveManifest,
   scanMedia,
-  scopeKey,
   shareLinkFor,
   offGap,
   retimeFile,
@@ -336,7 +330,6 @@ export {
   statMontageArtifacts,
   earlierMontagesDirs,
   montagesRemoteDir,
-  montageUploadKey,
   turnBy,
   turnedSize,
   uploadGate,
@@ -380,6 +373,5 @@ export type {
   StatusContext,
   MontageEntry,
   MontageLost,
-  MontageFact,
-  UploadItem
+  MontageFact
 }

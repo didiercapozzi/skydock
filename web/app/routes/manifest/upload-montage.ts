@@ -3,9 +3,7 @@ import {
   changeBoard,
   jumpsOfMontage,
   listRemoteFiles,
-  montageUploadKey,
   passengerName,
-  pastCancelling,
   planOf
 } from '@skydock/scripts'
 import { uploadMontage } from '../../../../packages/skydock-scripts/src/uploadMontage'
@@ -28,39 +26,28 @@ const uploadMontageIntent: Intent = async ({ data, manifest, manifestPath, outpu
     )
   const session = await connectFirst()
   const label = passengerName(group.passenger)
-  return reportedUpload(
-    { key: montageUploadKey(group.id), label, groupIds, outputDir },
-    async (report) => {
-      const { record, uploaded, skipped, originsProblem } = await uploadMontage({
-        outputDir,
-        manifest,
-        group,
-        session,
-        plan: planOf(data.plan),
-        ...report.hears
-      })
-      const { board } = await changeBoard(manifestPath, ({ groups }) => {
-        const target = groups.find((g) => g.id === group.id)
-        if (target)
-          target.uploaded = { ...record, shareUrl: record.shareUrl ?? target.uploaded?.shareUrl }
-      })
-      report.done()
-      return pastCancelling(async () => {
-        const { storageProblem, ...listing } = {
-          storageProblem: undefined,
-          ...(await recordMontage(session, board, group.id))
-        }
-        const problems = [originsProblem, storageProblem].filter(Boolean)
-        return {
-          ...listing,
-          storageProblem: problems.join('; ') || undefined,
-          remote: await listRemoteFiles(board, session),
-          uploaded,
-          skipped
-        }
-      })
-    }
-  )
+  const sent = await reportedUpload({ label, groupIds, outputDir }, async (sending) => {
+    const plan = planOf(data.plan)
+    const upload = await uploadMontage({ outputDir, manifest, group, session, plan, sending })
+    const { record } = upload
+    const { board } = await changeBoard(manifestPath, ({ groups }) => {
+      const target = groups.find((g) => g.id === group.id)
+      if (target)
+        target.uploaded = { ...record, shareUrl: record.shareUrl ?? target.uploaded?.shareUrl }
+    })
+    return { ...upload, board }
+  })
+  if (!sent) return { uploadCancelled: true }
+  const { board, uploaded, skipped, originsProblem } = sent
+  const listing = await recordMontage(session, board, group.id)
+  const problems = [originsProblem, listing.storageProblem].filter(Boolean)
+  return {
+    storage: listing.storage,
+    storageProblem: problems.join('; ') || undefined,
+    remote: await listRemoteFiles(board, session),
+    uploaded,
+    skipped
+  }
 }
 
 export { uploadMontageIntent }

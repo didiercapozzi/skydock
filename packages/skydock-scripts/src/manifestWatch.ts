@@ -28,8 +28,14 @@ const lookAtBoard = async (outputDir: string) => {
   state.told = stamp
 }
 
+/* Processing and uploading are tasks of their own: the request that started one is long answered, or its
+   page long gone, when it ends, and the board does not hear of the manifest this server wrote itself — so
+   it is told, whatever the end. */
+const tellBoard = async (manifestPath: string) =>
+  publish({ kind: 'board', stamp: await pairStamp(manifestPath).catch(() => 'gone') })
+
 const watchBoard = whileWatched(EVERY_MS, lookAtBoard, () => {
   globalThis.skydockManifestWatch = undefined
 })
 
-export { lookAtBoard, watchBoard }
+export { lookAtBoard, tellBoard, watchBoard }

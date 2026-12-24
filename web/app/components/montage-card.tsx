@@ -4,8 +4,7 @@ import {
   hasCompletePassenger,
   lastSegment,
   passengerFrom,
-  passengerName,
-  montageUploadKey
+  passengerName
 } from '@skydock/scripts/client'
 import type { Busy, ManifestFile, ManifestGroup, MontageFact } from '@skydock/scripts'
 import { useState } from 'react'
@@ -15,6 +14,7 @@ import { Icon } from './icons'
 import { dsmFolderUrl } from '../helpers/dsm'
 import { heldNote } from '../helpers/notes'
 import type { Inside, Parcel, ParcelItem } from '../helpers/parcels'
+import type { Uploading } from '../hooks/useBoardState'
 import { LinkButtons } from './share-link'
 import { formatFilmSize, getFileUrl, getPictureUrl, hhmm, localeDate, pad } from './utils'
 
@@ -280,7 +280,7 @@ const MontageCardActions = ({
   facts?: MontageFact
   busy: boolean
   held?: Busy | null
-  upload?: { key: string; label: string } | null
+  upload?: Uploading | null
   freeing?: boolean
   proxiesWaiting?: number
   done?: boolean
@@ -294,7 +294,7 @@ const MontageCardActions = ({
   onOpenFolder?: () => void
 }) => {
   const heldSaid = held ? heldNote(held) : undefined
-  const uploadingThis = upload?.key === montageUploadKey(group.id)
+  const uploadingThis = upload?.groupIds?.includes(group.id)
   const uploading = upload?.label ?? ''
   const folder = (facts?.edit || facts?.film) && onOpenFolder && (
     <Mini
