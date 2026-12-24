@@ -7,7 +7,6 @@ import type { LiveEvent } from '../src/live'
 const GB = 1024 ** 3
 
 afterEach(() => {
-  globalThis.skydockDiskWatch = undefined
   globalThis.skydockLive = undefined
 })
 

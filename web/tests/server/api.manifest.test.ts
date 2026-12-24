@@ -13,7 +13,9 @@ import {
   uploadingNow,
   UPLOADED_LOCKED
 } from '@skydock/scripts'
+import { statProxies } from '../../../packages/skydock-scripts/src/proxy'
 import { stopIfUploadCancelled } from '../../../packages/skydock-scripts/src/uploading'
+import { makeClip } from '../../../packages/skydock-scripts/tests/ffmpegFixtures'
 import type { Manifest, ManifestFile, ManifestGroup } from '@skydock/scripts'
 import { action } from '../../app/routes/api.manifest'
 import { reportedUpload } from '../../app/routes/manifest/progress'
@@ -1180,6 +1182,24 @@ describe('changes made on the board', () => {
       expect(saved?.groups[0]?.files).toMatchObject([{ id: 'a~1', freed: true }])
     })
   })
+
+  describe('taking a file back out of the bin', () => {
+    it('gives the clip its small copy without the app being opened again', async () => {
+      const bin = path.join(tmpDir, '.trash', '2026-08-02T10-00-00-000Z')
+      fs.mkdirSync(bin, { recursive: true })
+      const clip = makeClip(bin, 'GX010001.mp4', 'blue', 1)
+      await writeManifest([])
+
+      await send({ intent: 'from-bin', paths: [clip.path] })
+
+      const small = async () => {
+        const board = await loadManifestAsync(path.join(tmpDir, 'manifest.json'))
+        return Object.values(board ? await statProxies(board, tmpDir) : {})
+      }
+      await expect.poll(small, { timeout: 20_000 }).toMatchObject([{ state: 'own' }])
+    })
+  })
+
   describe('a mark on a jump', () => {
     const marked = () =>
       writeManifest([

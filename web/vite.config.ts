@@ -6,6 +6,7 @@ import * as fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import babel from 'vite-plugin-babel'
+import { watchStalls } from './server/stallWatchdog'
 
 const building = process.argv.includes('build')
 
@@ -15,10 +16,11 @@ const version = (
   }
 ).version
 
-const watchPackages = {
-  name: 'watch-packages',
+const watchedServer = {
+  name: 'watched-server',
   configureServer: (server: { watcher: { add: (path: string) => unknown } }) => {
     server.watcher.add(fileURLToPath(new URL('../packages', import.meta.url)))
+    watchStalls((lagMs) => console.warn(`[Server] held for ${lagMs} ms`))
   }
 }
 
@@ -46,7 +48,7 @@ export default defineConfig({
   define: { __SKYDOCK_VERSION__: JSON.stringify(version) },
   ssr: building ? { noExternal: true } : {},
   plugins: [
-    watchPackages,
+    watchedServer,
     tailwindcss(),
     reactRouter(),
     lingui(),

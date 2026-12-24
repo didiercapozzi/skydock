@@ -6,7 +6,7 @@ import {
   passengerFrom,
   passengerName
 } from '@skydock/scripts/client'
-import type { Busy, ManifestFile, ManifestGroup, MontageFact } from '@skydock/scripts'
+import type { Busy, ManifestFile, ManifestGroup, MontageFact, ProxyFact } from '@skydock/scripts'
 import { useState } from 'react'
 import { Go, Mini } from './buttons'
 import { kindOf } from './file-list'
@@ -94,7 +94,13 @@ const PassengerName = ({
 
 const FRAMES = 4
 
-const PassengerFrames = ({ files }: { files: ManifestFile[] }) => (
+const PassengerFrames = ({
+  files,
+  proxies
+}: {
+  files: ManifestFile[]
+  proxies: Record<string, ProxyFact>
+}) => (
   <span className='flex gap-0.75'>
     {[...files]
       .sort((a, b) => Number(kindOf(b) === 'video') - Number(kindOf(a) === 'video'))
@@ -102,7 +108,7 @@ const PassengerFrames = ({ files }: { files: ManifestFile[] }) => (
       .map((file) => (
         <img
           key={file.id}
-          src={getPictureUrl(file, undefined, 80)}
+          src={getPictureUrl(file, proxies[file.path], 80)}
           alt=''
           loading='lazy'
           decoding='async'
@@ -113,14 +119,14 @@ const PassengerFrames = ({ files }: { files: ManifestFile[] }) => (
 )
 
 const NameMontage = ({
-  files,
+  pictures,
   initial = '',
   keeps,
   passengers,
   onSave,
   onCancel
 }: {
-  files?: ManifestFile[]
+  pictures?: React.ReactNode
   initial?: string
   keeps?: string
   passengers: Passenger[]
@@ -135,7 +141,7 @@ const NameMontage = ({
   const copied = keeps ? t` — copied, ${keeps} keeps its own` : ''
   return (
     <span className='flex flex-col gap-2'>
-      {files && <PassengerFrames files={files} />}
+      {pictures}
       <span className='flex gap-1.5'>
         <NameField
           name={name}
@@ -664,5 +670,13 @@ const GoneFromStorage = ({ gone, at }: { gone: { remotePath: string }[]; at?: nu
   )
 }
 
-export { FilmStrip, GoneFromStorage, MontageCardActions, NameMontage, ParcelCards, PassengerName }
+export {
+  FilmStrip,
+  GoneFromStorage,
+  MontageCardActions,
+  NameMontage,
+  ParcelCards,
+  PassengerFrames,
+  PassengerName
+}
 export type { ItemActions, Passenger }

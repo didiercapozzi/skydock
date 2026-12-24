@@ -34,7 +34,7 @@ const partsOf = (
     const { path, filename, size } = asTheyAre ? file : handedOver(file)
     return { file: path, name: filename, size }
   }
-  const { film, projectFiles = [] } = facts ?? {}
+  const { film, edit } = facts ?? {}
   return {
     videos: files.filter((file) => isVideoFile(file.path)).map(sent),
     photos: files
@@ -42,7 +42,7 @@ const partsOf = (
       .map(sent)
       .sort((a, b) => a.name.localeCompare(b.name)),
     film: film ? [{ file: film.path, name: 'film', size: film.size }] : [],
-    project: projectFiles.map((file) => ({ file, name: 'project', size: 0 }))
+    project: edit ? [{ file: 'project', name: 'project', size: 0 }] : []
   }
 }
 

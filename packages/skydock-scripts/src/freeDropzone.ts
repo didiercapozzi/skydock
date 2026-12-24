@@ -8,7 +8,7 @@ import { inJob } from './live'
 import { statProcessedOutputs } from './manifest'
 import type { NasSession } from './nas'
 import { lastSegment } from './paths'
-import { getCutProxyDir } from './proxy'
+import { getCutProxyDir, getProxyPath } from './proxy'
 import { isNamedMontage } from './montageArtifacts'
 import type { Manifest, ManifestFile } from './types'
 
@@ -79,7 +79,7 @@ const freeDropzone = async ({
           continue
         }
         bytes += await removeFile(originals, file.path)
-        if (file.proxy && file.proxy !== file.path) bytes += await removeFile(proxies, file.proxy)
+        bytes += await removeFile(proxies, getProxyPath(file, outputDir))
         freeing.step()
       }
       for (const jump of jumps)

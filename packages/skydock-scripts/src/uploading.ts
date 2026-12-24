@@ -1,6 +1,6 @@
 import { inJob, jobsUnderWay, stopJobs, whenEnded } from './live'
 import type { Job, RunningJob } from './live'
-import { stoppable } from './tools'
+import { isStopped, stopSignal } from './tools'
 
 class UploadCancelled extends Error {
   override name = 'AbortError'
@@ -19,10 +19,8 @@ const whenUploaded = () => whenEnded(isUpload)
 
 const cancelUploading = () => stopJobs(isUpload)
 
-const stopSignal = () => stoppable().getStore()
-
 const stopIfUploadCancelled = () => {
-  if (stopSignal()?.aborted) throw new UploadCancelled()
+  if (isStopped()) throw new UploadCancelled()
 }
 
 const runUpload = async <T>(

@@ -147,7 +147,7 @@ const PreviewTimeline = ({
           currentTime={currentTime}
           zoom={zoom}
           slid={slid}
-          thumbSrc={(seek) => getThumbUrl(proxy?.play ?? file.proxy ?? file.path, seek)}
+          thumbSrc={(seek) => getThumbUrl(proxy?.play ?? file.path, seek)}
           moments={marks}
           snapshots={snaps.keys.map(({ at }) => at)}
           snapshotAt={snaps.here?.at ?? null}

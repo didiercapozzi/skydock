@@ -149,7 +149,9 @@ button. Then the board opens, empty or with what was found. When the look fails 
 the way to ask again.
 
 A scan also makes a **proxy** of every clip: a small copy, the same length at the same speed, which the
-board plays instead of the full clip and which the editor later opens on. Proxies are made in the
+board plays instead of the full clip and which the editor later opens on. So does whatever else brings a
+clip onto the board: a camera copied, a file dropped, one taken back out of the bin, off a card or off the
+storage. Proxies are made in the
 background; everything works without them, and a clip without one simply plays as it is. The small copy is made 640 wide as the clip is shown, so a clip stored sideways is made small by the edge that ends up across and a portrait clip is not made bigger than a landscape one; a clip already 1000 wide or less is its own small copy. Each clip
 says whether it has one — only while it has none, since a clip with one is the ordinary case. Proxies are working files: never listed, never sorted, never uploaded. The small square the board
 draws a file by is cut from the proxy once there is one — the same frame, at a third of the cost —
@@ -171,7 +173,7 @@ plays, and goes with the montage.
 
 Proxies are made on the graphics card when the machine has one that works, and on the processor
 otherwise. A clip whose proxy cannot be made says so where it is shown, with the reason, and is tried
-again on the next pass; it is not counted among the clips still waiting for one. It can still be sorted,
+once in each pass; it is not counted among the clips still waiting for one. It can still be sorted,
 processed and uploaded.
 
 **3. Sort.** On the board, each jump is filed under a dropzone or made a montage, named once — a

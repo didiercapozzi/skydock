@@ -42,7 +42,7 @@ const lookAtMontages = async (outputDir: string) => {
   for (const group of manifest?.groups ?? []) {
     if (!isNamedMontage(group) || group.freed) continue
     const found = await montageArtifacts(outputDir, group)
-    secondsOf(found)
+    const seconds = secondsOf(found)
     const film = found.film ? `${found.film.size}:${found.film.mtime}` : 'none'
     const signature = `${found.edit}|${film}`
     const before = seen.get(group.id)
@@ -56,14 +56,13 @@ const lookAtMontages = async (outputDir: string) => {
     seen.set(group.id, now)
     if (now.told || now.unchanged < SETTLED_AFTER) continue
 
-    const fact = factOf(found)
-    if (fact.film && fact.film.seconds === null && (await hasCommand('ffprobe'))) continue
+    if (found.film && seconds === null && (await hasCommand('ffprobe'))) continue
     publish({
       kind: 'montage',
       groupId: group.id,
       who: passengerOf(group),
-      fact,
-      rendered: fact.film !== null && now.film !== null && now.film !== film
+      fact: factOf(found),
+      rendered: found.film !== null && now.film !== null && now.film !== film
     })
     seen.set(group.id, { ...now, told: true, film })
   }

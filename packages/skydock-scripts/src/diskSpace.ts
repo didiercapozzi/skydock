@@ -1,5 +1,5 @@
 import { statfs } from 'node:fs/promises'
-import { every } from './lib/watching'
+import { whileWatched } from './lib/watching'
 import { lastSaid, publish } from './live'
 
 const GB = 1024 ** 3
@@ -21,10 +21,6 @@ const diskSpace = async (dir: string) => {
   }
 }
 
-declare global {
-  var skydockDiskWatch: (() => void) | undefined
-}
-
 const lookAtDisk = async (dir: string) => {
   const now = await diskSpace(dir)
   const said = lastSaid('disk')
@@ -34,9 +30,6 @@ const lookAtDisk = async (dir: string) => {
   publish({ kind: 'disk', ...now })
 }
 
-const watchDisk = (dir: string) => {
-  globalThis.skydockDiskWatch?.()
-  globalThis.skydockDiskWatch = every(EVERY_MS, () => lookAtDisk(dir))
-}
+const watchDisk = whileWatched(EVERY_MS, lookAtDisk)
 
 export { diskSpace, levelOf, lookAtDisk, watchDisk }

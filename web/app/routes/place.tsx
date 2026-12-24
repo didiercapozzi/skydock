@@ -240,6 +240,7 @@ const PlacePage = ({ place }: { place: At }) => {
           jumps={groups}
           shown={comparing}
           labels={model.labels}
+          proxies={model.board.proxies}
           statusOf={model.statusOf}
           onShow={setAsked}
           onClose={() => setAsked(null)}

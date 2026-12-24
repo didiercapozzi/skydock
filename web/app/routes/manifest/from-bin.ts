@@ -1,4 +1,5 @@
 import { scanMedia } from '@skydock/scripts'
+import { catchUp } from '../../../../packages/skydock-scripts/src/catchUp'
 import { bringBackFromBin } from '../../../../packages/skydock-scripts/src/bin'
 import { refuse } from './change'
 import type { Intent } from './change'
@@ -10,7 +11,10 @@ const fromBinIntent: Intent = async ({ data, manifest, outputDir }) => {
   const paths = data.paths ?? []
   if (paths.length === 0) refuse('Pick the files to bring back.')
   const { back, kept } = await bringBackFromBin({ paths, manifest, outputDir })
-  if (back.length > 0) await scanMedia({ outputDir })
+  if (back.length > 0) {
+    await scanMedia({ outputDir })
+    void catchUp(outputDir)
+  }
   return { fromBin: { back: back.length, kept } }
 }
 

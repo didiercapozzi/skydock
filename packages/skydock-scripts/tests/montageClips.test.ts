@@ -35,7 +35,7 @@ const withProxy = (file: ManifestFile): ManifestFile => {
   const proxy = path.join(outputDir, 'proxies', `${file.id}.mp4`)
   fs.mkdirSync(path.dirname(proxy), { recursive: true })
   fs.writeFileSync(proxy, 'proxy')
-  return { ...file, proxy }
+  return file
 }
 
 const montage = (files: ManifestFile[]): ManifestGroup => ({

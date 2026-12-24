@@ -608,7 +608,7 @@ const FilePanel = ({
           title={t`Open it — trim, frame and turn`}
           className='h-full w-full border-0 bg-transparent p-0'>
           <img
-            src={getPictureUrl(file, undefined, 480)}
+            src={getPictureUrl(file, proxy, 480)}
             alt=''
             style={
               file.rotation

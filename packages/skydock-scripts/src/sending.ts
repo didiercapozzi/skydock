@@ -1,6 +1,6 @@
 import * as path from 'node:path'
 import { handedOver } from './boardChange'
-import { filmNameOf } from './montageNames'
+import { editNameOf, filmNameOf } from './montageNames'
 import { montageArtifacts } from './montageArtifacts'
 import { itemsFrom, stemOf } from './sendNames'
 import type { PartFile } from './sendNames'
@@ -36,7 +36,9 @@ const partFiles = async (group: ManifestGroup, outputDir: string, film: string |
     videos: await presentOf(group.files.filter((f) => isVideoFile(f.path)).map(handedOver)),
     photos: await presentOf(group.files.filter((f) => !isVideoFile(f.path)).map(handedOver)),
     film: renderedFilm ? [await one(renderedFilm)] : [],
-    project: await mapWithLimit(artifacts.projectFiles, 2, (file) => one(file))
+    project: artifacts.edit
+      ? [await one(path.join(artifacts.dir, editNameOf(artifacts.baseName)))]
+      : []
   } satisfies Record<SendPart, PartFile[]>
 }
 

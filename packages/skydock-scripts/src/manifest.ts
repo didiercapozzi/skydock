@@ -15,9 +15,14 @@ const MANIFEST_VERSION = 3
 const getGroupsPath = (manifestPath: string) => path.join(path.dirname(manifestPath), 'groups.json')
 
 const storedFileSchema = manifestFileSchema
-  .extend({ id: z.string().optional() })
+  .extend({ id: z.string().optional(), proxy: z.string().optional() })
   .omit({ filename: true })
-  .transform((file) => ({ ...file, id: file.id ?? file.path, filename: path.basename(file.path) }))
+  .transform(({ proxy, ...file }) => ({
+    ...file,
+    id: file.id ?? file.path,
+    filename: path.basename(file.path),
+    ...(proxy === file.path ? { small: true as const } : {})
+  }))
 
 const storedManifestSchema = jsonText.pipe(
   manifestSchema.omit({ groups: true }).extend({
@@ -65,7 +70,7 @@ const withFiles = (groups: GroupsFile['groups'], files: ManifestFile[], version:
 }
 
 const FOLDERS = /^(.*?)[\\/](original_files|processed|proxies|\.send|\.trash)[\\/](.+)$/
-const PATH_KEYS = new Set(['path', 'localPath', 'proxy'])
+const PATH_KEYS = new Set(['path', 'localPath'])
 
 const rebaseOnto = async (value: unknown, root: string, seen = new Set<unknown>()) => {
   if (value === null || typeof value !== 'object' || seen.has(value)) return
@@ -149,18 +154,23 @@ const readBoard = async (manifestPath: string, begin?: () => Manifest) => {
   return board
 }
 
-const changeBoard = async <T>(
-  manifestPath: string,
-  change: (board: Manifest) => T | Promise<T>,
-  begin?: () => Manifest
-) => {
-  await flushBoardChanges(manifestPath)
-  return inTurn(manifestPath, async () => {
+type BoardChange<T> = (board: Manifest) => T | Promise<T>
+
+const changeInTurn = <T>(manifestPath: string, change: BoardChange<T>, begin?: () => Manifest) =>
+  inTurn(manifestPath, async () => {
     const board = await readBoard(manifestPath, begin)
     const answer = await change(board)
     await writeManifest(manifestPath, board)
     return { board, answer }
   })
+
+const changeBoard = async <T>(
+  manifestPath: string,
+  change: BoardChange<T>,
+  begin?: () => Manifest
+) => {
+  await flushBoardChanges(manifestPath)
+  return changeInTurn(manifestPath, change, begin)
 }
 
 const openBoard = async (manifestPath: string) => {
@@ -170,21 +180,17 @@ const openBoard = async (manifestPath: string) => {
 
 const BATCH_MS = 500
 
-type BoardChange = (board: Manifest) => void | Promise<void>
-
-type Waiting = { changes: Map<string, BoardChange>; timer: NodeJS.Timeout }
+type Waiting = { changes: BoardChange<unknown>[]; timer: NodeJS.Timeout }
 
 const waitingChanges = () => (globalThis.skydockBoardChanges ??= new Map())
 
-const flushBoardChanges = (manifestPath: string) => {
+const flushBoardChanges = async (manifestPath: string) => {
   const waiting = waitingChanges().get(manifestPath)
+  if (!waiting) return inTurn(manifestPath, async () => {})
   waitingChanges().delete(manifestPath)
-  clearTimeout(waiting?.timer)
-  return inTurn(manifestPath, async () => {
-    const board = waiting && (await loadManifestAsync(manifestPath))
-    if (!board) return
-    for (const change of waiting.changes.values()) await change(board)
-    await writeManifest(manifestPath, board)
+  clearTimeout(waiting.timer)
+  await changeInTurn(manifestPath, async (board) => {
+    for (const change of waiting.changes) await change(board)
   }).catch((e: unknown) => {
     console.warn('[Manifest] could not record what was waiting:', messageOf(e))
   })
@@ -193,32 +199,14 @@ const flushBoardChanges = (manifestPath: string) => {
 const flushAllBoardChanges = () =>
   Promise.all([...new Set([...waitingChanges().keys(), ...turns().keys()])].map(flushBoardChanges))
 
-const changeBoardSoon = (manifestPath: string, change: BoardChange, key?: string) => {
+const changeBoardSoon = (manifestPath: string, change: BoardChange<unknown>) => {
   const waiting = waitingChanges().get(manifestPath) ?? {
-    changes: new Map<string, BoardChange>(),
+    changes: [],
     timer: setTimeout(() => void flushBoardChanges(manifestPath), BATCH_MS)
   }
   waitingChanges().set(manifestPath, waiting)
-  waiting.changes.set(key ?? `#${waiting.changes.size}`, change)
+  waiting.changes.push(change)
 }
-
-const recordPass = (
-  manifestPath: string,
-  pass: Manifest,
-  merge: (file: ManifestFile, found: ManifestFile) => void | Promise<void>,
-  key: string
-) =>
-  changeBoardSoon(
-    manifestPath,
-    async (current) => {
-      const found = new Map(pass.files.map((file) => [file.id, file]))
-      for (const file of current.files) {
-        const done = found.get(file.id)
-        if (done) await merge(file, done)
-      }
-    },
-    key
-  )
 
 const statProcessedOutputs = async (manifest: Manifest) =>
   Object.fromEntries(
@@ -246,7 +234,6 @@ export {
   pairStamp,
   readRecordAsync,
   RECORD_UNREADABLE,
-  recordPass,
   saveManifest,
   statProcessedOutputs,
   writtenHere

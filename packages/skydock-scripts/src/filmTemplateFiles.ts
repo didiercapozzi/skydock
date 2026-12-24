@@ -6,6 +6,7 @@ import { filmTemplateSchema } from './filmTemplate'
 import type { FilmTemplate } from './filmTemplate'
 import { jsonText } from './lib/json'
 import { openToHost, pathExists, writeJsonAtomic } from './lib/fs'
+import { inTurns } from './lib/turns'
 import { filmTemplateNameOf } from './montageNames'
 import { UNDER_SOUND } from './filmEditShape'
 
@@ -37,13 +38,7 @@ const cleanName = (raw: string) => {
   return name
 }
 
-let queue: Promise<unknown> = Promise.resolve()
-
-const alone = <T>(job: () => Promise<T>) => {
-  const run = queue.then(job)
-  queue = run.catch(() => null)
-  return run
-}
+const alone = inTurns()
 
 const taken = (name: string) => new Error(`There is already a film template called ${name}.`)
 

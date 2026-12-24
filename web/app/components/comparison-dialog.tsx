@@ -1,7 +1,7 @@
 import { plural, t } from '@lingui/core/macro'
 import { startOfFiles } from '@skydock/scripts/client'
 import { useEffect, useRef, useState } from 'react'
-import type { FileStatus, ManifestFile, ManifestGroup } from '@skydock/scripts'
+import type { FileStatus, ManifestFile, ManifestGroup, ProxyFact } from '@skydock/scripts'
 import { WHOLE } from '../helpers/trim'
 import { Go, Mini } from './buttons'
 import { FileRow, FileThumb } from './file-row'
@@ -9,7 +9,7 @@ import { Icon } from './icons'
 import type { IconName } from './icons'
 import { fromLocalInput, toLocalInput } from './jump-time'
 import { INPUT, Modal, Spacer } from './modal'
-import { dateLabel, formatSize, getPlaybackUrl, getThumbUrl, hhmm, isVideoFile } from './utils'
+import { dateLabel, formatSize, getFileUrl, getThumbUrl, hhmm, isVideoFile } from './utils'
 import { VideoCropper } from './video-cropper'
 
 type Side = 'left' | 'right'
@@ -26,7 +26,7 @@ const spanOf = (files: ManifestFile[]) => {
   return `${written(first)} — ${dateLabel(first) === dateLabel(last) ? hhmm(last) : written(last)}`
 }
 
-const Clip = ({ file }: { file: ManifestFile }) => {
+const Clip = ({ path }: { path: string }) => {
   const video = useRef<HTMLVideoElement>(null)
   const [duration, setDuration] = useState(0)
   const [time, setTime] = useState(0)
@@ -36,7 +36,7 @@ const Clip = ({ file }: { file: ManifestFile }) => {
       <video
         ref={video}
         controls
-        src={getPlaybackUrl(file)}
+        src={getFileUrl(path)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
         className='h-50 max-w-full self-center rounded-corner bg-stage'
@@ -47,7 +47,7 @@ const Clip = ({ file }: { file: ManifestFile }) => {
         duration={Number.isFinite(duration) ? duration : 0}
         currentTime={time}
         zoom={zoom}
-        thumbSrc={(seek) => getThumbUrl(file.proxy ?? file.path, seek)}
+        thumbSrc={(seek) => getThumbUrl(path, seek)}
         onSeek={(to) => {
           setTime(to)
           if (video.current) video.current.currentTime = to
@@ -88,12 +88,14 @@ const JumpSide = ({
   side,
   jump: { files },
   label,
+  proxies,
   place,
   onTurn
 }: {
   side: Side
   jump: ManifestGroup
   label: string
+  proxies: Record<string, ProxyFact>
   place: string
   onTurn: (by: -1 | 1) => void
 }) => {
@@ -188,11 +190,11 @@ const JumpSide = ({
           {isVideoFile(file.filename) ? (
             <Clip
               key={file.id}
-              file={file}
+              path={proxies[file.path]?.play ?? file.path}
             />
           ) : (
             <img
-              src={getPlaybackUrl(file)}
+              src={getFileUrl(file.path)}
               alt={file.filename}
               className='min-h-0 max-w-full flex-1 self-center rounded-corner object-contain'
             />
@@ -286,6 +288,7 @@ const ComparisonDialog = ({
   jumps,
   shown,
   labels,
+  proxies,
   statusOf,
   onShow,
   onClose,
@@ -294,6 +297,7 @@ const ComparisonDialog = ({
   jumps: ManifestGroup[]
   shown: Sides
   labels: Map<string, string>
+  proxies: Record<string, ProxyFact>
   statusOf: (file: ManifestFile) => FileStatus
   onShow: (shown: Sides) => void
   onClose: () => void
@@ -345,6 +349,7 @@ const ComparisonDialog = ({
             side={side}
             jump={jump}
             label={label}
+            proxies={proxies}
             place={`${jumps.indexOf(jump) + 1} / ${jumps.length}`}
             onTurn={(by) => turn(side, by)}
           />

@@ -22,14 +22,14 @@ import { Lock } from './inspector'
 import { FilmStrip, GoneFromStorage, MontageCardActions, ParcelCards } from './montage-card'
 import type { ItemActions } from './montage-card'
 import { NextStep } from './montage-steps'
-import type { ManifestGroup } from '@skydock/scripts'
+import type { ManifestGroup, ProxyFact } from '@skydock/scripts'
 import { kindsSaid } from './kinds'
 import { whyFrozen } from './file-status'
 import { dayShort, formatSize, getPictureUrl, shortDate } from './utils'
 
-const filmPicture = (group: ManifestGroup) => {
-  const file = group.files.find((f) => isVideoFile(f.path)) ?? group.files[0]
-  return file ? getPictureUrl(file, undefined, 640) : undefined
+const filmPicture = ({ files }: ManifestGroup, proxies: Record<string, ProxyFact>) => {
+  const file = files.find((f) => isVideoFile(f.path)) ?? files[0]
+  return file && getPictureUrl(file, proxies[file.path], 640)
 }
 
 const MontageActions = ({ group }: { group: ManifestGroup }) => {
@@ -81,7 +81,7 @@ const MontageActions = ({ group }: { group: ManifestGroup }) => {
         facts?.film && !group.uploaded ? (
           <FilmStrip
             facts={facts}
-            picture={filmPicture(group)}>
+            picture={filmPicture(group, board.proxies)}>
             {actions(false)}
           </FilmStrip>
         ) : undefined

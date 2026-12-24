@@ -12,7 +12,6 @@ const proxyFactSchema = z.object({
 
 const montageFactSchema = z.object({
   edit: z.boolean(),
-  projectFiles: z.array(z.string()).optional(),
   film: z
     .object({
       size: z.number(),

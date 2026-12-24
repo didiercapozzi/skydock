@@ -11,7 +11,7 @@ const every = (ms: number, look: () => Promise<unknown>) => {
 const whileWatched = (
   ms: number,
   look: (outputDir: string) => Promise<unknown>,
-  forget: () => void
+  forget?: () => void
 ) => {
   let watching = 0
   let stop = () => {}
@@ -22,7 +22,7 @@ const whileWatched = (
       watching--
       if (watching > 0) return
       stop()
-      forget()
+      forget?.()
     }
   }
 }

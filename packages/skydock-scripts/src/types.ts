@@ -74,7 +74,7 @@ const manifestFileSchema = z.object({
   destination: z.string().optional(),
   processed: processedRecordSchema.optional(),
   uploaded: uploadedRecordSchema.optional(),
-  proxy: z.string().optional(),
+  small: z.literal(true).optional(),
   moments: jumpMomentsSchema.nullable().optional(),
   foundMoments: jumpMomentsSchema.optional(),
   freed: z.boolean().optional()

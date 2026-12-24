@@ -10,18 +10,19 @@ const stoppable = () =>
   (globalThis.skydockStoppable ??= new asyncHooks.AsyncLocalStorage<AbortSignal>())
 
 declare global {
-  var skydockRunning: Set<childProcess.ChildProcess> | undefined
+  var skydockClosing: AbortController | undefined
 }
 
-const runningTools = () => (globalThis.skydockRunning ??= new Set())
+const closing = () => (globalThis.skydockClosing ??= new AbortController())
 
-const stopTools = () => {
-  const running = runningTools()
-  const stopped = running.size
-  for (const child of running) child.kill()
-  running.clear()
-  return stopped
+const stopTools = () => closing().abort()
+
+const stopSignal = () => {
+  const asked = stoppable().getStore()
+  return AbortSignal.any([closing().signal, ...(asked ? [asked] : [])])
 }
+
+const isStopped = () => stopSignal().aborted
 
 type Listening = {
   stdout?: (text: string) => void
@@ -35,7 +36,7 @@ const run = (program: string, args: string[], listening?: Listening) =>
       const child = childProcess.execFile(
         program,
         args,
-        { maxBuffer: 64 * 1024 * 1024, signal: stoppable().getStore() },
+        { maxBuffer: 64 * 1024 * 1024, signal: stopSignal() },
         (error, stdout, stderr) =>
           resolve(
             error
@@ -43,14 +44,10 @@ const run = (program: string, args: string[], listening?: Listening) =>
               : { ok: true, stdout: String(stdout ?? '') }
           )
       )
-      if (child) {
-        if (listening?.behind && child.pid)
-          try {
-            os.setPriority(child.pid, 10)
-          } catch {}
-        runningTools().add(child)
-        child.on('close', () => runningTools().delete(child))
-      }
+      if (listening?.behind && child?.pid)
+        try {
+          os.setPriority(child.pid, 10)
+        } catch {}
       if (listening?.stdout) child?.stdout?.on('data', (chunk) => listening.stdout?.(String(chunk)))
       if (listening?.stderr) child?.stderr?.on('data', (chunk) => listening.stderr?.(String(chunk)))
     }
@@ -105,4 +102,4 @@ const lastComplaint = (stderr: string) => {
   return named[0] ?? lines.at(-1) ?? 'ffmpeg failed with no output'
 }
 
-export { lastComplaint, run, runWatched, stoppable, stopTools }
+export { isStopped, lastComplaint, run, runWatched, stoppable, stopSignal, stopTools }

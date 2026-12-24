@@ -1,4 +1,5 @@
 import { scanMedia } from '@skydock/scripts'
+import { catchUp } from '../../../../packages/skydock-scripts/src/catchUp'
 import { copyBack } from '../../../../packages/skydock-scripts/src/copy'
 import { refuse } from './change'
 import type { Intent } from './change'
@@ -15,6 +16,7 @@ const copyBackIntent: Intent = async ({ data, outputDir }) => {
   if (paths.length === 0) refuse('Nothing was asked for.')
   const { copied, skipped } = await copyBack({ paths, outputDir })
   await scanMedia({ outputDir })
+  void catchUp(outputDir)
   return { copiedBack: { copied, skipped } }
 }
 

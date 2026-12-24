@@ -45,6 +45,13 @@ const clip = (name: string, over: Partial<ManifestFile> = {}, size?: string): Ma
   return { path: file, size: 1, mtime: 1_788_000_000, filename: name, id: name, ...over }
 }
 
+const withProxy = (id: string) => {
+  const proxy = path.join(dir, 'proxies', `${id}.mp4`)
+  fs.mkdirSync(path.dirname(proxy), { recursive: true })
+  twoColours(proxy, '160x90')
+  return proxy
+}
+
 const montage = (files: ManifestFile[]): ManifestGroup => ({
   id: 'g1',
   label: 'jump',
@@ -91,9 +98,8 @@ describe('the clips a film can be edited from, with nothing processed', () => {
   })
 
   it('play the proxy of a clip that has one', async () => {
-    const proxy = path.join(dir, 'proxy.mp4')
-    twoColours(proxy, '160x90')
-    const group = montage([{ ...clip('GX010001.MP4'), proxy }])
+    const proxy = withProxy('GX010001.MP4')
+    const group = montage([clip('GX010001.MP4')])
 
     expect((await editSources(dir, group))[0]?.play).toBe(proxy)
   })
@@ -131,9 +137,8 @@ describe('the clips a film can be edited from, with nothing processed', () => {
   })
 
   it('play the small copy once it is cut', async () => {
-    const proxy = path.join(dir, 'proxy.mp4')
-    twoColours(proxy, '160x90')
-    const group = montage([{ ...clip('GX010001.MP4', { cropStart: 2 }), proxy }])
+    withProxy('GX010001.MP4')
+    const group = montage([clip('GX010001.MP4', { cropStart: 2 })])
     await cutProxiesOf(board(group), dir)
 
     const { sources, waiting } = await montageSources(dir, group)

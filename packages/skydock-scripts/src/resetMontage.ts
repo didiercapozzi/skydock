@@ -7,6 +7,7 @@ import { getCutProxyDir } from './proxy'
 import { shotTimes } from './scan'
 import { keepEdit } from './projectHistory'
 import { isNamedMontage, montageArtifacts } from './montageArtifacts'
+import { editNameOf } from './montageNames'
 import type { Manifest, ManifestGroup } from './types'
 import { idsOf } from './lib/words'
 
@@ -73,9 +74,9 @@ const startEditAgain = async (manifest: Manifest, outputDir: string, groupId: st
   if (group.freed)
     throw new Error('This montage lives only on the storage now — there is no edit here.')
   const found = await montageArtifacts(outputDir, group)
-  if (found.projectFiles.length === 0) throw new Error('This montage has no edit to start again.')
+  if (!found.edit) throw new Error('This montage has no edit to start again.')
   await keepEdit(outputDir, found.dir, found.baseName)
-  for (const file of found.projectFiles) await rm(file, { force: true })
+  await rm(path.join(found.dir, editNameOf(found.baseName)), { force: true })
   return { groupIds: [group.id] }
 }
 

@@ -54,7 +54,7 @@ const trashUnsorted = async (
   const from = places.size === 1 && only ? only : 'unsorted'
   const bin = path.join(trashDir, `${from}-${new Date().toISOString().replace(/[:.]/g, '-')}`)
 
-  stopProxiesOf(going.map((f) => f.path))
+  const release = stopProxiesOf(going.map((f) => f.path))
   await inJob({ type: 'trash', label: '', total: going.length }, async (binning) => {
     for (const file of going) {
       binning.working(file.filename)
@@ -65,7 +65,7 @@ const trashUnsorted = async (
         if (made) await rm(made, { force: true })
       binning.step()
     }
-  })
+  }).finally(release)
 
   dropFromBoard(manifest, ids)
 

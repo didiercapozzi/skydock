@@ -20,7 +20,7 @@ import type { ProxyEncoder } from './proxy'
 import { following, inJob, stopJobs } from './live'
 import type { RunningJob } from './live'
 import { keepEdit } from './projectHistory'
-import { lastComplaint, run, runWatched, stoppable } from './tools'
+import { isStopped, lastComplaint, run, runWatched, stopSignal } from './tools'
 import type { Manifest, ManifestFile, ManifestGroup } from './types'
 import {
   exiftoolPath,
@@ -130,7 +130,7 @@ const copyWhole = async (src: string, dest: string, onPercent?: OnPercent) => {
     false
   )
   await streams.pipeline(createReadStream(src), bytes.through, createWriteStream(dest), {
-    signal: stoppable().getStore()
+    signal: stopSignal()
   })
 }
 
@@ -249,19 +249,15 @@ const getGroupProcessedDir = (outputDir: string, group: ManifestGroup) => {
 
 /* The small copy a film is edited on, cut from a clip's proxy to what the board did to the clip: trimmed,
    framed and turned, so that it plays the way the clip is in the montage, only lighter. */
-const writeCutProxy = async (file: ManifestFile, target: string) => {
-  if (!isVideoFile(file.path) || !file.proxy || !(await pathExists(file.proxy))) return null
+const writeCutProxy = async (file: ManifestFile, small: string, target: string) => {
   if (!isWholeFrame(file.frame) || file.rotation) {
-    const shape = await shownShape(file.proxy)
-    if (!shape) return null
-    const filter = pictureFilter({ frame: file.frame, rotation: file.rotation, ...shape })
-    if (!filter) return null
-    return (await recodeVideo(file.proxy, target, filter, file.cropStart, file.cropEnd)).ok
-      ? target
-      : null
+    const shape = await shownShape(small)
+    const filter = shape && pictureFilter({ frame: file.frame, rotation: file.rotation, ...shape })
+    return Boolean(
+      filter && (await recodeVideo(small, target, filter, file.cropStart, file.cropEnd)).ok
+    )
   }
-  if (!isTrimmed(file)) return null
-  return (await cropProxy(file.proxy, target, file.cropStart, file.cropEnd)) ? target : null
+  return isTrimmed(file) && (await cropProxy(small, target, file.cropStart, file.cropEnd))
 }
 
 const FLAT_SIZE = { width: 1920, height: 1080 }
@@ -339,8 +335,6 @@ class ProcessingCancelled extends Error {
     super('Processing was cancelled. What was not finished is left to process again.')
   }
 }
-
-const isStopped = () => stoppable().getStore()?.aborted === true
 
 const writeOne = async (file: ManifestFile, dest: string, time: Date, preparing: RunningJob) => {
   const live = following('process', file.id)

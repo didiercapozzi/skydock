@@ -195,6 +195,7 @@ const DialogHost = ({
       return (
         <NameMontageDialog
           jump={group}
+          proxies={board.proxies}
           count={dialog.fileIds?.length}
           keeps={dialog.fileIds && model.keptHere(filesNamed(dialog.fileIds))}
           passengers={model.passengers}

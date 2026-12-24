@@ -64,14 +64,14 @@ const relativeToOutput = (filePath: string) => {
 
 const getFileUrl = (filePath: string) => `/api/file${relativeToOutput(filePath)}`
 
-const getPlaybackUrl = (file: ManifestFile, fact?: ProxyFact) =>
-  getFileUrl(fact?.play ?? file.proxy ?? file.path)
+const getPlaybackUrl = (file: ManifestFile, fact: ProxyFact | undefined) =>
+  getFileUrl(fact?.play ?? file.path)
 
 const getThumbUrl = (filePath: string, seekSeconds: number, width = 80) =>
   `/api/thumb${relativeToOutput(filePath)}?seek=${seekSeconds.toFixed(1)}&width=${width}`
 
 const getPictureUrl = (file: ManifestFile, fact: ProxyFact | undefined, width: number) =>
-  getThumbUrl(fact?.play ?? file.proxy ?? file.path, 0.5, width)
+  getThumbUrl(fact?.play ?? file.path, 0.5, width)
 
 const getTrackUrl = (filePath: string) => `/api/track${relativeToOutput(filePath)}`
 

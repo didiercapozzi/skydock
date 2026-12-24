@@ -10,7 +10,7 @@ import { statProcessedOutputs } from './manifest'
 import { dsmFileMd5 } from './nas'
 import type { NasSession } from './nas'
 import { getGroupProcessedDir, isFlatGroup } from './process'
-import { getCutProxyDir } from './proxy'
+import { getCutProxyDir, getProxyPath } from './proxy'
 import { sendItems, slugOf } from './sending'
 import { isNamedMontage } from './montageArtifacts'
 import { EDIT_ENDING } from './montageNames'
@@ -283,7 +283,7 @@ const freeMontage = async ({
         if (heldElsewhere(file)) stayed.add(file.id)
         else {
           bytes += await removeFile(originals, file.path)
-          if (file.proxy && file.proxy !== file.path) bytes += await removeFile(proxies, file.proxy)
+          bytes += await removeFile(proxies, getProxyPath(file, outputDir))
         }
         freeing.step()
       }

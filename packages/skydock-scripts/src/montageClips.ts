@@ -4,11 +4,11 @@ import * as path from 'node:path'
 import { changedOnBoard } from './boardChange'
 import { busyWith } from './busy'
 import { pathExists } from './lib/fs'
-import { singleFlight } from './lib/singleFlight'
+import { oneMorePass } from './lib/passes'
 import { inTurns } from './lib/turns'
 import { loadManifestAsync } from './manifest'
 import { getGroupProcessedDir, turnPhoto, writeCutProxy } from './process'
-import { getCutProxyDir } from './proxy'
+import { getCutProxyDir, smallCopyOf } from './proxy'
 import type { Manifest, ManifestFile, ManifestGroup } from './types'
 import { getManifestPath, getOutputDir, isVideoFile } from './utils'
 import { isMontage } from './filed'
@@ -71,27 +71,29 @@ const montageClips = (group: ManifestGroup, outputDir: string): MontageClip[] =>
   })
 }
 
-const makeCut = async (clip: MontageClip) => {
-  if (!clip.cut) return null
-  if (clip.video) return writeCutProxy(clip.file, clip.cut)
+const makeCut = async ({ file, video }: MontageClip, cut: string, outputDir: string) => {
+  if (!(await pathExists(file.path))) return false
+  if (video) {
+    const small = await smallCopyOf(file, outputDir)
+    return small !== null && writeCutProxy(file, small, cut)
+  }
   try {
-    await mkdir(path.dirname(clip.cut), { recursive: true })
-    await copyFile(clip.file.path, clip.cut)
-    await turnPhoto(clip.cut, clip.file.rotation as 90 | 180 | 270)
-    return clip.cut
+    await mkdir(path.dirname(cut), { recursive: true })
+    await copyFile(file.path, cut)
+    await turnPhoto(cut, file.rotation as 90 | 180 | 270)
+    return true
   } catch {
-    await rm(clip.cut, { force: true })
-    return null
+    await rm(cut, { force: true })
+    return false
   }
 }
 
 /* Each montage's clips changed on the board are given the small copy they are edited on, once what they
    are made from exists, and the small copies of what they were before are put away. Run each time a clip's
    own small copy lands, and when the editor is opened. */
-const repairCutProxies = singleFlight(async (outputDir?: string) => {
-  const dir = outputDir || getOutputDir()
-  const manifest = await loadManifestAsync(getManifestPath(dir))
-  return manifest ? await cutProxiesOf(manifest, dir) : 0
+const repairCutProxies = oneMorePass(async (outputDir: string = getOutputDir()) => {
+  const manifest = await loadManifestAsync(getManifestPath(outputDir))
+  return manifest ? cutProxiesOf(manifest, outputDir) : 0
 })
 
 const inTurn = inTurns()
@@ -107,9 +109,7 @@ const cutAll = async (manifest: Manifest, outputDir: string, only?: string) => {
     const clips = montageClips(group, outputDir)
     for (const clip of clips) {
       if (!clip.cut || (await pathExists(clip.cut))) continue
-      if (clip.video && !(clip.file.proxy && (await pathExists(clip.file.proxy)))) continue
-      if (!(await pathExists(clip.file.path))) continue
-      if ((await makeCut(clip)) !== null) made++
+      if (await makeCut(clip, clip.cut, outputDir)) made++
     }
     const wanted = new Set(clips.flatMap((c) => (c.cut ? [path.basename(c.cut)] : [])))
     const folder = getCutProxyDir(outputDir, group.id)

@@ -55,8 +55,8 @@ const usePlayer = ({
     setBig(false)
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
   }
-  const onFullscreen = useEffectEvent(() => {
-    if (big !== Boolean(document.fullscreenElement)) leaveBig()
+  const onFullscreen = useEffectEvent(({ target }: Event) => {
+    if (target === stage.current && big !== Boolean(document.fullscreenElement)) leaveBig()
   })
   useEffect(() => {
     document.addEventListener('fullscreenchange', onFullscreen)

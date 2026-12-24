@@ -20,7 +20,7 @@ import { editNameOf } from './montageNames'
 import { isWholeFrame, pictureFilter, turnedSize } from './frameCrop'
 import { montageClips } from './montageClips'
 import { getGroupProcessedDir } from './process'
-import { videoShape } from './proxy'
+import { smallCopyOf, videoShape } from './proxy'
 import type { ManifestFile, ManifestGroup } from './types'
 import { mapWithLimit } from './utils'
 import { setEditAside } from './projectHistory'
@@ -93,16 +93,16 @@ const montageSources = async (outputDir: string, group: ManifestGroup) => {
           return at >= 0 && at <= seconds ? [{ which, at }] : []
         })
       : []
-    const proxied = Boolean(file.proxy) && (await pathExists(file.proxy!))
+    const small = await smallCopyOf(file, outputDir)
     const source: EditSource = {
       name: clip.name,
       path: file.path,
-      play: clip.cut ?? (proxied ? file.proxy! : file.path),
+      play: clip.cut ?? small ?? file.path,
       seconds,
       sound: film.sound,
       marks,
       key: clip.key,
-      small: clip.cut ? made : proxied,
+      small: clip.cut ? made : small !== null,
       upright: isUpright(file, film),
       ...(file.reframe ? { reframe: reframeFromFile(file.reframe, from) } : {}),
       ...(file.follow ? { follow: followFromFile(file.follow, from) } : {}),

@@ -1,5 +1,6 @@
 import { changeBoard, inJob } from '@skydock/scripts'
 import { bringBack, restored } from '../../../../packages/skydock-scripts/src/bringBack'
+import { catchUp } from '../../../../packages/skydock-scripts/src/catchUp'
 import { connectFirst, theFile } from './change'
 import type { Intent } from './change'
 
@@ -33,6 +34,7 @@ const bringBackIntent: Intent = async (asked) => {
   await changeBoard(manifestPath, (saved) => {
     restored(saved, key, found)
   })
+  void catchUp(outputDir)
   return { broughtBack: back }
 }
 
