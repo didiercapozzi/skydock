@@ -1,24 +1,25 @@
-import { access, rm } from 'node:fs/promises'
+import { rm } from 'node:fs/promises'
 import * as path from 'node:path'
-import { moveFile } from './lib/fs'
+import { moveFile, pathExists } from './lib/fs'
 import { inJob } from './live'
 import { getProxyPath, stopProxiesOf } from './proxy'
 import { isMontage } from './filed'
 import { slugOf } from './sending'
 import { passengerOf } from './workspace'
-import type { Manifest } from './types'
+import type { Manifest, ManifestFile } from './types'
 import { getTrashDir } from './utils'
 
-const exists = (file: string) =>
-  access(file).then(
-    () => true,
-    () => false
-  )
-
 const dropFromBoard = (manifest: Manifest, ids: Set<string>) => {
-  manifest.files = manifest.files.filter((f) => !f.id || !ids.has(f.id))
+  const inJumps = manifest.groups.flatMap((g) => g.files)
+  const held = new Set(inJumps.map((f) => f.id))
+  const ofOneGone = (f: ManifestFile) => f.copyOf !== undefined && ids.has(f.copyOf)
+  const stays = (f: ManifestFile) =>
+    ofOneGone(f) ? held.has(f.id) : f.id === undefined || !ids.has(f.id)
+
+  for (const copy of [...manifest.files, ...inJumps].filter(ofOneGone)) copy.freed = true
+  manifest.files = manifest.files.filter(stays)
   manifest.groups = manifest.groups
-    .map((g) => ({ ...g, files: g.files.filter((f) => !f.id || !ids.has(f.id)) }))
+    .map((g) => ({ ...g, files: g.files.filter(stays) }))
     .filter((g) => g.files.length > 0)
 }
 
@@ -70,26 +71,14 @@ const trashUnsorted = async (
       binning.working(file.filename)
       const within = path.relative(originals, file.path)
       const to = path.join(bin, within.startsWith('..') ? path.basename(file.path) : within)
-      if (await exists(file.path)) await moveFile(file.path, to)
+      if (await pathExists(file.path)) await moveFile(file.path, to)
       for (const made of [file.processed?.path, getProxyPath(file, outputDir)])
         if (made) await rm(made, { force: true })
       binning.step()
     }
   })
 
-  for (const file of going)
-    for (const copy of copiesOf(file)) {
-      const group = groupOf(copy.id)
-      if (!group) continue
-      for (const entry of [copy, ...group.files.filter((h) => h.id === copy.id)]) entry.freed = true
-    }
-  dropFromBoard(
-    manifest,
-    new Set([
-      ...ids,
-      ...going.flatMap((f) => copiesOf(f).flatMap((c) => (c.id && !groupOf(c.id) ? [c.id] : [])))
-    ])
-  )
+  dropFromBoard(manifest, ids)
 
   return {
     count: going.length,

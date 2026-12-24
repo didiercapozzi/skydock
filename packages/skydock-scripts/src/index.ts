@@ -1,6 +1,7 @@
 import { boardAnswerSchema, importOutcomeSchema } from './boardAnswer'
 import type {
   BoardAnswer,
+  CameraCopied,
   ImportOutcome,
   OutputFact,
   ProxyFact,
@@ -372,6 +373,7 @@ export type {
   Destination,
   FileStatus,
   FrameCrop,
+  CameraCopied,
   ImportOutcome,
   JumpMoments,
   JumpTrack,

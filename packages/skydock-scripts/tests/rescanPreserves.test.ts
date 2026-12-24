@@ -92,6 +92,18 @@ describe('a scan keeps the work already done', () => {
     ])
   })
 
+  it('writes nothing and says nothing changed when the disk is as it was', async () => {
+    writeTempFile(path.join(outputDir, 'original_files'), 'DJI_0001.MP4')
+    await scanMedia({ outputDir })
+    const manifestPath = path.join(outputDir, 'manifest.json')
+    const written = fs.statSync(manifestPath).ino
+
+    const again = await scanMedia({ outputDir })
+
+    expect(again).toMatchObject({ added: 0, removed: 0, moved: 0, unchanged: true, fileCount: 1 })
+    expect(fs.statSync(manifestPath).ino).toBe(written)
+  })
+
   it('lets the disk win on what the disk measures', async () => {
     const origDir = path.join(outputDir, 'original_files')
     const target = writeTempFile(origDir, 'DJI_0001.MP4')

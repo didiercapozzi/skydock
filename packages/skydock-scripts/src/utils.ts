@@ -71,51 +71,6 @@ const isCliModule = (baseName: string) => {
   return p.endsWith(`${baseName}.ts`) || p.endsWith(`${baseName}.js`)
 }
 
-const parseExiftoolCsv = (csv: string) => {
-  const map = new Map<string, string>()
-  const parseLine = (line: string) => {
-    const result: string[] = []
-    let cur = ''
-    let inQuotes = false
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i]
-      if (ch === '"') {
-        inQuotes = !inQuotes
-        cur += ch
-      } else if (ch === ',' && !inQuotes) {
-        result.push(cur)
-        cur = ''
-      } else {
-        cur += ch
-      }
-    }
-    result.push(cur)
-    return result
-  }
-  const stripQuotes = (s: string) => {
-    const t = s.trim()
-    if (t.length >= 2 && t.startsWith('"') && t.endsWith('"')) return t.slice(1, -1).trim()
-    return t
-  }
-  for (const rawLine of csv.split('\n')) {
-    if (!rawLine.trim()) continue
-    const parts = parseLine(rawLine)
-    if (parts.length < 2) continue
-    const first = stripQuotes(parts[0])
-    if (first === 'SourceFile') continue
-    const file = first
-    for (let i = 1; i < parts.length; i++) {
-      const val = stripQuotes(parts[i])
-      if (!val) continue
-      if (/^\d{4}:\d{2}:\d{2}/.test(val)) {
-        map.set(file, val)
-        break
-      }
-    }
-  }
-  return map
-}
-
 const mapWithLimit = async <T, R>(
   items: T[],
   limit: number,
@@ -169,7 +124,6 @@ export {
   isVideoFile,
   mapWithLimit,
   parseDayEpoch,
-  parseExiftoolCsv,
   sizeOf,
   sortFilesByMtime,
   withRetry

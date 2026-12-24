@@ -1,4 +1,4 @@
-import type { Busy, ImportOutcome, ScanResult } from '@skydock/scripts'
+import type { Busy, CameraCopied, ImportOutcome, ScanResult } from '@skydock/scripts'
 import { plural, t } from '@lingui/core/macro'
 import { formatFilmSize, localeDate } from '../components/utils'
 
@@ -68,21 +68,7 @@ const freedPlaceNote = ({
   return kept > 0 ? `${freed} ${stays}` : freed
 }
 
-const cameraNote = ({
-  camera,
-  state,
-  copied,
-  skipped,
-  reason,
-  unreadable = []
-}: {
-  camera: string
-  state: 'done' | 'gone' | 'failed' | 'copying' | 'stopped'
-  copied: number
-  skipped: number
-  reason?: string
-  unreadable?: string[]
-}) => {
+const cameraNote = ({ camera, state, copied, skipped, reason, unreadable = [] }: CameraCopied) => {
   const newCopied = t`${plural(copied, { one: '# new file', other: '# new files' })} copied`
   const named = unreadable.join(', ')
   const tally = [

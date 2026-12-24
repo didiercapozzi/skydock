@@ -5,6 +5,7 @@ import { readExifMap } from './lib/exif'
 import { job } from './live'
 import { MANIFEST_VERSION, readRecordAsync, RECORD_UNREADABLE, saveManifest } from './manifest'
 import { computeFileId, originalEntry } from './fileId'
+import { outputKeyOf } from './fileStatus'
 import {
   findMediaFilesAsync,
   mtimeSeconds,
@@ -15,34 +16,15 @@ import {
 import { z } from 'zod'
 import { groupNewFiles, reclusterGroups } from './clustering'
 import { catchUp } from './catchUp'
+import { messageOf } from './lib/words'
 import type { ScanResult } from './boardAnswer'
 import type { Manifest, ManifestFile, ManifestGroup } from './types'
 
-const parseDateTime = (raw: string) => {
-  const match = raw.match(/^(\d{4}):(\d{2}):(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/)
-  return match ? `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}:${match[6]}` : null
-}
-
-const TIME_TAGS = {
-  photoTags: ['-DateTimeOriginal', '-CreateDate', '-MediaCreateDate'],
-  videoTags: [
-    '-CreateDate',
-    '-MediaCreateDate',
-    '-TrackCreateDate',
-    '-DateTimeOriginal',
-    '-ModifyDate'
-  ],
-  parse: parseDateTime
-}
-
 const getCaptureEpoch = (tag: string | undefined, onDisk: number) => {
-  if (tag) {
-    const datePart = tag.split(' ')[0].replace(/:/g, '-')
-    const timePart = tag.split(' ')[1]
-    const epoch = Math.floor(new Date(`${datePart}T${timePart}`).getTime() / 1000)
-    if (Number.isFinite(epoch)) return epoch
-  }
-  return onDisk
+  const read = /^(\d{4}):(\d{2}):(\d{2})\s+(\d{2}:\d{2}:\d{2})/.exec(tag ?? '')
+  if (!read) return onDisk
+  const epoch = Math.floor(new Date(`${read[1]}-${read[2]}-${read[3]}T${read[4]}`).getTime() / 1000)
+  return Number.isFinite(epoch) ? epoch : onDisk
 }
 
 const diskTimes = async (paths: string[]) =>
@@ -75,10 +57,7 @@ const shotTimes = async (paths: string[]) => {
     else unread.push(i)
   })
   if (unread.length > 0) {
-    const timeMap = await readExifMap(
-      unread.map((i) => paths[i]!),
-      TIME_TAGS
-    )
+    const timeMap = await readExifMap(unread.map((i) => paths[i]!))
     if (shotsKnown.size > SHOTS_KEPT) shotsKnown.clear()
     for (const i of unread) {
       const filepath = paths[i]!
@@ -127,10 +106,7 @@ const scanFiles = async (originalDir: string) => {
     const stat = stats[i]
     return before && stat && before.size === stat.size && before.at === stat.mtimeMs ? before : null
   }
-  const timeMap = await readExifMap(
-    files.filter((_, i) => unchanged(i)?.shot === undefined),
-    TIME_TAGS
-  )
+  const timeMap = await readExifMap(files.filter((_, i) => unchanged(i)?.shot === undefined))
   const toRead = files.filter((_, i) => !unchanged(i)).length
   const reading =
     toRead > 0
@@ -159,7 +135,7 @@ const scanFiles = async (originalDir: string) => {
   try {
     await Promise.all(workers)
   } catch (e) {
-    reading?.fail(e instanceof Error ? e.message : String(e))
+    reading?.fail(messageOf(e))
     throw e
   }
   reading?.finish()
@@ -170,196 +146,123 @@ const scanFiles = async (originalDir: string) => {
   return sortFilesByMtime(manifestFiles)
 }
 
-const createFreshManifest = (files: ManifestFile[], createdAt: string) => {
-  const manifest: Manifest = { version: MANIFEST_VERSION, createdAt, files, groups: [] }
+const NOTHING_ELSE = { removed: 0, moved: 0, returned: 0 }
 
+const createFreshManifest = (files: ManifestFile[]) => {
+  const manifest: Manifest = {
+    version: MANIFEST_VERSION,
+    createdAt: new Date().toISOString(),
+    files,
+    groups: []
+  }
   reclusterGroups(manifest)
   return manifest
 }
 
-const mergeManifests = async (existing: Manifest, diskFiles: ManifestFile[]) => {
-  const existingByPath = new Map(existing.files.map((f) => [f.path, f]))
-  const diskByPath = new Map(diskFiles.map((f) => [f.path, f]))
-  const diskPathsById = new Map<string, string[]>()
-  for (const f of diskFiles) {
-    if (!f.id) continue
-    const list = diskPathsById.get(f.id) ?? []
-    list.push(f.path)
-    diskPathsById.set(f.id, list)
-  }
-  const existingPathsById = new Map<string, string[]>()
-  for (const f of existing.files) {
-    if (!f.id) continue
-    const list = existingPathsById.get(f.id) ?? []
-    list.push(f.path)
-    existingPathsById.set(f.id, list)
-  }
+const pathsById = (files: ManifestFile[]) => {
+  const paths = new Map<string, string[]>()
+  for (const { id, path: where } of files) if (id) paths.set(id, [...(paths.get(id) ?? []), where])
+  return paths
+}
 
-  const claimedDiskPaths = new Set<string>()
-  const returnedIds = new Set<string>()
-  const keptFiles: ManifestFile[] = []
+const mergeManifests = async (existing: Manifest, diskFiles: ManifestFile[]) => {
+  const known = new Set(existing.files.map((f) => f.path))
+  const onDisk = new Map(diskFiles.map((f) => [f.path, f]))
+  const diskPaths = pathsById(diskFiles)
+  const knownPaths = pathsById(existing.files)
+  const claimed = new Set<string>()
+  const returned = new Set<string>()
+  const files: ManifestFile[] = []
   let removed = 0
   let moved = 0
-  const here = ({ freed: _freed, ...rest }: ManifestFile) => rest
-  const kept = (f: ManifestFile, disk: ManifestFile) => ({
-    ...here(f),
+
+  const newlyAt = (f: ManifestFile) => {
+    const [only, ...others] = (f.id ? (diskPaths.get(f.id) ?? []) : []).filter(
+      (where) => !known.has(where) && !claimed.has(where)
+    )
+    const alone = f.freed || (f.id && knownPaths.get(f.id)?.length === 1)
+    return only && others.length === 0 && alone ? onDisk.get(only) : undefined
+  }
+  const asOnDisk = ({ freed: _freed, ...f }: ManifestFile, disk: ManifestFile) => ({
+    ...f,
     ...disk,
     ...(disk.id === f.id ? { mtime: f.mtime } : {})
   })
+
   for (const f of existing.files) {
     if (f.copyOf) continue
-    const disk = diskByPath.get(f.path)
+    const same = onDisk.get(f.path)
+    const disk = same ?? newlyAt(f)
     if (disk) {
-      if (f.freed && f.id) returnedIds.add(f.id)
-      keptFiles.push(kept(f, disk))
-      continue
-    }
-    if (f.freed) {
-      const back = ((f.id && diskPathsById.get(f.id)) || []).filter(
-        (p) => !existingByPath.has(p) && !claimedDiskPaths.has(p)
-      )
-      const returned = back.length === 1 ? diskByPath.get(back[0]!) : undefined
-      if (!returned) {
-        keptFiles.push(f)
-        continue
-      }
-      claimedDiskPaths.add(returned.path)
-      if (f.id) returnedIds.add(f.id)
-      keptFiles.push(kept(f, returned))
-      continue
-    }
-    const candidates = (f.id && diskPathsById.get(f.id)) || []
-    const fresh = candidates.filter((p) => !existingByPath.has(p) && !claimedDiskPaths.has(p))
-    const siblings = (f.id && existingPathsById.get(f.id)) || []
-    const freshPath = fresh.length === 1 && siblings.length === 1 ? fresh[0] : undefined
-    const movedDisk = freshPath ? diskByPath.get(freshPath) : undefined
-    if (freshPath && movedDisk) {
-      claimedDiskPaths.add(freshPath)
-      keptFiles.push(kept(f, movedDisk))
-      moved++
-      continue
-    }
-    if (await pathExists(f.path)) {
-      keptFiles.push(f)
-      continue
-    }
-    removed++
+      claimed.add(disk.path)
+      files.push(asOnDisk(f, disk))
+      if (f.freed && f.id) returned.add(f.id)
+      else if (!same) moved++
+    } else if (f.freed || (await pathExists(f.path))) files.push(f)
+    else removed++
   }
   for (const copy of existing.files) {
     if (!copy.copyOf) continue
-    const original = keptFiles.find((k) => !k.copyOf && k.id === copy.copyOf)
-    if (original)
-      keptFiles.push({
-        ...(diskByPath.has(original.path) ? here(copy) : copy),
-        path: original.path,
-        filename: original.filename,
-        size: original.size
-      })
-    else removed++
-  }
-  const addedFiles = diskFiles.filter(
-    (f) => !existingByPath.has(f.path) && !claimedDiskPaths.has(f.path)
-  )
-
-  if (removed === 0 && addedFiles.length === 0 && moved === 0 && returnedIds.size === 0) {
-    return { manifest: existing, added: 0, removed: 0, moved: 0 }
-  }
-
-  const updatedFiles = [...keptFiles, ...addedFiles]
-  const keptIds = new Set<string>()
-  for (const f of updatedFiles) if (f.id) keptIds.add(f.id)
-  const keptPaths = new Set(updatedFiles.map((f) => f.path))
-
-  const keptGroups: ManifestGroup[] = []
-  for (const group of existing.groups) {
-    const filteredFiles = group.files.filter((f) =>
-      f.id ? keptIds.has(f.id) : keptPaths.has(f.path)
-    )
-    if (filteredFiles.length > 0) {
-      const returned = group.freed && filteredFiles.some((f) => f.id && returnedIds.has(f.id))
-      const { freed: _gone, ...rest } = group
-      keptGroups.push(
-        returned ? { ...rest, files: filteredFiles } : { ...group, files: filteredFiles }
-      )
+    const original = files.find((f) => !f.copyOf && f.id === copy.copyOf)
+    if (!original) {
+      removed++
+      continue
     }
+    const { path: where, filename, size } = original
+    const { freed, ...rest } = copy
+    files.push({
+      ...rest,
+      path: where,
+      filename,
+      size,
+      ...(freed && !onDisk.has(where) ? { freed } : {})
+    })
   }
+  const added = diskFiles.filter((f) => !known.has(f.path) && !claimed.has(f.path))
+  const changes = { added: added.length, removed, moved, returned: returned.size }
+  if (Object.values(changes).every((count) => count === 0))
+    return { manifest: existing, ...changes }
 
-  const merged: Manifest = {
-    ...existing,
-    files: updatedFiles,
-    groups: keptGroups
-  }
-
-  groupNewFiles(merged, addedFiles)
-
-  return { manifest: merged, added: addedFiles.length, removed, moved, returned: returnedIds.size }
+  files.push(...added)
+  const kept = new Set(files.map(outputKeyOf))
+  const groups = existing.groups.flatMap((group): ManifestGroup[] => {
+    const held = group.files.filter((f) => kept.has(outputKeyOf(f)))
+    if (held.length === 0) return []
+    const { freed, ...rest } = group
+    const back = held.some((f) => f.id && returned.has(f.id))
+    return [{ ...rest, files: held, ...(freed && !back ? { freed } : {}) }]
+  })
+  const manifest: Manifest = { ...existing, files, groups }
+  groupNewFiles(manifest, added)
+  return { manifest, ...changes }
 }
 
 const scanMedia = async (options?: { outputDir?: string }) => {
   const outputDir = options?.outputDir || getOutputDir()
   const originalDir = path.join(outputDir, 'original_files')
   const manifestPath = getManifestPath(outputDir)
-
   await fs.promises.mkdir(originalDir, { recursive: true })
 
   const diskFiles = await scanFiles(originalDir)
-
   const { manifest: existing, unreadable } = await readRecordAsync(manifestPath)
   if (unreadable) throw new Error(RECORD_UNREADABLE)
 
-  if (!existing) {
-    const createdAt = new Date().toISOString()
-    const manifest = createFreshManifest(diskFiles, createdAt)
-    await saveManifest(manifestPath, manifest)
+  const { manifest, added, removed, moved, returned } = existing
+    ? await mergeManifests(existing, diskFiles)
+    : { manifest: createFreshManifest(diskFiles), added: diskFiles.length, ...NOTHING_ELSE }
+  const unchanged = [added, removed, moved, returned].every((count) => count === 0)
+  if (!existing || !unchanged) await saveManifest(manifestPath, manifest)
 
-    if (diskFiles.length === 0) {
-      console.log('[Scan] Nothing in original_files yet. Copy a camera off, then scan again.')
-      return { added: 0, removed: 0, moved: 0, unchanged: true, fileCount: 0, groupCount: 0 }
-    }
-
-    console.log(`[Scan] Found ${diskFiles.length} file(s) in ${manifest.groups.length} group(s).`)
-    console.log(`[Scan] Manifest: ${manifestPath}`)
-    return {
-      added: diskFiles.length,
-      removed: 0,
-      moved: 0,
-      unchanged: false,
-      fileCount: diskFiles.length,
-      groupCount: manifest.groups.length
-    }
-  }
-
-  const { manifest, added, removed, moved, returned } = await mergeManifests(existing, diskFiles)
-
-  if (added === 0 && removed === 0 && moved === 0 && returned === 0) {
-    console.log(`[Scan] No changes. ${existing.files.length} file(s) in manifest.`)
-    return {
-      added: 0,
-      removed: 0,
-      moved: 0,
-      unchanged: true,
-      fileCount: existing.files.length,
-      groupCount: existing.groups.length
-    }
-  }
-
+  const fileCount = manifest.files.length
+  const groupCount = manifest.groups.length
   console.log(
-    `[Scan] Merging: +${added} new, -${removed} removed, ~${moved} moved, ${returned} back, ${existing.files.length} existing.`
+    fileCount === 0
+      ? '[Scan] Nothing in original_files yet. Copy a camera off, then scan again.'
+      : unchanged
+        ? `[Scan] No changes. ${fileCount} file(s) in manifest.`
+        : `[Scan] +${added} new, -${removed} removed, ~${moved} moved, ${returned} back: ${fileCount} file(s) in ${groupCount} group(s).`
   )
-  await saveManifest(manifestPath, manifest)
-
-  console.log(
-    `[Scan] Manifest: ${manifest.files.length} file(s) in ${manifest.groups.length} group(s).`
-  )
-  console.log(`[Scan] Manifest: ${manifestPath}`)
-  return {
-    added,
-    removed,
-    moved,
-    unchanged: false,
-    fileCount: manifest.files.length,
-    groupCount: manifest.groups.length
-  }
+  return { added, removed, moved, unchanged, fileCount, groupCount }
 }
 
 if (isCliModule('scan')) {

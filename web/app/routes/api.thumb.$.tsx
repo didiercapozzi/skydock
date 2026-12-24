@@ -5,9 +5,8 @@ import type { Stats } from 'node:fs'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import { z } from 'zod'
-import { isOnCamera } from '../../../packages/skydock-scripts/src/cameraWatch'
-import { statOrNull } from '../../../packages/skydock-scripts/src/lib/fs'
 import { limited } from '../../../packages/skydock-scripts/src/lib/queue'
+import { inWorkFolder, onCamera } from '../helpers/serve-file'
 
 const DEFAULT_WIDTH = 80
 
@@ -83,16 +82,10 @@ const loader = async ({
   params: Record<string, string | undefined>
   request: Request
 }) => {
-  const splat = params['*'] ?? ''
-  const work = getOutputDir()
-  const inWork = path.join(work, splat)
-  const onCamera = path.join(path.sep, splat)
-  const inWorkStat = inWork.startsWith(`${work}${path.sep}`) ? await statOrNull(inWork) : null
-  const found = inWorkStat ?? ((await isOnCamera(onCamera)) ? await statOrNull(onCamera) : null)
-  if (!found || (!inWorkStat && !found.isFile())) {
-    return new Response('Not found', { status: 404 })
-  }
-  const filePath = inWorkStat ? inWork : onCamera
+  const asked = params['*'] ?? ''
+  const found = (await inWorkFolder(asked)) ?? (await onCamera(path.join(path.sep, asked)))
+  if (!found) return new Response('Not found', { status: 404 })
+  const { filePath, stat } = found
 
   const url = new URL(request.url)
   const rawSeek = url.searchParams.get('seek')
@@ -100,7 +93,7 @@ const loader = async ({
   const seek = seekSchema.parse(rawSeek ? parseFloat(rawSeek) : 0)
   const width = widthSchema.parse(rawWidth ? parseInt(rawWidth, 10) : DEFAULT_WIDTH)
 
-  const kept = keptAt(filePath, found, seek, width)
+  const kept = keptAt(filePath, stat, seek, width)
   try {
     return asJpeg(await readFile(kept))
   } catch {}

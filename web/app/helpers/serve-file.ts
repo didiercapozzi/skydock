@@ -1,7 +1,10 @@
+import { getOutputDir } from '@skydock/scripts'
 import { createReadStream } from 'node:fs'
 import * as path from 'node:path'
 import { Readable } from 'node:stream'
 import { z } from 'zod'
+import { isOnCamera } from '../../../packages/skydock-scripts/src/cameraWatch'
+import { statOrNull } from '../../../packages/skydock-scripts/src/lib/fs'
 
 const rangeSchema = z.object({
   start: z.number().int().nonnegative(),
@@ -32,6 +35,19 @@ const MIME_TYPES: Record<string, string> = {
   '.ogg': 'audio/ogg',
   '.flac': 'audio/flac'
 }
+
+const fileAt = async (filePath: string, allowed: boolean) => {
+  const stat = allowed ? await statOrNull(filePath) : null
+  return stat?.isFile() ? { filePath, stat } : null
+}
+
+const inWorkFolder = (asked = '') => {
+  const work = getOutputDir()
+  const filePath = path.join(work, asked)
+  return fileAt(filePath, filePath.startsWith(`${work}${path.sep}`))
+}
+
+const onCamera = async (filePath: string) => fileAt(filePath, await isOnCamera(filePath))
 
 const streamFile = (
   filePath: string,
@@ -74,4 +90,4 @@ const serveFile = (filePath: string, request: Request, size: number) => {
   return streamFile(filePath, contentType, size, range)
 }
 
-export { serveFile }
+export { inWorkFolder, onCamera, serveFile }

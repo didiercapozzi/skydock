@@ -49,6 +49,15 @@ const importOutcomeSchema = z.object({
   where: z.string()
 })
 
+const cameraCopiedSchema = z.object({
+  camera: z.string(),
+  state: z.enum(['done', 'gone', 'failed', 'copying', 'stopped']),
+  copied: z.number(),
+  skipped: z.number(),
+  reason: z.string().optional(),
+  unreadable: z.array(z.string()).optional()
+})
+
 const boardAnswerSchema = z.object({
   groups: z.array(manifestGroupSchema),
   looseFiles: z.array(manifestFileSchema).optional(),
@@ -71,16 +80,7 @@ const boardAnswerSchema = z.object({
     .optional(),
   storageProblem: z.string().optional(),
   imported: importOutcomeSchema.optional(),
-  cameraCopied: z
-    .object({
-      camera: z.string(),
-      state: z.enum(['done', 'gone', 'failed', 'copying', 'stopped']),
-      copied: z.number(),
-      skipped: z.number(),
-      reason: z.string().optional(),
-      unreadable: z.array(z.string()).optional()
-    })
-    .optional(),
+  cameraCopied: cameraCopiedSchema.optional(),
   reset: z
     .object({ files: z.number(), jumps: z.number(), what: z.enum(['times', 'everything']) })
     .optional(),
@@ -95,11 +95,26 @@ const boardAnswerSchema = z.object({
 })
 
 type BoardAnswer = z.infer<typeof boardAnswerSchema>
+type CameraCopied = z.infer<typeof cameraCopiedSchema>
 type ImportOutcome = z.infer<typeof importOutcomeSchema>
 type OutputFact = z.infer<typeof outputFactSchema>
 type ProxyFact = z.infer<typeof proxyFactSchema>
 type ScanResult = z.infer<typeof scanResultSchema>
 type MontageFact = z.infer<typeof montageFactSchema>
 
-export { boardAnswerSchema, importOutcomeSchema, proxyFactSchema, montageFactSchema }
-export type { BoardAnswer, ImportOutcome, OutputFact, ProxyFact, ScanResult, MontageFact }
+export {
+  boardAnswerSchema,
+  cameraCopiedSchema,
+  importOutcomeSchema,
+  proxyFactSchema,
+  montageFactSchema
+}
+export type {
+  BoardAnswer,
+  CameraCopied,
+  ImportOutcome,
+  OutputFact,
+  ProxyFact,
+  ScanResult,
+  MontageFact
+}

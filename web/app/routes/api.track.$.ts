@@ -1,8 +1,7 @@
-import { getOutputDir, jumpTrack } from '@skydock/scripts'
+import { jumpTrack } from '@skydock/scripts'
 import type { JumpTrack } from '@skydock/scripts'
-import * as path from 'node:path'
-import { statOrNull } from '../../../packages/skydock-scripts/src/lib/fs'
 import { limited } from '../../../packages/skydock-scripts/src/lib/queue'
+import { inWorkFolder } from '../helpers/serve-file'
 
 const held = new Map<string, JumpTrack | null>()
 
@@ -20,11 +19,10 @@ const trackOf = async (filePath: string, mtime: number) => {
 }
 
 const loader = async ({ params }: { params: Record<string, string | undefined> }) => {
-  const filePath = path.join(getOutputDir(), params['*'] ?? '')
-  const stat = await statOrNull(filePath)
-  if (!stat?.isFile()) return new Response('Not found', { status: 404 })
+  const found = await inWorkFolder(params['*'])
+  if (!found) return new Response('Not found', { status: 404 })
   return Response.json(
-    { track: await trackOf(filePath, stat.mtimeMs) },
+    { track: await trackOf(found.filePath, found.stat.mtimeMs) },
     { headers: { 'Cache-Control': 'no-store' } }
   )
 }

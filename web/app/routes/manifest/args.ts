@@ -1,4 +1,5 @@
 import {
+  cameraCopiedSchema,
   destinationSchema,
   importOutcomeSchema,
   manifestFileSchema,
@@ -103,15 +104,7 @@ const actionArgs = z.object({
       seconds: z.number().min(0)
     })
     .optional(),
-  cameraCopied: z
-    .object({
-      camera: z.string(),
-      state: z.enum(['done', 'gone', 'failed', 'copying', 'stopped']),
-      copied: z.number(),
-      skipped: z.number(),
-      reason: z.string().optional()
-    })
-    .optional(),
+  cameraCopied: cameraCopiedSchema.optional(),
   resetWhat: z.enum(['times', 'everything']).optional(),
   name: z.string().optional(),
   plan: sendPlanSchema.optional(),

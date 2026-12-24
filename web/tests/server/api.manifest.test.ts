@@ -1048,6 +1048,22 @@ describe('changes made on the board', () => {
       const bins = fs.readdirSync(path.join(tmpDir, '.trash'))
       expect(fs.existsSync(path.join(tmpDir, '.trash', bins[0]!, '2026-08-01', 'a.MP4'))).toBe(true)
     })
+
+    it('leaves an uploaded jump’s copy as a file given back, and takes a copy no jump holds', async () => {
+      const a = onDisk('a')
+      const held = { ...a, id: 'a~1', copyOf: 'a' }
+      const loose = { ...a, id: 'a~2', copyOf: 'a' }
+      await writeManifest(
+        [group({ id: 'g1', uploaded: { at: 1 }, files: [held] })],
+        [a, held, loose]
+      )
+
+      await send({ intent: 'trash-unsorted', fileIds: ['a'] })
+
+      const saved = await loadManifestAsync(path.join(tmpDir, 'manifest.json'))
+      expect(saved?.files).toMatchObject([{ id: 'a~1', freed: true }])
+      expect(saved?.groups[0]?.files).toMatchObject([{ id: 'a~1', freed: true }])
+    })
   })
   describe('a mark on a jump', () => {
     const marked = () =>
@@ -1184,6 +1200,21 @@ describe('changes made on the board', () => {
 
       expect(res.success).toBe(false)
       expect(res.globalErrors?.[0]).toContain('no longer on the board')
+    })
+  })
+
+  describe('a camera copied off', () => {
+    it('is told with the files the camera would not give', async () => {
+      await writeManifest([])
+      const cameraCopied = {
+        camera: 'GOPRO',
+        state: 'done',
+        copied: 3,
+        skipped: 1,
+        unreadable: ['GX010001.MP4']
+      }
+
+      expect(await send({ intent: 'camera-copied', cameraCopied })).toMatchObject({ cameraCopied })
     })
   })
 

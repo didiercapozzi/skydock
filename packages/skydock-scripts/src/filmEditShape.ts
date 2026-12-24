@@ -241,7 +241,9 @@ const estimateKey = (groupId: string, edit: FilmEdit) =>
       clip.end,
       clip.speed,
       clip.frame,
-      clip.rotation
+      clip.rotation,
+      clip.reframe,
+      clip.follow
     ])
   ])
 
