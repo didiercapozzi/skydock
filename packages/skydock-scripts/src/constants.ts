@@ -21,7 +21,7 @@ const PHOTO_EXTENSIONS = [
   'raf'
 ]
 
-const STITCHED_EXTENSION = '360'
+const RAW_360_EXTENSIONS_SET = new Set(['360', 'insv'])
 
 const VIDEO_EXTENSIONS_SET = new Set(VIDEO_EXTENSIONS.map((e) => e.toLowerCase()))
 
@@ -40,8 +40,10 @@ const getExtension = (filePath: string) => {
 const isMediaName = (name: string) =>
   !name.startsWith('._') && MEDIA_EXTENSIONS_SET.has(getExtension(name))
 
-const isDroppable = (name: string) =>
-  isMediaName(name) || (!name.startsWith('._') && getExtension(name) === STITCHED_EXTENSION)
+const isRaw360 = (name: string) =>
+  !/^(\._|LRV_)/i.test(name) && RAW_360_EXTENSIONS_SET.has(getExtension(name))
+
+const isDroppable = (name: string) => isMediaName(name) || isRaw360(name)
 
 const GRAVITY = 9.81
 
@@ -51,8 +53,8 @@ export {
   GROUP_GAP_SECONDS,
   isDroppable,
   isMediaName,
+  isRaw360,
   MEDIA_EXTENSIONS_SET,
-  STITCHED_EXTENSION,
   PHOTO_EXTENSIONS_SET,
   VIDEO_EXTENSIONS_SET
 }

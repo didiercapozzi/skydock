@@ -50,6 +50,19 @@ describe('a folder dropped on the board', () => {
     expect(await namesOf([path.join(dir, 'card')])).toEqual(['GX010001.MP4'])
   })
 
+  it('brings the 360 films inside it, a GoPro’s and an Insta360’s, and leaves their small copies', async () => {
+    put('card/GS010001.360')
+    put('card/GS010001.LRV')
+    put('card/VID_20260801_103000_00_001.insv')
+    put('card/VID_20260801_103000_10_001.insv')
+    put('card/LRV_20260801_103000_11_001.insv')
+    expect(await namesOf([path.join(dir, 'card')])).toEqual([
+      'GS010001.360',
+      'VID_20260801_103000_00_001.insv',
+      'VID_20260801_103000_10_001.insv'
+    ])
+  })
+
   it('counts a file once when the folder it is in was dropped as well', async () => {
     const clip = put('card/GX010001.MP4')
     expect(await namesOf([path.join(dir, 'card'), clip])).toEqual(['GX010001.MP4'])

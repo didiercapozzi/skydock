@@ -1,7 +1,8 @@
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import * as path from 'node:path'
-import { Readable } from 'node:stream'
+import { PassThrough, Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as NodeWebStream } from 'node:stream/web'
 import { z } from 'zod'
 import { getOutputDir, messageOf } from '@skydock/scripts'
@@ -28,23 +29,46 @@ const targetOf = (raw: string | null): ImportTarget | null => {
   return null
 }
 
+const reading = (from: string) => createReadStream(from, { highWaterMark: 16 * 1024 ** 2 })
+
+const oneAfterTheOther = (first: string, second: string) => {
+  const both = new PassThrough({ highWaterMark: 16 * 1024 ** 2 })
+  pipeline(reading(first), both, { end: false })
+    .then(() => pipeline(reading(second), both))
+    .catch((e) => both.destroy(e))
+  return both
+}
+
+const fileHere = async (from: string) => {
+  const said = await stat(from).catch(() => null)
+  if (!said?.isFile())
+    throw new Error(`${path.basename(from)} is not a file this machine can read.`)
+  return said
+}
+
 const handedOver = async (request: Request, url: URL) => {
   const from = url.searchParams.get('path')
   if (from) {
-    const said = await stat(from).catch(() => null)
-    if (!said?.isFile())
-      throw new Error(`${path.basename(from)} is not a file this machine can read.`)
+    const said = await fileHere(from)
+    const second = url.searchParams.get('secondLens')
     return {
       filename: path.basename(from),
       lastModified: said.mtimeMs,
-      size: said.size,
-      body: createReadStream(from, { highWaterMark: 16 * 1024 ** 2 })
+      ...(second
+        ? {
+            size: said.size + (await fileHere(second)).size,
+            body: oneAfterTheOther(from, second),
+            secondLens: { startsAt: said.size }
+          }
+        : { size: said.size, body: reading(from) })
     }
   }
   const filename = url.searchParams.get('filename')
   if (!filename || !request.body) return null
+  const startsAt = Number(url.searchParams.get('secondLensAt'))
   return {
     filename,
+    ...(startsAt > 0 ? { secondLens: { startsAt } } : {}),
     lastModified: Number(url.searchParams.get('lastModified')),
     size:
       Number(url.searchParams.get('size')) || Number(request.headers.get('content-length')) || 0,

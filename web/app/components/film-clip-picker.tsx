@@ -150,7 +150,7 @@ const FilmClipPicker = ({
             <input
               type='file'
               multiple
-              accept='video/*,image/*'
+              accept='video/*,image/*,.360,.insv'
               className='sr-only'
               disabled={working}
               onChange={(e) => void fromComputer(e.target.files)}
