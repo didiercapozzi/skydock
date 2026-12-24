@@ -1,6 +1,5 @@
 import { i18n } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
-import type { SubmitFunction } from 'react-router'
 import { z } from 'zod'
 import { Form, FormField, useForm } from '../../../packages/ui/forms'
 import { Go, Mini } from './buttons'
@@ -32,28 +31,22 @@ const JumpForm = ({
   onSubmit: (name: string, startsAt?: number) => void
   onCancel: () => void
 }) => {
-  const submit: SubmitFunction = async (target) => {
-    const parsed = jumpFormSchema.safeParse(target)
-    if (!parsed.success) return
-    onSubmit(parsed.data.name, fromLocalInput(parsed.data.starts) ?? undefined)
-  }
-
   const form = useForm({
     schema: jumpFormSchema,
     defaultValues: { name, starts: startsAt === undefined ? '' : toLocalInput(startsAt) },
-    submit
+    onSubmit: (jump) => onSubmit(jump.name, fromLocalInput(jump.starts) ?? undefined)
   })
 
   return (
     <Form
-      value={form}
+      onSubmit={form.submit}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onCancel()
       }}
       className='flex flex-col gap-2'>
       {named && (
         <FormField
-          field={form.fields.name}
+          {...form.field('name')}
           label={t`Name`}
           description={t`Leave it empty to call it by its place among the jumps`}>
           {(control) => (
@@ -68,7 +61,7 @@ const JumpForm = ({
       )}
       {startsAt !== undefined && (
         <FormField
-          field={form.fields.starts}
+          {...form.field('starts')}
           label={t`Started`}
           description={t`Every file moves with it, keeping the gaps between them`}>
           {(control) => (

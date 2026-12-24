@@ -52,11 +52,8 @@ const useNas = (loaded: NasLoaded, remoteAfterUpload: CheckedListing | null) => 
     answer.success && answer.data.connected && nasFetcher.data !== dialogOpenedOn
   const markDialogOpened = () => setDialogOpenedOn(nasFetcher.data)
 
-  const connect = (hostname: string, user: string, password: string, otp?: string) =>
-    nasFetcher.submit({
-      url: '/api/nas',
-      actionArgs: { intent: 'connect', host: hostname, user, password, ...(otp ? { otp } : {}) }
-    })
+  const connect = (login: { host: string; user: string; password: string; otp: string }) =>
+    nasFetcher.submit({ url: '/api/nas', actionArgs: { intent: 'connect', ...login } })
   const disconnect = () =>
     nasFetcher.submit({ url: '/api/nas', actionArgs: { intent: 'disconnect' } })
 

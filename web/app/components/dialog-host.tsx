@@ -95,7 +95,7 @@ const DialogHost = ({
   nas: {
     connectSucceeded: boolean
     error: string | undefined
-    connect: (host: string, user: string, password: string, otp?: string) => void
+    connect: Parameters<typeof ConnectionDialog>[0]['onConnect']
     codeAsked?: string
     host: string | null
     user: string | null

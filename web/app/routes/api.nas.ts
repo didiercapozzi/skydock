@@ -8,10 +8,11 @@ import {
   ensureNasSession,
   loadNasSession,
   loginWithSession,
+  messageOf,
   needsCode
 } from '@skydock/scripts'
 import { z } from 'zod'
-import { createValidatedFormAction } from '../../../packages/ui/forms/server'
+import { createValidatedFormAction, refuse } from '../../../packages/ui/forms/server'
 
 const actionArgs = z.object({
   intent: z.enum(['status', 'connect', 'disconnect', 'list-folder', 'create-folder']),
@@ -23,99 +24,52 @@ const actionArgs = z.object({
   name: z.string().optional()
 })
 
+const connected = async () =>
+  (await ensureNasSession()) ??
+  refuse((await loadNasSession()) ? 'Session expired. Please reconnect.' : 'Not connected.')
+
 const action = createValidatedFormAction()({
   schema: actionArgs,
-  handler: async ({ data, errors }) => {
-    const notConnected = async () => {
-      errors.addGlobalError(
-        (await loadNasSession()) ? 'Session expired. Please reconnect.' : 'Not connected.'
+  handler: async ({ data: { intent, host, user, password, otp, path, name } }) => {
+    if (intent === 'status') {
+      const session = await ensureNasSession()
+      if (session)
+        return { connected: true, hostname: session.hostname, username: session.username }
+      const needsRelogin = Boolean((await loadNasSession())?.encPasswd)
+      return { connected: false, ...(needsRelogin ? { needsRelogin } : {}) }
+    }
+
+    if (intent === 'connect') {
+      if (!host || !user || !password) refuse('Host, username, and password are required.')
+      await loginWithSession(
+        { host, user, password, otp: otp || undefined },
+        { login: dsmLogin, validate: dsmValidateSession }
+      ).catch((e) =>
+        needsCode(e)
+          ? refuse(
+              otp
+                ? 'That code was not accepted — enter the one your authenticator app shows now.'
+                : 'This account uses 2-step verification — enter the 6-digit code from your authenticator app.',
+              'otp'
+            )
+          : refuse(messageOf(e))
       )
-      return errors.toResponse(401)
+      return { connected: true, hostname: host, username: user }
     }
 
-    if (data.intent === 'status') {
-      const session = await ensureNasSession()
-      if (!session) {
-        const raw = await loadNasSession()
-        if (raw && raw.encPasswd) {
-          return { connected: false as const, needsRelogin: true as const }
-        }
-        return { connected: false as const }
-      }
-      return {
-        connected: true as const,
-        hostname: session.hostname,
-        username: session.username
-      }
-    }
-
-    if (data.intent === 'connect') {
-      if (!data.host || !data.user || !data.password) {
-        errors.addGlobalError('Host, username, and password are required.')
-        return errors.toResponse(422)
-      }
-      try {
-        await loginWithSession(
-          { host: data.host, user: data.user, password: data.password, otp: data.otp || undefined },
-          { login: dsmLogin, validate: dsmValidateSession }
-        )
-        const session = await loadNasSession()
-        return {
-          connected: true as const,
-          hostname: session?.hostname,
-          username: session?.username
-        }
-      } catch (err) {
-        if (needsCode(err))
-          errors.addFieldError(
-            'otp',
-            data.otp
-              ? 'That code was not accepted — enter the one your authenticator app shows now.'
-              : 'This account uses 2-step verification — enter the 6-digit code from your authenticator app.'
-          )
-        else errors.addGlobalError(err instanceof Error ? err.message : 'Login failed.')
-        return errors.toResponse(422)
-      }
-    }
-
-    if (data.intent === 'disconnect') {
+    if (intent === 'disconnect') {
       const session = await loadNasSession()
-      if (session) {
-        try {
-          await dsmLogout(session.hostname, session.sessionId)
-        } catch {}
-      }
+      if (session) await dsmLogout(session.hostname, session.sessionId).catch(() => undefined)
       await clearNasSession()
-      return { connected: false as const }
+      return { connected: false }
     }
 
-    if (data.intent === 'list-folder') {
-      const session = await ensureNasSession()
-      if (!session) return notConnected()
-      try {
-        const folderPath = data.path || '/'
-        const folders = await dsmListFolder(session.hostname, session.sessionId, folderPath)
-        return { folders }
-      } catch (err) {
-        errors.addGlobalError(err instanceof Error ? err.message : 'Failed to list folder.')
-        return errors.toResponse(422)
-      }
+    const { hostname, sessionId } = await connected()
+    if (intent === 'create-folder') {
+      if (!path || !name) refuse('Folder path and name are required.')
+      await dsmCreateFolder(hostname, sessionId, path, name)
     }
-
-    if (!data.path || !data.name) {
-      errors.addGlobalError('Folder path and name are required.')
-      return errors.toResponse(422)
-    }
-    const session = await ensureNasSession()
-    if (!session) return notConnected()
-    try {
-      await dsmCreateFolder(session.hostname, session.sessionId, data.path, data.name)
-      const folders = await dsmListFolder(session.hostname, session.sessionId, data.path)
-      return { folders }
-    } catch (err) {
-      errors.addGlobalError(err instanceof Error ? err.message : 'Failed to create folder.')
-      return errors.toResponse(422)
-    }
+    return { folders: await dsmListFolder(hostname, sessionId, path || '/') }
   }
 })
 

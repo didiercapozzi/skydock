@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "strict": true
   },
-  "include": ["forms", "routing", "utils"]
+  "include": ["forms", "routing"]
 }

@@ -9,7 +9,6 @@ import {
 } from '@skydock/scripts/client'
 import type { FilmEdit, FilmTemplate } from '@skydock/scripts/client'
 import { useEffect, useState } from 'react'
-import type { SubmitFunction } from 'react-router'
 import { z } from 'zod'
 import { Form, FormField, useForm } from '../../../packages/ui/forms'
 import { routingEngine } from '../helpers/routing'
@@ -72,22 +71,15 @@ const NameForm = ({
   onSubmit: (name: string) => void | Promise<void>
   onCancel?: () => void
 }) => {
-  const [busy, setBusy] = useState(false)
-  const submit: SubmitFunction = async (target) => {
-    const parsed = nameSchema.safeParse(target)
-    if (!parsed.success) return
-    setBusy(true)
-    try {
-      await onSubmit(parsed.data.name)
-    } finally {
-      setBusy(false)
-    }
-  }
-  const form = useForm({ schema: nameSchema, defaultValues: { name: initial }, submit })
+  const form = useForm({
+    schema: nameSchema,
+    defaultValues: { name: initial },
+    onSubmit: ({ name }) => onSubmit(name)
+  })
   const typed = form.values.name.trim()
   return (
     <Form
-      value={form}
+      onSubmit={form.submit}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && onCancel) {
           e.stopPropagation()
@@ -96,7 +88,7 @@ const NameForm = ({
       }}
       className='flex flex-wrap items-end gap-2'>
       <FormField
-        field={form.fields.name}
+        {...form.field('name')}
         label={t`Name`}
         className='min-w-55 flex-1'>
         {(control) => (
@@ -110,7 +102,7 @@ const NameForm = ({
       </FormField>
       <Go
         type='submit'
-        disabled={busy}>
+        disabled={form.submitting}>
         {submitLabel(typed)}
       </Go>
       {onCancel && <Mini onClick={onCancel}>{t`Cancel`}</Mini>}

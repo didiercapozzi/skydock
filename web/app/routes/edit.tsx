@@ -1,13 +1,11 @@
-import { flushBoardChanges, getManifestPath, getOutputDir, readRecordAsync } from '@skydock/scripts'
+import { getManifestPath, getOutputDir, openBoard } from '@skydock/scripts'
 import { useLocation, useNavigate } from 'react-router'
 import { FilmEditor } from '../components/film-editor'
 import { placeHref, placeOfGroup } from '../helpers/places'
 import type { Route } from './+types/edit'
 
 const loader = async ({ params }: Route.LoaderArgs) => {
-  const manifestPath = getManifestPath(getOutputDir())
-  await flushBoardChanges(manifestPath)
-  const { manifest } = await readRecordAsync(manifestPath)
+  const manifest = await openBoard(getManifestPath(getOutputDir())).catch(() => null)
   const group = manifest?.groups.find((g) => g.id === params.groupId)
   return {
     groupId: params.groupId,

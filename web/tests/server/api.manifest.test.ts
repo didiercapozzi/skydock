@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import {
   getGroupProcessedDir,
   loadManifestAsync,
+  processingNow,
   runUpload,
   saveManifest,
   uploadingNow,
@@ -377,6 +378,7 @@ describe('changes made on the board', () => {
       fs.writeFileSync(path.join(folder, 'luc.edit.json'), '{}')
 
       const res = answer(await send({ intent: 'process', groupId: 'group_1' }))
+      await expect.poll(processingNow).toBeFalsy()
 
       expect(res.groups).toHaveLength(1)
       expect(fs.readFileSync(path.join(folder, 'luc.edit.json'), 'utf-8')).toBe('{}')

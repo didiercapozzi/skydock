@@ -143,7 +143,7 @@ const inTurn = <T>(manifestPath: string, work: () => Promise<T>) => {
 const saveManifest = (manifestPath: string, manifest: Manifest) =>
   inTurn(manifestPath, () => writeManifest(manifestPath, manifest))
 
-const openBoard = async (manifestPath: string, begin?: () => Manifest) => {
+const readBoard = async (manifestPath: string, begin?: () => Manifest) => {
   const { manifest, unreadable } = await readRecordAsync(manifestPath)
   const board = manifest ?? (unreadable ? undefined : begin?.())
   if (!board)
@@ -158,11 +158,16 @@ const changeBoard = async <T>(
 ) => {
   await flushBoardChanges(manifestPath)
   return inTurn(manifestPath, async () => {
-    const board = await openBoard(manifestPath, begin)
+    const board = await readBoard(manifestPath, begin)
     const answer = await change(board)
     await writeManifest(manifestPath, board)
     return { board, answer }
   })
+}
+
+const openBoard = async (manifestPath: string) => {
+  await flushBoardChanges(manifestPath)
+  return readBoard(manifestPath)
 }
 
 const BATCH_MS = 500

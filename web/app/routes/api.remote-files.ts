@@ -1,5 +1,6 @@
 import {
   ensureNasSession,
+  getManifestPath,
   getOutputDir,
   listRemoteFiles,
   loadManifestAsync
@@ -10,7 +11,7 @@ const loader = async (_args: Route.LoaderArgs) => {
   const session = await ensureNasSession()
   if (!session) return Response.json({ ok: false as const, reason: 'not-connected' })
 
-  const manifest = await loadManifestAsync(`${getOutputDir()}/manifest.json`)
+  const manifest = await loadManifestAsync(getManifestPath(getOutputDir()))
   if (!manifest) return Response.json({ ok: false as const, reason: 'no-manifest' })
 
   return Response.json({ ok: true as const, ...(await listRemoteFiles(manifest, session)) })

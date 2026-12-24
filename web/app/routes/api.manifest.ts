@@ -1,18 +1,10 @@
-import {
-  changeBoard,
-  flushBoardChanges,
-  getManifestPath,
-  getOutputDir,
-  messageOf,
-  openBoard
-} from '@skydock/scripts'
+import { changeBoard, getManifestPath, getOutputDir, openBoard } from '@skydock/scripts'
 import type { Manifest } from '@skydock/scripts'
 import type { Route } from './+types/api.manifest'
 import { createValidatedFormAction } from '../../../packages/ui/forms/server'
 import { boardAnswer } from '../helpers/manifest'
 import { actionArgs } from './manifest/args'
 import type { ActionData } from './manifest/args'
-import { Refused } from './manifest/change'
 import type { Change, Intent } from './manifest/change'
 import { freeDropzoneIntent } from './manifest/free-dropzone'
 import { freeMontageIntent } from './manifest/free-montage'
@@ -99,32 +91,23 @@ const intents = {
 
 const isChange = (intent: ActionData['intent']): intent is keyof typeof changes => intent in changes
 
-const answerOf = async (data: ActionData) => {
-  const outputDir = getOutputDir()
-  const manifestPath = getManifestPath(outputDir)
-  const asked = (manifest: Manifest) => ({ data, manifest, manifestPath, outputDir })
-  const { intent } = data
-  if (isChange(intent)) {
-    const change: Change = changes[intent]
-    const { board, answer } = await changeBoard(manifestPath, (manifest) => change(asked(manifest)))
-    return { ...(await boardAnswer(board)), ...answer }
-  }
-  await flushBoardChanges(manifestPath)
-  const answer: Intent = intents[intent]
-  const { board, ...said } = (await answer(asked(await openBoard(manifestPath)))) ?? {}
-  return { ...(await boardAnswer(board ?? (await openBoard(manifestPath)))), ...said }
-}
-
 const action = createValidatedFormAction<Route.ActionArgs>()({
   schema: actionArgs,
-  handler: async ({ data, errors }) => {
-    try {
-      return await answerOf(data)
-    } catch (e) {
-      if (!(e instanceof Refused)) console.warn(`[Board] ${data.intent} was not done:`, e)
-      errors.addGlobalError(messageOf(e))
-      return errors.toResponse(422)
+  handler: async ({ data }) => {
+    const outputDir = getOutputDir()
+    const manifestPath = getManifestPath(outputDir)
+    const asked = (manifest: Manifest) => ({ data, manifest, manifestPath, outputDir })
+    const { intent } = data
+    if (isChange(intent)) {
+      const change: Change = changes[intent]
+      const { board, answer } = await changeBoard(manifestPath, (manifest) =>
+        change(asked(manifest))
+      )
+      return { ...(await boardAnswer(board)), ...answer }
     }
+    const answer: Intent = intents[intent]
+    const { board, ...said } = (await answer(asked(await openBoard(manifestPath)))) ?? {}
+    return { ...(await boardAnswer(board ?? (await openBoard(manifestPath)))), ...said }
   }
 })
 
