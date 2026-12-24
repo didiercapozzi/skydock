@@ -60,6 +60,10 @@ from then on. The folder left behind stays exactly as it is and can be chosen ag
 along, the folder is moved by hand first. It is chosen in SkyDock's own window only, and while
 something is under way it asks first, as closing does (above), saying what would be stopped.
 
+**A work folder that cannot be reached** — on a disk that is not plugged in, most of the time — is said
+as soon as SkyDock opens, with its path: try again, choose another folder, or quit. Nothing in it is
+touched, and it is still the folder SkyDock opens next time unless another one is chosen.
+
 A camera is anything with a `DCIM` folder at its top, wherever this machine puts such things: a
 drive letter of its own on Windows, a volume on a Mac, a mount under the usual places on Linux — and,
 where a camera has no drive to offer at all, the folder the desktop makes for it when it hands its

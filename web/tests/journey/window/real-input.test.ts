@@ -43,6 +43,9 @@ windowDescribe('the window, worked with a real pointer', () => {
 
     desk.moveTo(1315, 177)
     desk.pointer('click', '1')
+    await page.getByRole('button', { name: 'Group 3 loose files' }).waitFor({ state: 'detached' })
+    desk.moveTo(1224, 107)
+    desk.pointer('click', '1')
     await page.getByText('Jump 1', { exact: true }).waitFor({ timeout: 30_000 })
     desk.shot('grouped')
     expect(fs.readdirSync(computer).filter((f) => f.endsWith('.MP4'))).toHaveLength(3)

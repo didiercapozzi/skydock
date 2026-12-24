@@ -6,7 +6,9 @@ import { lengthenFootage, sees, sleep, useDesk, waitFor, windowDescribe } from '
 import { dialogNamed, place } from '../steps'
 
 const PICKER = 'Where should SkyDock work from now on?'
+const FIRST_PICKER = 'Where should SkyDock keep its work?'
 const QUESTION = 'SkyDock is working'
+const UNREACHABLE = 'SkyDock cannot open its work folder'
 
 const listing = (folder: string) =>
   fs
@@ -111,5 +113,30 @@ windowDescribe('another work folder, and nothing cut off unasked', () => {
       ? fs.readdirSync(copies).filter((f) => f.endsWith('.mp4'))
       : []
     expect(made.length).toBeLessThan(3)
+  })
+})
+
+windowDescribe('a work folder that is out of reach', () => {
+  const desk = useDesk('work-folder-gone')
+
+  test('says so when it opens, and works in another folder chosen instead', async () => {
+    const other = path.join(desk.root, 'Other')
+    fs.mkdirSync(other)
+    const disk = path.join(desk.root, 'disk')
+    fs.writeFileSync(disk, '')
+    await desk.launch({ settings: { outputDir: path.join(disk, 'SkyDock') }, asksFirst: true })
+    await desk.dialog(UNREACHABLE)
+    desk.shot('unreachable')
+    await desk.answer(UNREACHABLE, 'second')
+
+    await desk.connect()
+    const page = await desk.welcome()
+    await desk.click(page, page.locator('#start'))
+    await desk.chooseFolder(FIRST_PICKER, other)
+    await desk.click(page, page.locator('#open'))
+    const board = await desk.board()
+    await board.getByText('Nothing left to sort').first().waitFor({ timeout: 60_000 })
+    await waitFor('the folder remembered', () => desk.settings().outputDir === other)
+    desk.silent()
   })
 })

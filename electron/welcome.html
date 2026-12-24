@@ -490,8 +490,7 @@
         </div>
         <div
           class="frame"
-          id="frame"
-          hidden>
+          id="frame">
           <button
             type="button"
             data-do="minimize"
@@ -934,11 +933,8 @@
 
       const host = window.skydock
       const $ = (id) => document.getElementById(id)
-      if (host && host.frame) {
-        $('frame').hidden = false
-        for (const b of document.querySelectorAll('[data-do]'))
-          b.addEventListener('click', () => host.frame[b.dataset.do]())
-      }
+      for (const b of document.querySelectorAll('[data-do]'))
+        b.addEventListener('click', () => host.frame[b.dataset.do]())
 
       const size = (bytes) => {
         if (bytes == null) return '—'
@@ -947,6 +943,7 @@
       }
 
       const show = (about) => {
+        if (!about) return
         $('where').textContent = about.folder
         $('where').title = about.folder
         $('free').textContent = size(about.free)
@@ -957,32 +954,18 @@
         $('open').focus()
       }
 
-      const choose = async () => {
-        if (!host || !host.welcome) return
-        const about = await host.welcome.choose()
-        if (about) show(about)
-      }
+      const choose = async () => show(await host.welcome.choose())
       $('start').addEventListener('click', choose)
       $('change').addEventListener('click', choose)
-      $('suggested').addEventListener('click', async () => {
-        const about = await host.welcome.useSuggested()
-        if (about) show(about)
-      })
-      $('open').addEventListener('click', async () => {
+      $('suggested').addEventListener('click', async () => show(await host.welcome.suggested()))
+      $('open').addEventListener('click', () => {
         $('open').disabled = true
         $('open').firstElementChild.textContent = words.opening
-        const ok = await host.welcome.open()
-        if (!ok) {
-          $('open').disabled = false
-          $('open').firstElementChild.textContent = words.open
-        }
+        host.welcome.open($('where').textContent)
       })
-      if (host && host.welcome) {
-        host.welcome.suggested().then((about) => {
-          if (about) $('suggested').textContent = words.suggested.replace('{path}', about.folder)
-          else $('suggested').hidden = true
-        })
-      } else $('suggested').hidden = true
+      host.welcome.suggested().then((about) => {
+        $('suggested').textContent = words.suggested.replace('{path}', about.folder)
+      })
     </script>
   </body>
 </html>

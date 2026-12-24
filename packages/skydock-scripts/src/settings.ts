@@ -7,7 +7,7 @@ import { jsonText } from './lib/json'
 import { inTurns } from './lib/turns'
 import { getConfigDir, getOutputDir } from './utils'
 
-const settingsSchema = z.looseObject({ outputDir: z.string().optional() })
+const settingsSchema = z.looseObject({ outputDir: z.string().optional().catch(undefined) })
 
 type Settings = z.infer<typeof settingsSchema>
 
