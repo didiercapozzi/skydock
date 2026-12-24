@@ -267,6 +267,44 @@ describe('a folder dragged in from the computer', () => {
   })
 })
 
+describe('an Insta360 film that the camera wrote as two files, one for each lens', () => {
+  const FIRST = 'VID_20260801_103000_00_001.insv'
+  const SECOND = 'VID_20260801_103000_10_001.insv'
+
+  const carryingBothLenses = () => {
+    const carried = new DataTransfer()
+    carried.items.add(new File(['second'], SECOND))
+    carried.items.add(new File(['one'], FIRST))
+    return carried
+  }
+
+  test('comes as one film, under the name of the first, in whatever order they were picked', async () => {
+    const [film, ...rest] = await whatIsComing([
+      new File(['second'], SECOND),
+      new File(['one'], FIRST),
+      new File(['alone'], 'VID_20260801_110000_00_002.insv')
+    ])
+
+    expect(film).toMatchObject({ name: FIRST, size: 9, secondLens: { name: SECOND } })
+    expect(rest.map(({ name, secondLens }) => ({ name, secondLens }))).toEqual([
+      { name: 'VID_20260801_110000_00_002.insv', secondLens: undefined }
+    ])
+  })
+
+  test('is sent once, with where the second lens begins', async () => {
+    machineTakes()
+    await openYverdon()
+
+    letGoOn(page.getByRole('region', { name: /Yverdon/ }).element(), carryingBothLenses)
+
+    await expect.poll(() => asked.length).toBe(1)
+    const sent = new URL(asked[0] ?? '', 'http://localhost').searchParams
+    expect(sent.get('filename')).toBe(FIRST)
+    expect(sent.get('secondLensAt')).toBe('3')
+    expect(sent.get('size')).toBe('9')
+  })
+})
+
 describe('while a drop is being copied in', () => {
   const carryingTwoClips = () => {
     const carried = new DataTransfer()

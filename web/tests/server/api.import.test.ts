@@ -7,6 +7,7 @@ import type { LiveEvent } from '@skydock/scripts'
 import { computeFileId } from '../../../packages/skydock-scripts/src/fileId'
 import { action } from '../../app/routes/api.import'
 import { createTmpDir } from './fixtures'
+import { makeInsv } from '../../../packages/skydock-scripts/tests/insvFixtures'
 
 const processing = vi.hoisted(() => vi.fn(() => Promise.resolve({ copied: 0, processedGroups: 0 })))
 
@@ -19,7 +20,9 @@ type Answer = { ok: boolean; outcome?: string; filename?: string; error?: string
 
 const SHOT = new Date(2026, 7, 1, 10, 0, 0)
 
-const dropped = async (params: Record<string, string>, bytes = 'a clip') => {
+const JOINING_MS = 60_000
+
+const dropped = async (params: Record<string, string>, bytes: BodyInit = 'a clip') => {
   const url = `http://localhost/api/import?${new URLSearchParams(params).toString()}`
   const response = await action({
     request: new Request(url, { method: 'POST', body: bytes, duplex: 'half' } as RequestInit),
@@ -126,6 +129,105 @@ describe('a file added from the computer', () => {
     expect(said).toMatchObject({
       ok: false,
       error: 'GS000002.360 is not a GoPro Max film SkyDock can read.'
+    })
+  })
+
+  describe('when it is an Insta360 film', () => {
+    const NAME = 'VID_20260801_103000_00_001.insv'
+
+    const elsewhere = () => {
+      const folder = path.join(work.path, 'elsewhere')
+      fs.mkdirSync(folder)
+      return folder
+    }
+
+    const landedFlat = async () => {
+      const landed = path.join(
+        work.path,
+        'original_files',
+        '2026-08-01',
+        'VID_20260801_103000_00_001.mp4'
+      )
+      const size = execFileSync('ffprobe', [
+        ...['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=width,height'],
+        ...['-of', 'csv=p=0', landed]
+      ])
+      const manifest = await loadManifestAsync(path.join(work.path, 'manifest.json'))
+      return { size: size.toString().trim(), files: manifest?.files ?? [] }
+    }
+
+    const SHOT_HERE = new Date(2026, 7, 1, 10, 30, 0).getTime() / 1000
+
+    it(
+      'is turned into one flat film, dated on the clock its name keeps',
+      async () => {
+        const [film = ''] = makeInsv(elsewhere(), NAME, { layout: 'tracks' })
+
+        const said = await dropped({ target: 'sort', path: film })
+
+        expect(said).toMatchObject({ ok: true, filename: 'VID_20260801_103000_00_001.mp4' })
+        const { size, files } = await landedFlat()
+        expect(size).toBe('4096,2048')
+        expect(files).toHaveLength(1)
+        expect(files[0]?.mtime).toBe(SHOT_HERE)
+      },
+      JOINING_MS
+    )
+
+    it(
+      'is one film when the camera wrote one file for each lens, read off this machine',
+      async () => {
+        const [film = '', secondLens = ''] = makeInsv(elsewhere(), NAME, { layout: 'files' })
+
+        const said = await dropped({ target: 'sort', path: film, secondLens })
+
+        expect(said).toMatchObject({ ok: true, outcome: 'added' })
+        const { size, files } = await landedFlat()
+        expect(size).toBe('4096,2048')
+        expect(files).toHaveLength(1)
+        expect(fs.existsSync(film) && fs.existsSync(secondLens)).toBe(true)
+        expect(fs.existsSync(path.join(work.path, '.incoming'))).toBe(false)
+      },
+      JOINING_MS
+    )
+
+    it(
+      'is one film when the two files are sent one after the other',
+      async () => {
+        const [film = '', other = ''] = makeInsv(elsewhere(), NAME, { layout: 'files' })
+        const first = fs.readFileSync(film)
+
+        const said = await dropped(
+          { target: 'sort', filename: NAME, secondLensAt: String(first.length) },
+          Buffer.concat([first, fs.readFileSync(other)])
+        )
+
+        expect(said).toMatchObject({ ok: true, outcome: 'added' })
+        expect((await landedFlat()).size).toBe('4096,2048')
+      },
+      JOINING_MS
+    )
+
+    it(
+      'is refused when the file of the other lens did not come with it',
+      async () => {
+        const [film = ''] = makeInsv(elsewhere(), NAME, { layout: 'files' })
+
+        expect(await dropped({ target: 'sort', path: film })).toMatchObject({
+          ok: false,
+          error: `${NAME} holds only one of the two lenses: drop it together with VID_20260801_103000_10_001.insv.`
+        })
+        expect(fs.existsSync(path.join(work.path, '.incoming'))).toBe(false)
+      },
+      JOINING_MS
+    )
+
+    it('is refused when it is the small copy the camera keeps beside it', async () => {
+      const name = 'LRV_20260801_103000_11_001.insv'
+      expect(await dropped({ target: 'sort', filename: name })).toMatchObject({
+        ok: false,
+        error: `${name} is not a video or a photo SkyDock knows.`
+      })
     })
   })
 

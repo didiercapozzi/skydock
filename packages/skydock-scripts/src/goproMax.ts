@@ -1,9 +1,7 @@
-import { run, runWatched } from './tools'
-import { ffmpegPath, ffprobePath } from './utils'
+import { picturesIn, STITCHED_HEIGHT, STITCHED_WIDTH, writeFlat } from './stitch'
+import type { Joined } from './stitch'
 
 const OVERLAP = 64
-
-const STITCHED_WIDTH = 4096
 
 const strip = (input: string, name: string, cube: number, gap: number) => {
   const shown = cube - gap
@@ -35,78 +33,23 @@ const stitchGraph = (width: number, height: number) => {
   return [
     strip('0:v:0', 'a', height, gap),
     strip('0:v:1', 'b', height, gap),
-    `[arow][brow]vstack,v360=input=eac:output=e:w=${STITCHED_WIDTH}:h=${STITCHED_WIDTH / 2}:interp=cubic,format=yuv420p[flat]`
+    `[arow][brow]vstack,v360=input=eac:output=e:w=${STITCHED_WIDTH}:h=${STITCHED_HEIGHT}:interp=cubic,format=yuv420p[flat]`
   ].join(';')
 }
 
-const stitchGoProMax = async ({
+const stitchGoProMax = ({
   src,
-  dest,
   width,
   height,
-  seconds,
-  onPercent
-}: {
-  src: string
-  dest: string
-  width: number
-  height: number
-  seconds: number
-  onPercent?: (percent: number) => void
-}) => {
-  const ran = await runWatched(
-    await ffmpegPath(),
-    [
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-y',
-      '-i',
-      src,
-      '-filter_complex',
-      stitchGraph(width, height),
-      '-map',
-      '[flat]',
-      '-map',
-      '0:a:0?',
-      '-c:v',
-      'libx264',
-      '-preset',
-      'veryfast',
-      '-crf',
-      '16',
-      '-c:a',
-      'copy',
-      '-movflags',
-      '+faststart',
-      dest
-    ],
-    onPercent,
-    seconds
-  )
-  return ran
-}
+  ...joined
+}: Joined & { src: string; width: number; height: number }) =>
+  writeFlat({ films: [src], graph: stitchGraph(width, height), ...joined })
 
 const goproMaxShape = async (src: string) => {
-  const ran = await run(await ffprobePath(), [
-    '-v',
-    'error',
-    '-select_streams',
-    'v',
-    '-show_entries',
-    'stream=width,height:format=duration',
-    '-of',
-    'json',
-    src
-  ])
-  if (!ran.ok) return null
-  const said = JSON.parse(ran.stdout) as {
-    streams?: Array<{ width: number; height: number }>
-    format?: { duration?: string }
-  }
-  const [one, two] = said.streams ?? []
-  if (!one || !two || one.width !== two.width || one.height !== two.height) return null
-  return { width: one.width, height: one.height, seconds: Number(said.format?.duration) || 0 }
+  const said = await picturesIn(src)
+  const [one, two] = said?.pictures ?? []
+  if (!said || !one || !two || one.width !== two.width || one.height !== two.height) return null
+  return { ...one, seconds: said.seconds }
 }
 
 export { goproMaxShape, stitchGoProMax, stitchGraph }

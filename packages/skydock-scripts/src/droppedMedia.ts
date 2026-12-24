@@ -1,14 +1,15 @@
 import { stat } from 'node:fs/promises'
 import * as path from 'node:path'
 import { isDroppable } from './constants'
-import { findMediaFilesAsync } from './lib/fs'
+import { walkFiles } from './lib/fs'
 
 const statOrNull = (where: string) => stat(where).catch(() => null)
 
 const insideOf = async (where: string) => {
   const said = await statOrNull(where)
   if (!said) return []
-  if (said.isDirectory()) return findMediaFilesAsync(where)
+  if (said.isDirectory())
+    return (await walkFiles(where)).filter((file) => isDroppable(path.basename(file)))
   return said.isFile() && isDroppable(path.basename(where)) ? [where] : []
 }
 

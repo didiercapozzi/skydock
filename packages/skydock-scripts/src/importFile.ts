@@ -1,13 +1,16 @@
-import { mkdir, rename, rm, stat, utimes } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
+import { mkdir, rename, rm, stat, truncate, utimes } from 'node:fs/promises'
 import * as path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import type { Readable } from 'node:stream'
-import { isDroppable, STITCHED_EXTENSION } from './constants'
+import { isDroppable, isRaw360 } from './constants'
 import { counted } from './lib/counted'
 import { incomingPartial, removeIfEmpty } from './lib/fs'
 import { restored } from './bringBack'
 import { computeFileId, originalEntry } from './fileId'
-import { goproMaxShape, stitchGoProMax } from './goproMax'
+import { clockIn } from './insta360Name'
+import { flatten360 } from './raw360'
+import { stoppable } from './tools'
 import { gentleWriter } from './lib/gentle'
 import { landingFor } from './copy'
 import { dropRow } from './dropJobs'
@@ -17,7 +20,6 @@ import { shotTimes } from './scan'
 import { copyFiles, moveFiles, shotTimesFor } from './moveFiles'
 import { isNamedMontage } from './montageArtifacts'
 import type { Manifest, ManifestFile } from './types'
-import { getExtension } from './utils'
 import { isMontage } from './filed'
 import { passengerOf } from './workspace'
 
@@ -131,6 +133,7 @@ const importFile = async ({
   target,
   drop,
   size,
+  secondLens,
   signal
 }: {
   outputDir: string
@@ -140,6 +143,7 @@ const importFile = async ({
   target: ImportTarget
   drop?: ImportDrop
   size?: number
+  secondLens?: { startsAt: number }
   signal?: AbortSignal
 }): Promise<ImportResult> => {
   const named = path.basename(asked.replace(/\\/g, '/')).trim()
@@ -163,9 +167,11 @@ const importFile = async ({
   }
   await checkTarget()
 
-  const stitching = getExtension(named) === STITCHED_EXTENSION
+  const stitching = isRaw360(named)
   const filename = stitching ? `${path.parse(named).name}.mp4` : named
   const partial = await incomingPartial(outputDir, named)
+  const second = `${partial}.second`
+  const flat = `${partial}.mp4`
   const counted = counting(drop, size ?? 0)
   const copyEnds = copyBegins()
   try {
@@ -173,26 +179,35 @@ const importFile = async ({
     await pipeline(body, counted.through, gentleWriter(partial), { signal })
     counted.reading()
     if (stitching) {
-      const flat = `${partial}.mp4`
-      const shape = await goproMaxShape(partial)
-      if (!shape) throw new Error(`${asked} is not a GoPro Max film SkyDock can read.`)
-      const ran = await stitchGoProMax({
-        src: partial,
-        dest: flat,
-        ...shape,
-        onPercent: (percent) =>
-          drop &&
-          dropRow(drop.batch, { key: drop.key, at: 'now', part: percent / 100, phase: 'stitching' })
-      })
-      if (!ran.ok) {
-        await rm(flat, { force: true })
-        throw new Error(`${asked} could not be turned into a flat film.`)
+      if (secondLens) {
+        await pipeline(
+          createReadStream(partial, { start: secondLens.startsAt }),
+          gentleWriter(second),
+          { signal }
+        )
+        await truncate(partial, secondLens.startsAt)
       }
+      const joining = () =>
+        flatten360({
+          name: named,
+          films: secondLens ? [partial, second] : [partial],
+          dest: flat,
+          onPercent: (percent) =>
+            drop &&
+            dropRow(drop.batch, {
+              key: drop.key,
+              at: 'now',
+              part: percent / 100,
+              phase: 'stitching'
+            })
+        })
+      await (signal ? stoppable().run(signal, joining) : joining())
       await rename(flat, partial)
     }
-    const when = new Date(
-      Number.isFinite(lastModified) && lastModified > 0 ? lastModified : Date.now()
-    )
+    const clock = clockIn(named)
+    const when = clock
+      ? new Date(clock)
+      : new Date(Number.isFinite(lastModified) && lastModified > 0 ? lastModified : Date.now())
     await utimes(partial, when, when)
 
     const id = stitching ? await computeFileId(partial) : counted.id()
@@ -241,7 +256,7 @@ const importFile = async ({
     return { filename: file.filename, outcome: 'added' }
   } finally {
     copyEnds()
-    await rm(partial, { force: true })
+    await Promise.all([partial, second, flat].map((left) => rm(left, { force: true })))
     await removeIfEmpty(path.dirname(partial))
   }
 }

@@ -1,4 +1,5 @@
 import { isDroppable } from '../../../packages/skydock-scripts/src/constants'
+import { isSecondLens, otherLensOf } from '../../../packages/skydock-scripts/src/insta360Name'
 import type { ImportOutcome } from '@skydock/scripts'
 import { z } from 'zod'
 import { routingEngine } from './routing'
@@ -58,12 +59,14 @@ const isDirectoryEntry = (entry: FileSystemEntry): entry is FileSystemDirectoryE
 
 const isFileEntry = (entry: FileSystemEntry): entry is FileSystemFileEntry => entry.isFile
 
-type Coming = {
+type Film = {
   what: File | string
   name: string
   size: number
   file?: File
 }
+
+type Coming = Film & { secondLens?: Film }
 
 const importAnswerSchema = z.object({
   ok: z.boolean(),
@@ -125,6 +128,20 @@ const whatIsIn = async (paths: string[]) => {
   }
 }
 
+const withBothLenses = (list: Film[]): Coming[] => {
+  const otherOf = ({ name }: Film) => {
+    const other = otherLensOf(name)
+    return other ? list.find((film) => film.name === other) : undefined
+  }
+  return list.flatMap((film) => {
+    const other = otherOf(film)
+    if (!other) return [film]
+    return isSecondLens(film.name)
+      ? []
+      : [{ ...film, size: film.size + other.size, secondLens: other }]
+  })
+}
+
 const whatIsComing = async (list: Dropped[]): Promise<Coming[]> => {
   const folders = list.flatMap((what) =>
     isFolder(what) && 'folderAt' in what ? [what.folderAt] : []
@@ -134,7 +151,7 @@ const whatIsComing = async (list: Dropped[]): Promise<Coming[]> => {
     folders.length > 0 ? whatIsIn(folders) : Promise.resolve([]),
     ...toRead.map(filesUnder)
   ])
-  return [
+  return withBothLenses([
     ...list.flatMap((what) =>
       !(what instanceof File) && !isFolder(what)
         ? [{ what: what.at, name: what.name, size: what.size, file: what.file }]
@@ -144,7 +161,7 @@ const whatIsComing = async (list: Dropped[]): Promise<Coming[]> => {
     ...[...list.filter((what) => what instanceof File), ...opened.flat()]
       .filter((file) => isDroppable(file.name))
       .map((file) => ({ what: file, name: file.name, size: file.size }))
-  ]
+  ])
 }
 
 const keyFor = (index: number) => `drop-${index}`
@@ -172,8 +189,7 @@ const importFiles = async (list: Coming[], target: string, where: string) => {
     files: list.map(({ name, size }, index) => ({ key: keyFor(index), name, size }))
   })
   for (const [index, coming] of list.entries()) {
-    const { name, size } = coming
-    let { what } = coming
+    const { name, size, secondLens } = coming
     const asked = await fetch(
       `/api/import?${new URLSearchParams({ asks: '1', batch, key: keyFor(index) })}`,
       { method: 'POST' }
@@ -187,28 +203,30 @@ const importFiles = async (list: Coming[], target: string, where: string) => {
       continue
     }
     const watching = { batch, key: keyFor(index), size: String(size) }
-    const send = (sending: File | string) =>
+    const send = (film: File | string, second?: File | string) =>
       fetch(
-        `/api/import?${new URLSearchParams(
-          typeof sending === 'string'
-            ? { target, path: sending, ...watching }
+        `/api/import?${new URLSearchParams({
+          target,
+          ...(typeof film === 'string'
+            ? { path: film, ...(typeof second === 'string' ? { secondLens: second } : {}) }
             : {
-                target,
-                filename: sending.name,
-                lastModified: String(sending.lastModified),
-                ...watching
-              }
-        ).toString()}`,
-        { method: 'POST', ...(typeof sending === 'string' ? {} : { body: sending }) }
+                filename: film.name,
+                lastModified: String(film.lastModified),
+                ...(second ? { secondLensAt: String(film.size) } : {})
+              }),
+          ...watching
+        }).toString()}`,
+        {
+          method: 'POST',
+          ...(typeof film === 'string' ? {} : { body: second ? new Blob([film, second]) : film })
+        }
       )
     try {
-      let res = await send(what)
-      if (res.status === 422 && typeof what === 'string' && coming.file) {
+      let res = await send(coming.what, secondLens?.what)
+      if (res.status === 422 && typeof coming.what === 'string' && coming.file) {
         const refused = importAnswerSchema.safeParse(await res.clone().json())
-        if (refused.success && /not a file this machine can read/.test(refused.data.error ?? '')) {
-          what = coming.file
-          res = await send(what)
-        }
+        if (refused.success && /not a file this machine can read/.test(refused.data.error ?? ''))
+          res = await send(coming.file, secondLens?.file)
       }
       const answer = importAnswerSchema.safeParse(await res.json())
       const said = answer.success ? answer.data : null
