@@ -1,24 +1,8 @@
 import { getOutputDir, transfersFileSchema } from '@skydock/scripts/client'
-import {
-  earlierMontagesDirs,
-  ensureNasSession,
-  forgetLostFiles,
-  flushBoardChanges,
-  getManifestPath,
-  learnStorage,
-  listRemoteFiles,
-  loadManifestAsync,
-  readRecordAsync,
-  uploadingNow,
-  saveManifest,
-  settleListsDir,
-  montagesRemoteDir,
-  messageOf
-} from '@skydock/scripts'
-import type { MontageEntry, MontageLost } from '@skydock/scripts'
-import { keepBackupAsPlace } from '../../../packages/skydock-scripts/src/destinations'
+import { flushBoardChanges, getManifestPath, readRecordAsync, uploadingNow } from '@skydock/scripts'
 import { diskSpace } from '../../../packages/skydock-scripts/src/diskSpace'
-import { lostOnStorage, readMontageIndex } from '../../../packages/skydock-scripts/src/montageIndex'
+import { lookAtStorageSoon, NOT_CONNECTED } from '../../../packages/skydock-scripts/src/storageLook'
+import type { StorageLook } from '../../../packages/skydock-scripts/src/storageLook'
 import { t } from '@lingui/core/macro'
 import { useEffect, useState } from 'react'
 import { Outlet, useNavigation } from 'react-router'
@@ -56,92 +40,19 @@ const shouldRevalidate = ({
     ? defaultShouldRevalidate
     : false
 
-type NasState = { connected: boolean; hostname: string | null; username: string | null }
-
-type StorageLook = Awaited<ReturnType<typeof lookAtStorage>>
-
-const lookAtStorage = async (outputDir: string) => {
-  const manifestPath = getManifestPath(outputDir)
-  let nas: NasState = { connected: false, hostname: null, username: null }
-  let remote: { dirs: string[]; sizes: Record<string, number | null>; at: number } | null = null
-  let storage: {
-    dir: string
-    montages: MontageEntry[]
-    lost: MontageLost
-    problem: string | null
-  } | null = null
-  try {
-    const session = await ensureNasSession()
-    if (!session) return { nas, remote, storage }
-    nas = { connected: true, hostname: session.hostname, username: session.username }
-    let manifest = await loadManifestAsync(manifestPath)
-    if (!manifest) return { nas, remote, storage }
-    if (session.backupFolder && keepBackupAsPlace(manifest, session.backupFolder))
-      await saveManifest(manifestPath, manifest)
-    const settled = (await settleListsDir(manifest)) ?? session
-    remote = await listRemoteFiles(manifest, settled)
-    manifest = (await loadManifestAsync(manifestPath)) ?? manifest
-    const forgotten = await forgetLostFiles(manifest, remote)
-    if (forgotten.length > 0) {
-      await saveManifest(manifestPath, manifest)
-      console.log(`[Board] Forgot ${forgotten.length} file(s) nowhere: ${forgotten.join(', ')}`)
-    }
-    await learnStorage(manifest, settled, remote).catch((e: unknown) => {
-      console.warn(`[Board] The storage's list of what it holds was not written: ${messageOf(e)}`)
-    })
-    const dir = montagesRemoteDir(manifest, settled)
-    if (dir)
-      storage = await readMontageIndex(settled, dir, earlierMontagesDirs(manifest))
-        .then(async (index) => ({
-          dir,
-          montages: index.montages,
-          lost: await lostOnStorage(settled, index.montages),
-          problem: null as string | null
-        }))
-        .catch((e: unknown) => ({
-          dir,
-          montages: [],
-          lost: { folders: [], links: [] },
-          problem: messageOf(e)
-        }))
-  } catch {
-    nas = { connected: false, hostname: null, username: null }
-  }
-  return { nas, remote, storage }
-}
-
-const STORAGE_PATIENCE_MS = 4000
-
-const unreachable: StorageLook = {
-  nas: { connected: false, hostname: null, username: null },
-  remote: null,
-  storage: null
-}
-
-const lookAtStorageSoon = (outputDir: string) =>
-  Promise.race([
-    lookAtStorage(outputDir),
-    new Promise<StorageLook>((resolve) =>
-      setTimeout(() => resolve(unreachable), STORAGE_PATIENCE_MS)
-    )
-  ])
-
 const loader = async (_args: Route.LoaderArgs) => {
   const outputDir = getOutputDir()
   const manifestPath = getManifestPath(outputDir)
   await flushBoardChanges(manifestPath)
-  let record: Awaited<ReturnType<typeof readRecordAsync>> = { manifest: null, unreadable: true }
-  try {
-    record = await readRecordAsync(manifestPath)
-  } catch {}
-  const { manifest, unreadable } = record
+  const { manifest, unreadable } = await readRecordAsync(manifestPath).catch(() => ({
+    manifest: null,
+    unreadable: true
+  }))
   return {
     ...(await boardAnswer(manifest ?? { version: 1, createdAt: '', files: [], groups: [] })),
     disk: await diskSpace(outputDir),
     outputDir,
-    nas: { connected: false, hostname: null, username: null } as NasState,
-    remote: null,
-    storage: null,
+    ...(NOT_CONNECTED as StorageLook),
     storageLook: lookAtStorageSoon(outputDir),
     hasManifest: manifest !== null || unreadable,
     unreadable,
@@ -156,11 +67,9 @@ const Board = ({ loaderData }: Route.ComponentProps) => {
   const asking = loaderData.storageLook
   useEffect(() => {
     let current = true
-    void Promise.resolve(asking)
-      .catch(() => unreachable)
-      .then((answer) => {
-        if (current && answer) setLooked(answer)
-      })
+    void Promise.resolve(asking).then((answer) => {
+      if (current && answer) setLooked(answer)
+    })
     return () => {
       current = false
     }
