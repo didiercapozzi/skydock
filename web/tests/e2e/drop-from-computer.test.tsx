@@ -326,7 +326,9 @@ describe('while a drop is being copied in', () => {
       'GX010001.MP4',
       'GX010002.MP4'
     ])
+    await expect.poll(() => asked).toHaveLength(1)
     finish()
+    await expect.poll(() => asked).toHaveLength(2)
   })
 })
 

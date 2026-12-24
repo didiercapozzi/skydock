@@ -59,6 +59,9 @@ const Watching = () => {
 const player = () => document.querySelector('video')!
 const picture = () => document.querySelector('img')!
 
+const loadsNothing = () =>
+  player().addEventListener('error', (e) => e.stopImmediatePropagation(), true)
+
 describe('seeing it full screen', () => {
   test('opens on the small copy when there is one, and goes back to it on Escape', async () => {
     const { unmount } = await render(createElement(Drawer, { proxy: PROXY }))
@@ -79,6 +82,7 @@ describe('seeing it full screen', () => {
 
   test('is switched to the original quality and back from the screen', async () => {
     const { unmount } = await render(createElement(Drawer, { proxy: PROXY }))
+    loadsNothing()
     await userEvent.click(page.getByRole('button', { name: '⛶ Full screen' }))
     await expect.element(page.getByRole('button', { name: 'Original' })).toBeVisible()
 
@@ -103,6 +107,7 @@ describe('seeing it full screen', () => {
 
   test('is switched to the original quality and back without leaving the preview', async () => {
     const { unmount } = await render(createElement(Drawer, { proxy: PROXY }))
+    loadsNothing()
     expect(player().hasAttribute('controls')).toBe(false)
 
     await userEvent.click(page.getByRole('button', { name: 'Original' }))

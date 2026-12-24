@@ -74,7 +74,8 @@ const useFilmPlayer = (edit: FilmEdit, sources: Map<string, EditSource>) => {
   const [playing, setPlaying] = useState(false)
   const [front, setFront] = useState(0)
   const [stirred, stir] = useReducer((times: number) => times + 1, 0)
-  const [under, over] = [useRef<HTMLVideoElement>(null), useRef<HTMLVideoElement>(null)]
+  const under = useRef<HTMLVideoElement>(null)
+  const over = useRef<HTMLVideoElement>(null)
   const decks = [under, over]
   const waits = useRef<number | null>(null)
 

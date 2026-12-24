@@ -52,10 +52,11 @@ export default defineConfig({
     lingui(),
     linguiMacros,
     babel({
-      filter: /\.[jt]sx?$/,
+      include: /\.tsx?$/,
+      exclude: /node_modules/,
       babelConfig: {
         presets: ['@babel/preset-typescript'],
-        plugins: [['babel-plugin-react-compiler', {}]]
+        plugins: ['babel-plugin-react-compiler']
       }
     })
   ]
