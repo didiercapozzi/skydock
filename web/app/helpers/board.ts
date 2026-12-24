@@ -1,6 +1,11 @@
 import { folderOfUpload, isVideoFile, lostOf, ORIGINAL_MISSING } from '@skydock/scripts/client'
-import type { BoardAnswer, LiveEvent, ManifestFile, ManifestGroup } from '@skydock/scripts'
-import type { StorageLook } from '../../../packages/skydock-scripts/src/storageLook'
+import type {
+  BoardAnswer,
+  LiveEvent,
+  ManifestFile,
+  ManifestGroup,
+  StorageLook
+} from '@skydock/scripts'
 import type { ActionData } from '../routes/manifest/args'
 
 type Board = Required<

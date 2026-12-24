@@ -14,17 +14,13 @@ import { stopIfUploadCancelled, stopSignal, UploadCancelled } from './uploading'
 import { mapWithLimit, withRetry } from './utils'
 import {
   dsmFileMd5,
-  dsmLogin,
   dsmRequestUrl,
   dsmResponseSchema,
   dsmCopyMove,
   dsmRenameFile,
-  dsmValidateSession,
   ensureShareLink,
-  listNasFiles,
-  loginWithSession
+  listNasFiles
 } from './nas'
-import type { DsmConfig } from './nas'
 
 type Jump = { localDir: string; remoteDir: string; files?: string[]; share?: boolean }
 
@@ -328,20 +324,9 @@ const refuseTaken = (taken: PlannedFile[], onPlan: Hears['onPlan']) => {
 }
 
 const publishJumps = async (
-  {
-    jumps,
-    origins,
-    configDir,
-    ...login
-  }: DsmConfig & { jumps: Jump[]; origins?: Origins; configDir?: string },
+  { host, sid, jumps, origins }: { host: string; sid: string; jumps: Jump[]; origins?: Origins },
   { onCheck, onPlan, onProgress, onLanded }: Hears = {}
 ) => {
-  const { host } = login
-  const sid = await loginWithSession(
-    login,
-    { login: dsmLogin, validate: dsmValidateSession },
-    configDir
-  )
   const looked = await mapWithLimit(jumps, 1, async (jump) => {
     stopIfUploadCancelled()
     const plan = await planUpload({ ...jump, host, sid, onCheck, origins })

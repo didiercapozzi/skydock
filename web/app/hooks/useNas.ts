@@ -1,23 +1,21 @@
 import { t } from '@lingui/core/macro'
-import { z } from 'zod'
-import { remoteListingSchema } from '@skydock/scripts/client'
-import type { StorageLook } from '../../../packages/skydock-scripts/src/storageLook'
+import { useEffect, useEffectEvent } from 'react'
+import { remoteListingSchema, storageLookSchema } from '@skydock/scripts/client'
+import type { StorageLook } from '@skydock/scripts'
 import { refusalSchema } from '../../../packages/ui/forms'
 import type { Refusal } from '../../../packages/ui/forms'
 import { useSafeFetcher } from '../helpers/routing'
 
-const connectionSchema = z.object({
-  connected: z.boolean(),
-  hostname: z.string().nullable().default(null),
-  username: z.string().nullable().default(null)
-})
+const connectionSchema = storageLookSchema.shape.nas.unwrap()
 
 const useNas = (
-  { nas, remote }: Partial<StorageLook>,
-  hearStorage: (seen: Partial<StorageLook>) => void
+  { nas, remote }: StorageLook,
+  hearStorage: (seen: StorageLook) => void,
+  firstLook?: Promise<StorageLook>
 ) => {
   const connections = useSafeFetcher('/api/nas')
   const checks = useSafeFetcher('/api/remote-files')
+  const looks = useSafeFetcher('/api/storage-look')
 
   const ask = async (asked: Parameters<typeof connections.submit>[0]): Promise<Refusal | null> => {
     const answer = await connections.submit(asked)
@@ -36,6 +34,19 @@ const useNas = (
     const listing = remoteListingSchema.safeParse(await checks.load()).data
     if (listing) hearStorage({ remote: listing })
   }
+
+  const hearFirst = useEffectEvent(async (seen: StorageLook) =>
+    hearStorage(seen.nas ? seen : (storageLookSchema.safeParse(await looks.load()).data ?? {}))
+  )
+  useEffect(() => {
+    let current = true
+    void Promise.resolve(firstLook).then((seen) => {
+      if (current && seen) void hearFirst(seen)
+    })
+    return () => {
+      current = false
+    }
+  }, [firstLook])
 
   return {
     asked: nas !== undefined,

@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro'
-import type { BusyScope } from '@skydock/scripts'
+import type { BusyScope, StorageLook } from '@skydock/scripts'
 import {
   boardAnswerSchema,
   busyAmong,
@@ -10,7 +10,6 @@ import {
 import type { Work } from '@skydock/scripts/client'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { refusalOf } from '../../../packages/ui/forms'
-import type { StorageLook } from '../../../packages/skydock-scripts/src/storageLook'
 import { NOTHING, withAnswer, withEdits, withEvent, withoutDeadLinks } from '../helpers/board'
 import type { Board, Edits, Told } from '../helpers/board'
 import { importFiles, whatIsComing } from '../helpers/import'
@@ -25,7 +24,6 @@ import { useLiveProgress } from './useLiveProgress'
 
 type Loaded = Told & {
   unreadable: boolean
-  storageLook?: Promise<StorageLook>
 }
 
 type Uploading = Pick<Job, 'type' | 'label' | 'groupIds' | 'destinations'>
@@ -170,7 +168,7 @@ const useBoardState = (loaded: Loaded) => {
     })
   }
 
-  const hearStorage = ({ changed, ...seen }: Partial<StorageLook>) => {
+  const hearStorage = ({ changed, ...seen }: StorageLook) => {
     setTold((now) => withAnswer(now, { ...now, ...seen }))
     if (changed) void look({ intent: 'look-at-board' })
   }
@@ -209,18 +207,6 @@ const useBoardState = (loaded: Loaded) => {
     peers.current = channel
     return () => channel.close()
   }, [])
-
-  const seeStorage = useEffectEvent(hearStorage)
-  const { storageLook } = loaded
-  useEffect(() => {
-    let current = true
-    void Promise.resolve(storageLook).then((seen) => {
-      if (current && seen) seeStorage(seen)
-    })
-    return () => {
-      current = false
-    }
-  }, [storageLook])
 
   const busyWith = (scope: BusyScope, among?: Work['type'][]) => busyAmong(works, scope, among)
   const processingOf = (scope: BusyScope) =>

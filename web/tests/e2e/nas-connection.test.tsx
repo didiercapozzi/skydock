@@ -50,6 +50,24 @@ describe('connecting to the storage', () => {
   })
 })
 
+describe('a storage slow to answer when the board opens', () => {
+  test('is waited for, and never said to be disconnected meanwhile', async () => {
+    let answers = (_: unknown) => {}
+    const Stub = createRoutesStub([
+      boardRoute(() => ({ ...emptyBoard, nas: undefined, storageLook: Promise.resolve({}) })),
+      { path: '/api/manifest', action: async () => ({ ok: true }) },
+      { path: '/api/storage-look', loader: () => new Promise((resolve) => (answers = resolve)) }
+    ])
+    await render(createElement(Stub, { initialEntries: ['/'] }))
+    await expect.element(page.getByRole('button', { name: 'Checking the storage…' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Connect the storage' })).not.toBeInTheDocument()
+
+    answers({ nas: { connected: true, hostname: 'https://nas.local:5001', username: 'admin' } })
+
+    await expect.element(page.getByTitle(/^Connected to/)).toBeVisible()
+  })
+})
+
 describe('once the storage is connected', () => {
   const login = async (nas: (body: Record<string, unknown>) => unknown) => {
     const Stub = createRoutesStub([

@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from 'node:timers/promises'
+import type { StorageLook } from './boardAnswer'
 import { keepBackupAsPlace } from './destinations'
 import { forgetLostFiles } from './forgetLost'
 import { messageOf } from './lib/words'
@@ -9,8 +11,6 @@ import { learnStorage, settleListsDir } from './originIndex'
 import type { Manifest } from './types'
 import { earlierMontagesDirs, listRemoteFiles, montagesRemoteDir } from './upload'
 import { getManifestPath } from './utils'
-
-const NOT_CONNECTED = { nas: { connected: false, hostname: null, username: null } }
 
 const montagesThere = async (session: NasSession, board: Manifest) => {
   const dir = montagesRemoteDir(board, session)
@@ -24,14 +24,11 @@ const montagesThere = async (session: NasSession, board: Manifest) => {
   }
 }
 
-const lookAtStorage = async (outputDir: string) => {
-  const session = await ensureNasSession()
-  if (!session) return NOT_CONNECTED
-  const { hostname, username, backupFolder } = session
-  const nas = { connected: true, hostname, username }
+const lookWith = async (session: NasSession, outputDir: string) => {
   const manifestPath = getManifestPath(outputDir)
-  if (!(await loadManifestAsync(manifestPath))) return { nas }
+  if (!(await loadManifestAsync(manifestPath))) return {}
 
+  const { backupFolder } = session
   const { board: before, answer: placed } = await changeBoard(
     manifestPath,
     (board) => backupFolder !== undefined && keepBackupAsPlace(board, backupFolder)
@@ -47,27 +44,26 @@ const lookAtStorage = async (outputDir: string) => {
     console.warn(`[Board] The storage's list of what it holds was not written: ${messageOf(e)}`)
   })
   return {
-    nas,
     remote,
     storage: await montagesThere(settled, board),
     changed: placed || forgotten.length > 0
   }
 }
 
-type StorageLook = {
-  nas: { connected: boolean; hostname: string | null; username: string | null }
-  remote?: Awaited<ReturnType<typeof listRemoteFiles>> | null
-  storage?: Awaited<ReturnType<typeof montagesThere>>
-  changed?: boolean
+const lookAtStorage = async (outputDir: string): Promise<StorageLook> => {
+  const session = await ensureNasSession()
+  if (!session) return { nas: { connected: false, hostname: null, username: null } }
+  const { hostname, username } = session
+  const seen = await lookWith(session, outputDir).catch((e: unknown) => {
+    console.warn(`[Board] What the storage holds could not be looked at: ${messageOf(e)}`)
+    return {}
+  })
+  return { nas: { connected: true, hostname, username }, ...seen }
 }
 
 const PATIENCE_MS = 4000
 
-const lookAtStorageSoon = (outputDir: string): Promise<StorageLook> =>
-  Promise.race([
-    lookAtStorage(outputDir).catch(() => NOT_CONNECTED),
-    new Promise<StorageLook>((resolve) => setTimeout(() => resolve(NOT_CONNECTED), PATIENCE_MS))
-  ])
+const lookAtStorageSoon = (outputDir: string, patience = PATIENCE_MS): Promise<StorageLook> =>
+  Promise.race([lookAtStorage(outputDir), sleep(patience, {})])
 
-export { lookAtStorageSoon }
-export type { StorageLook }
+export { lookAtStorage, lookAtStorageSoon }

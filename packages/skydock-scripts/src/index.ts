@@ -5,6 +5,7 @@ import type {
   OutputFact,
   ProxyFact,
   ScanResult,
+  StorageLook,
   MontageFact
 } from './boardAnswer'
 import {
@@ -370,6 +371,7 @@ export type {
   RemoteListing,
   Rotation,
   ScanResult,
+  StorageLook,
   StatusContext,
   MontageEntry,
   MontageLost,

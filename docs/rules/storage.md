@@ -4,7 +4,10 @@
 
 **Connecting.** The storage is reached with a hostname, username and password, entered once. The
 session is kept and renews itself from the stored password when it expires. The password is kept
-encrypted and the plain one is never written down. Asking to upload while disconnected opens the login.
+encrypted, and the plain one is never written down nor shown in what is said when the storage does not
+answer. Asking to upload while disconnected opens the login. A storage slow to answer when the board
+opens is waited for, the header saying that it is being checked, and is called disconnected only once
+it has not answered.
 An account with 2-step verification is asked for its code when the storage wants it, in the same
 login, with what was already typed kept. Logging in with the code has the storage trust this machine,
 so the session goes on renewing itself without a code, as for any account. Logging in again after the

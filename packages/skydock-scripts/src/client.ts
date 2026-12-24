@@ -1,4 +1,9 @@
-export { boardAnswerSchema, cameraCopiedSchema, remoteListingSchema } from './boardAnswer'
+export {
+  boardAnswerSchema,
+  cameraCopiedSchema,
+  remoteListingSchema,
+  storageLookSchema
+} from './boardAnswer'
 export { busyAmong, workOf } from './busyScope'
 export type { Busy, BusyScope, Work } from './busyScope'
 export { groupableCount, offGap, startOfFiles } from './clustering'

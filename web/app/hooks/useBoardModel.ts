@@ -13,7 +13,8 @@ import type {
   Destination,
   ManifestFile,
   ManifestGroup,
-  SendPlan
+  SendPlan,
+  StorageLook
 } from '@skydock/scripts'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useNavigate, useOutletContext, useParams } from 'react-router'
@@ -47,8 +48,12 @@ const FLASH_MS = 1800
 
 const useBoardModel = ({
   outputDir,
+  storageLook,
   ...loaded
-}: Parameters<typeof useBoardState>[0] & { outputDir: string }) => {
+}: Parameters<typeof useBoardState>[0] & {
+  outputDir: string
+  storageLook?: Promise<StorageLook>
+}) => {
   setOutputRoot(outputDir)
   const [dialog, setDialog] = useState<BoardDialog>(null)
   const [transfersShown, setTransfersShown] = useState(0)
@@ -56,7 +61,7 @@ const useBoardModel = ({
   const [flashPlace, setFlashPlace] = useState<string | null>(null)
   const board = useBoardState(loaded)
   const { groups, looseFiles, destinations, uploading, setNote, setProblem, save, send } = board
-  const nas = useNas(board, board.hearStorage)
+  const nas = useNas(board, board.hearStorage, storageLook)
   const sendPlan = useSendPlan()
   const view = useFileView()
   const place = placeFromParams(useParams())

@@ -3,6 +3,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { action } from '../../app/routes/api.nas'
+import { loader as look } from '../../app/routes/api.storage-look'
 import { createTmpDir, jsonResponse, stubFetch } from './fixtures'
 
 describe('connecting to the storage', () => {
@@ -240,13 +241,8 @@ describe('connecting to the storage', () => {
     stubFetch(() => {
       throw new Error('network down')
     })
-    const statusReq = new Request('http://localhost/api/nas', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ intent: 'status' })
-    })
-    const statusRes = (await action({ request: statusReq })) as unknown as Record<string, unknown>
-    expect((statusRes as { connected?: boolean }).connected).toBe(false)
+    const seen = (await look().then((res) => res.json())) as { nas?: { connected: boolean } }
+    expect(seen.nas?.connected).toBe(false)
     expect(loadSessionFile()).not.toBeNull()
   })
 

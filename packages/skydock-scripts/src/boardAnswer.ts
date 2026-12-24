@@ -30,6 +30,24 @@ const remoteListingSchema = z.object({
   at: z.number()
 })
 
+const montagesThereSchema = z.object({
+  montages: z.array(montageEntrySchema),
+  lost: montageLostSchema
+})
+
+const storageLookSchema = z.object({
+  nas: z
+    .object({
+      connected: z.boolean(),
+      hostname: z.string().nullable().default(null),
+      username: z.string().nullable().default(null)
+    })
+    .optional(),
+  remote: remoteListingSchema.nullish(),
+  storage: montagesThereSchema.nullish(),
+  changed: z.boolean().optional()
+})
+
 const scanResultSchema = z.object({
   added: z.number(),
   removed: z.number(),
@@ -67,7 +85,7 @@ const boardAnswerSchema = z.object({
   freedPlace: z
     .object({ place: z.string(), bytes: z.number(), files: z.number(), kept: z.number() })
     .optional(),
-  storage: z.object({ montages: z.array(montageEntrySchema), lost: montageLostSchema }).optional(),
+  storage: montagesThereSchema.optional(),
   storageProblem: z.string().optional(),
   cameraCopied: cameraCopiedSchema.optional(),
   reset: z
@@ -88,12 +106,22 @@ type OutputFact = z.infer<typeof outputFactSchema>
 type ProxyFact = z.infer<typeof proxyFactSchema>
 type ScanResult = z.infer<typeof scanResultSchema>
 type MontageFact = z.infer<typeof montageFactSchema>
+type StorageLook = z.infer<typeof storageLookSchema>
 
 export {
   boardAnswerSchema,
   cameraCopiedSchema,
   proxyFactSchema,
   montageFactSchema,
-  remoteListingSchema
+  remoteListingSchema,
+  storageLookSchema
 }
-export type { BoardAnswer, CameraCopied, OutputFact, ProxyFact, ScanResult, MontageFact }
+export type {
+  BoardAnswer,
+  CameraCopied,
+  MontageFact,
+  OutputFact,
+  ProxyFact,
+  ScanResult,
+  StorageLook
+}

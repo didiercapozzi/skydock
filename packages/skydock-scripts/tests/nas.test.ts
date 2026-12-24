@@ -13,6 +13,7 @@ import {
   saveNasSession
 } from '../src/nas'
 import type { DsmConfig } from '../src/nas'
+import { lookAtStorageSoon } from '../src/storageLook'
 
 let tmpDir: string
 
@@ -67,6 +68,29 @@ describe('the storage session', () => {
       loginWithSession({ ...club, host: 'https://new-nas.local' }, dsm, tmpDir)
     ).resolves.toBe('new-sid')
     expect((await loadNasSession(tmpDir))?.hostname).toBe('https://new-nas.local')
+  })
+})
+
+describe('a login that fails', () => {
+  it('never shows the password in what it says went wrong', async () => {
+    stubFetch(() => new Response('<html>Bad Gateway</html>', { status: 502 }))
+
+    const failed = await dsmLogin({ ...club, password: 'hunter2' }).catch((e: unknown) => String(e))
+
+    expect(failed).toContain('502')
+    expect(failed).not.toContain('hunter2')
+  })
+})
+
+describe('a board opened while the storage is slow to answer', () => {
+  it('is told nothing of the storage yet, rather than that it is not connected', async () => {
+    const env = process.env.SKYDOCK_CONFIG_DIR
+    process.env.SKYDOCK_CONFIG_DIR = tmpDir
+    await saveNasSession({ hostname: 'https://nas.local', username: 'u', sessionId: 'sid' }, tmpDir)
+    stubFetch(() => new Promise<Response>(() => {}))
+
+    expect(await lookAtStorageSoon(tmpDir, 20)).toEqual({})
+    process.env.SKYDOCK_CONFIG_DIR = env
   })
 })
 

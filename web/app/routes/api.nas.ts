@@ -2,9 +2,7 @@ import {
   clearNasSession,
   dsmCreateFolder,
   dsmListFolder,
-  dsmLogin,
   dsmLogout,
-  dsmValidateSession,
   ensureNasSession,
   loadNasSession,
   loginWithSession,
@@ -15,7 +13,7 @@ import { z } from 'zod'
 import { createValidatedFormAction, refuse } from '../../../packages/ui/forms/server'
 
 const actionArgs = z.object({
-  intent: z.enum(['status', 'connect', 'disconnect', 'list-folder', 'create-folder']),
+  intent: z.enum(['connect', 'disconnect', 'list-folder', 'create-folder']),
   host: z.string().optional(),
   user: z.string().optional(),
   password: z.string().optional(),
@@ -31,20 +29,9 @@ const connected = async () =>
 const action = createValidatedFormAction()({
   schema: actionArgs,
   handler: async ({ data: { intent, host, user, password, otp, path, name } }) => {
-    if (intent === 'status') {
-      const session = await ensureNasSession()
-      if (session)
-        return { connected: true, hostname: session.hostname, username: session.username }
-      const needsRelogin = Boolean((await loadNasSession())?.encPasswd)
-      return { connected: false, ...(needsRelogin ? { needsRelogin } : {}) }
-    }
-
     if (intent === 'connect') {
       if (!host || !user || !password) refuse('Host, username, and password are required.')
-      await loginWithSession(
-        { host, user, password, otp: otp || undefined },
-        { login: dsmLogin, validate: dsmValidateSession }
-      ).catch((e) =>
+      await loginWithSession({ host, user, password, otp }).catch((e) =>
         needsCode(e)
           ? refuse(
               otp
@@ -59,7 +46,7 @@ const action = createValidatedFormAction()({
 
     if (intent === 'disconnect') {
       const session = await loadNasSession()
-      if (session) await dsmLogout(session.hostname, session.sessionId).catch(() => undefined)
+      if (session) await dsmLogout(session.hostname, session.sessionId)
       await clearNasSession()
       return { connected: false }
     }

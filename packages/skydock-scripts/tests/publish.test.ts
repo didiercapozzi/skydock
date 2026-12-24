@@ -4,7 +4,7 @@ import * as fs from 'node:fs'
 import * as http from 'node:http'
 import { createHash } from 'node:crypto'
 import * as path from 'node:path'
-import { dsmLogin, saveNasSession } from '../src/nas'
+import { dsmLogin, loginWithSession, saveNasSession } from '../src/nas'
 import { binFor, publishJumps } from '../src/publish'
 import {
   createTmpDir,
@@ -78,15 +78,18 @@ const storageAnswers = (
     return jsonResponse({ success: true })
   })
 
-type Asked = Omit<Parameters<typeof publishJumps>[0], 'jumps'> &
-  Parameters<typeof publishJumps>[0]['jumps'][number]
+type Asked = Parameters<typeof loginWithSession>[0] &
+  Pick<Parameters<typeof publishJumps>[0], 'origins'> &
+  Parameters<typeof publishJumps>[0]['jumps'][number] & { configDir?: string }
 
 const publishJump = async (
-  { localDir, remoteDir, files, share, ...to }: Asked,
+  { localDir, remoteDir, files, share, origins, configDir, ...login }: Asked,
   handlers?: Parameters<typeof publishJumps>[1]
 ) => {
+  const { host } = login
+  const sid = await loginWithSession(login, undefined, configDir)
   const jumps = [{ localDir, remoteDir, files, share }]
-  const { published, storage } = await publishJumps({ ...to, jumps }, handlers)
+  const { published, storage } = await publishJumps({ host, sid, jumps, origins }, handlers)
   return { ...published[0]!, ...storage }
 }
 

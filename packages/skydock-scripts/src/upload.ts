@@ -234,8 +234,7 @@ const uploadTargets = async ({
   const { published, storage } = await publishJumps(
     {
       host: session.hostname,
-      user: session.username,
-      password: '',
+      sid: session.sessionId,
       jumps,
       origins: { index, of: (localPath) => origins.get(localPath) }
     },
