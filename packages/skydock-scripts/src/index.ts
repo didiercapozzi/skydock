@@ -1,48 +1,28 @@
-import { boardAnswerSchema } from './boardAnswer'
-import type {
+export type {
   BoardAnswer,
   CameraCopied,
+  MontageFact,
   OutputFact,
   ProxyFact,
   ScanResult,
-  StorageLook,
-  MontageFact
+  StorageLook
 } from './boardAnswer'
-import {
-  groupableCount,
-  offGap,
-  regroupLooseFiles,
-  retimeFile,
-  shiftFiles,
-  gatherFilesAt,
-  shiftGroupTo,
-  startOfFiles
-} from './clustering'
-import { copiesOwed, fileChanged, fileStatus, uploadGate } from './fileStatus'
-import type { FileStatus, RemoteListing, StatusContext } from './fileStatus'
-import { forgetLostFiles } from './forgetLost'
-import { editsOf, sameEdits } from './boardChange'
-import { idsInJumps } from './boardFiles'
-import { busyWith, busyWithFiles, jumpsOfMontage } from './busy'
-import type { Busy, BusyScope } from './busyScope'
-import { learnStorage, settleListsDir } from './originIndex'
-import { freeablePlace } from './freeable'
-import { saveUploadedFiles } from './lib/fs'
-import { jsonText } from './lib/json'
-import { idsOf, messageOf } from './lib/words'
-import {
-  containCrop,
-  cropToPixels,
-  fitRatio,
-  isQuarterTurn,
-  isWholeFrame,
-  sameFrame,
-  turnBy,
-  turnedSize,
-  withRatio
-} from './frameCrop'
-import { nowSeconds } from './lib/clock'
-import {
+export { editsOf, sameEdits } from './boardChange'
+export { idsInJumps } from './boardFiles'
+export { busyWith, busyWithFiles, jumpsOfMontage } from './busy'
+export type { Busy, BusyScope } from './busyScope'
+export { gatherFilesAt, regroupLooseFiles, retimeFile, shiftGroupTo } from './clustering'
+export { isMontage } from './filed'
+export { copiesOwed, fileStatus, uploadGate } from './fileStatus'
+export type { FileStatus, RemoteListing, StatusContext } from './fileStatus'
+export { freeablePlace } from './freeable'
+export { jumpTrack } from './jumpTrack'
+export { nowSeconds } from './lib/clock'
+export { saveUploadedFiles } from './lib/fs'
+export { idsOf, messageOf } from './lib/words'
+export { inJob, job, jobsUnderWay, publish, subscribe } from './live'
+export type { JobRow, LiveEvent } from './live'
+export {
   changeBoard,
   flushAllBoardChanges,
   flushBoardChanges,
@@ -52,87 +32,39 @@ import {
   saveManifest,
   statProcessedOutputs
 } from './manifest'
-import {
+export { tellBoard, watchBoard } from './manifestWatch'
+export { MOMENTS } from './moments'
+export type { Moment } from './moments'
+export { isNamedMontage, statMontageArtifacts } from './montageArtifacts'
+export { folderOfUpload } from './montageIndex'
+export type { MontageProgress, MontageStep } from './montageSteps'
+export { watchMontages } from './montageWatch'
+export {
   clearNasSession,
   dsmCreateFolder,
   dsmListFolder,
-  dsmLogin,
   dsmLogout,
-  dsmValidateSession,
-  createShareLink,
   ensureNasSession,
   listShareLinks,
   liveShareLinks,
   loadNasSession,
   loginWithSession,
-  needsCode,
-  removeShareLink,
-  shareLinkFor
+  needsCode
 } from './nas'
-import {
-  DEFAULT_TEMPLATE,
-  DEFAULT_TEMPLATES,
-  EMAIL_VARIABLES,
-  fillEmailTemplate,
-  kickerOf,
-  markVariables,
-  variablesOf,
-  asEmailHtml,
-  gmailComposeUrl,
-  htmlOfText,
-  mailtoUrl,
-  renderPassengerEmail
-} from './passengerEmail'
-import type { EmailFacts, EmailLanguage, EmailTemplate, EmailVariable } from './passengerEmail'
-import { inJob, job, jobsUnderWay, liveEventSchema, mergeRow, publish, subscribe } from './live'
-import type { JobRow, LiveEvent } from './live'
-import { lastSegment, parentOf } from './paths'
-import { cancelProcessing, getGroupProcessedDir, processJumps } from './process'
-import { cutFrom, jumpTrim } from './jumpMoments'
-import { MOMENTS } from './moments'
-import type { Moment } from './moments'
-import { jumpTrack } from './jumpTrack'
-import { ORIGINAL_MISSING, statProxies } from './proxy'
-import { waitingForProxy } from './proxyWait'
-import { rememberOutputDir, resolveOutputDir } from './settings'
-import { stopTools } from './tools'
-import { scanMedia } from './scan'
-import {
-  filmNameOf,
-  isNamedMontage,
-  montageArtifacts,
-  sameEditedGroup,
-  statMontageArtifacts
-} from './montageArtifacts'
-import {
-  DEFAULT_PLAN,
-  itemsFrom,
-  PARTS,
-  planOf,
-  projectFolderOf,
-  slugOf,
-  stemOf,
-  zipNameOf
-} from './sending'
-import type { PartFile, SendItem } from './sending'
-import { watchMontages } from './montageWatch'
-import { tellBoard, watchBoard } from './manifestWatch'
-import { furthestBehind, montageSteps } from './montageSteps'
-import type { MontageProgress, MontageStep } from './montageSteps'
-import { folderOfUpload } from './montageIndex'
-import { lostOf } from './montageEntry'
-import type { MontageEntry, MontageLost } from './montageEntry'
-import {
-  destinationSchema,
-  sendPlanSchema,
-  jumpTrackSchema,
-  manifestFileSchema,
-  manifestGroupSchema
-} from './types'
-import type {
+export { DEFAULT_TEMPLATE } from './passengerEmail'
+export type { EmailFacts, EmailLanguage, EmailTemplate, EmailVariable } from './passengerEmail'
+export { parentOf } from './paths'
+export { cancelProcessing, getGroupProcessedDir, processJumps } from './process'
+export { statProxies } from './proxy'
+export { scanMedia } from './scan'
+export { DEFAULT_PLAN, planOf, stemOf } from './sending'
+export type { PartFile, SendItem } from './sending'
+export { rememberOutputDir, resolveOutputDir } from './settings'
+export { stopTools } from './tools'
+export { clearTransfers, readTransfers, recordTransfer, removeTransfer } from './transfers'
+export type { Transfer } from './transfers'
+export type {
   Destination,
-  SendPart,
-  SendPlan,
   FrameCrop,
   JumpMoments,
   JumpTrack,
@@ -140,236 +72,23 @@ import type {
   ManifestFile,
   ManifestGroup,
   ManifestPassenger,
-  Rotation
+  Rotation,
+  SendPart,
+  SendPlan
 } from './types'
-import {
-  goneFromStorage,
-  goneSent,
+export {
+  earlierMontagesDirs,
   groupsInScope,
   listRemoteFiles,
-  earlierMontagesDirs,
   montagesRemoteDir,
   uploadScope
 } from './upload'
-import {
-  clearTransfers,
-  removeTransfer,
-  readTransfers,
-  recordTransfer,
-  transfersFileSchema
-} from './transfers'
-import type { Transfer, TransferItem } from './transfers'
-import {
+export {
   cancelUploading,
   runUpload,
   UploadCancelled,
   uploadingNow,
   whenUploaded
 } from './uploading'
-import { ffmpegPath, getManifestPath, getOutputDir, isoDay, isVideoFile } from './utils'
-import {
-  buildPassengerFolder,
-  hasCompletePassenger,
-  mergeGroups,
-  MONTAGES_FOLDER,
-  montageCalled,
-  passengerFrom,
-  passengerName,
-  passengerOf
-} from './workspace'
-import { isFiled, isMontage } from './filed'
-
-export {
-  idsInJumps,
-  sameEdits,
-  editsOf,
-  clearTransfers,
-  removeTransfer,
-  readTransfers,
-  recordTransfer,
-  transfersFileSchema,
-  busyWith,
-  busyWithFiles,
-  jumpsOfMontage,
-  jobsUnderWay,
-  DEFAULT_TEMPLATE,
-  DEFAULT_TEMPLATES,
-  EMAIL_VARIABLES,
-  fillEmailTemplate,
-  kickerOf,
-  markVariables,
-  variablesOf,
-  asEmailHtml,
-  htmlOfText,
-  cancelUploading,
-  runUpload,
-  UploadCancelled,
-  uploadingNow,
-  whenUploaded,
-  cutFrom,
-  jumpTrim,
-  jumpTrack,
-  rememberOutputDir,
-  stopTools,
-  resolveOutputDir,
-  freeablePlace,
-  jsonText,
-  idsOf,
-  messageOf,
-  startOfFiles,
-  watchMontages,
-  tellBoard,
-  watchBoard,
-  inJob,
-  job,
-  liveEventSchema,
-  mergeRow,
-  publish,
-  subscribe,
-  furthestBehind,
-  isFiled,
-  isMontage,
-  folderOfUpload,
-  montageSteps,
-  sendPlanSchema,
-  DEFAULT_PLAN,
-  itemsFrom,
-  PARTS,
-  planOf,
-  projectFolderOf,
-  slugOf,
-  stemOf,
-  zipNameOf,
-  boardAnswerSchema,
-  buildPassengerFolder,
-  clearNasSession,
-  containCrop,
-  createShareLink,
-  cropToPixels,
-  destinationSchema,
-  dsmCreateFolder,
-  dsmListFolder,
-  dsmLogin,
-  dsmLogout,
-  dsmValidateSession,
-  ensureNasSession,
-  copiesOwed,
-  fileChanged,
-  fileStatus,
-  filmNameOf,
-  fitRatio,
-  forgetLostFiles,
-  getGroupProcessedDir,
-  ffmpegPath,
-  getManifestPath,
-  getOutputDir,
-  gmailComposeUrl,
-  goneFromStorage,
-  goneSent,
-  groupsInScope,
-  hasCompletePassenger,
-  saveUploadedFiles,
-  montageArtifacts,
-  isoDay,
-  isQuarterTurn,
-  isNamedMontage,
-  isVideoFile,
-  isWholeFrame,
-  sameFrame,
-  lastSegment,
-  learnStorage,
-  settleListsDir,
-  listShareLinks,
-  liveShareLinks,
-  listRemoteFiles,
-  loadManifestAsync,
-  readRecordAsync,
-  changeBoard,
-  openBoard,
-  nowSeconds,
-  flushAllBoardChanges,
-  flushBoardChanges,
-  lostOf,
-  loadNasSession,
-  loginWithSession,
-  needsCode,
-  mailtoUrl,
-  jumpTrackSchema,
-  manifestFileSchema,
-  manifestGroupSchema,
-  mergeGroups,
-  montageCalled,
-  MOMENTS,
-  parentOf,
-  passengerFrom,
-  passengerName,
-  MONTAGES_FOLDER,
-  passengerOf,
-  cancelProcessing,
-  processJumps,
-  groupableCount,
-  regroupLooseFiles,
-  removeShareLink,
-  renderPassengerEmail,
-  sameEditedGroup,
-  saveManifest,
-  scanMedia,
-  shareLinkFor,
-  offGap,
-  retimeFile,
-  shiftFiles,
-  gatherFilesAt,
-  shiftGroupTo,
-  statProcessedOutputs,
-  ORIGINAL_MISSING,
-  statProxies,
-  waitingForProxy,
-  statMontageArtifacts,
-  earlierMontagesDirs,
-  montagesRemoteDir,
-  turnBy,
-  turnedSize,
-  uploadGate,
-  uploadScope,
-  withRatio
-}
-export type {
-  Busy,
-  BusyScope,
-  Transfer,
-  TransferItem,
-  EmailFacts,
-  EmailLanguage,
-  EmailTemplate,
-  EmailVariable,
-  JobRow,
-  LiveEvent,
-  MontageProgress,
-  MontageStep,
-  PartFile,
-  SendItem,
-  SendPart,
-  SendPlan,
-  BoardAnswer,
-  Destination,
-  FileStatus,
-  FrameCrop,
-  CameraCopied,
-  JumpMoments,
-  JumpTrack,
-  Manifest,
-  ManifestFile,
-  ManifestGroup,
-  ManifestPassenger,
-  Moment,
-  OutputFact,
-  ProxyFact,
-  RemoteListing,
-  Rotation,
-  ScanResult,
-  StorageLook,
-  StatusContext,
-  MontageEntry,
-  MontageLost,
-  MontageFact
-}
+export { ffmpegPath, getManifestPath, getOutputDir, isVideoFile } from './utils'
+export { montageCalled, passengerName, passengerOf } from './workspace'

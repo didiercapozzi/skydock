@@ -58,18 +58,11 @@ const getManifestPath = (outputDir?: string) =>
 
 const getStatusDir = (outputDir?: string) => path.join(outputDir || getOutputDir(), '.status')
 
-const getConfigDir = () =>
-  (typeof process !== 'undefined' && process.env?.SKYDOCK_CONFIG_DIR) || '/workspace/config'
+const getConfigDir = () => process.env.SKYDOCK_CONFIG_DIR || '/workspace/config'
 
-const getTrashDir = () =>
-  (typeof process !== 'undefined' && process.env?.SKYDOCK_TRASH_DIR) ||
-  path.join(getOutputDir(), '.trash')
+const getTrashDir = () => process.env.SKYDOCK_TRASH_DIR || path.join(getOutputDir(), '.trash')
 
-const isCliModule = (baseName: string) => {
-  if (typeof process === 'undefined' || !process.argv) return false
-  const p = process.argv[1] ?? ''
-  return p.endsWith(`${baseName}.ts`) || p.endsWith(`${baseName}.js`)
-}
+const isCliModule = (name: string) => path.parse(process.argv[1] ?? '').name === name
 
 const mapWithLimit = async <T, R>(
   items: T[],
@@ -87,20 +80,6 @@ const mapWithLimit = async <T, R>(
   }
   await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker))
   return results
-}
-
-const withRetry = async <T>(fn: () => Promise<T>, maxAttempts: number, delayMs = 0) => {
-  let lastError: Error | null = null
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    if (attempt > 0 && delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs))
-    try {
-      return await fn()
-    } catch (e) {
-      if (e instanceof Error && e.name === 'AbortError') throw e
-      lastError = e instanceof Error ? e : new Error(String(e))
-    }
-  }
-  throw lastError ?? new Error('Retry failed with no attempts')
 }
 
 const sizeOf = async (file: string) => (await statOrNull(file))?.size ?? 0
@@ -125,6 +104,5 @@ export {
   mapWithLimit,
   parseDayEpoch,
   sizeOf,
-  sortFilesByMtime,
-  withRetry
+  sortFilesByMtime
 }

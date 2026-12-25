@@ -14,8 +14,8 @@ const openMontageFolder: Intent = async ({ data, manifest, outputDir }) => {
   const { dir } = getGroupProcessedDir(outputDir, group)
   if (!(await pathExists(dir)))
     refuse(t`Its folder is not there yet — it is made with the first edit of the film.`)
-  const { opened, reason } = await openFolder(dir)
-  if (!opened) refuse(reason ?? t`Could not open ${dir}.`)
+  const { reason } = await openFolder(dir)
+  if (reason) refuse(reason)
 }
 
 export { openMontageFolder }

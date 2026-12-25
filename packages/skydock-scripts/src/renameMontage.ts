@@ -2,7 +2,7 @@ import { mkdir, readdir, rename, rm } from 'node:fs/promises'
 import * as path from 'node:path'
 import { busyWith } from './busy'
 import { editPathOf, readOrSetAside, saveEdit } from './filmEdit'
-import { pathExists } from './lib/fs'
+import { isUnder, pathExists } from './lib/fs'
 import { editNameOf, filmNameOf } from './montageNames'
 import { getGroupProcessedDir } from './process'
 import { keepEdit } from './projectHistory'
@@ -83,10 +83,9 @@ const renameEditedMontage = async ({
     if (from.baseName !== to.baseName)
       await rm(path.join(to.dir, editNameOf(from.baseName)), { force: true })
   }
-  const inside = `${from.dir}${path.sep}`
   for (const file of files) {
     const made = file.processed
-    if (!made || !made.path.startsWith(inside)) continue
+    if (!made || !isUnder(made.path, from.dir)) continue
     const rest = path.relative(from.dir, made.path)
     made.path = path.join(to.dir, path.dirname(rest), renamed(path.basename(rest)))
     delete file.uploaded

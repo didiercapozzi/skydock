@@ -6,7 +6,8 @@ import { z } from 'zod'
 import { jsonText } from './lib/json'
 import { statOrNull } from './lib/fs'
 import { mapWithLimit } from './utils'
-import { stopIfUploadCancelled, stopSignal, UploadCancelled } from './uploading'
+import { stopSignal } from './tools'
+import { stopIfUploadCancelled, UploadCancelled } from './uploading'
 
 type ArchiveEntry = { file: string; name: string }
 

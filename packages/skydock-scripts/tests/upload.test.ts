@@ -65,7 +65,7 @@ describe('skipping what is already on the storage', () => {
     stubFetch((url) => stub(url) ?? jsonResponse({ success: true }))
     const planned = await plan(dir)
     expect(planned.skip.map((v) => path.basename(v.localPath))).toEqual(['same.mp4'])
-    expect(planned.upload.map((f) => path.basename(f))).toEqual(['new.mp4'])
+    expect(planned.upload.map((f) => f.name)).toEqual(['new.mp4'])
     expect(planned.skip[0]).toMatchObject({
       remotePath: '/nas/jump/videos/same.mp4',
       md5: md5Of('identical'),
@@ -82,7 +82,7 @@ describe('skipping what is already on the storage', () => {
     stubFetch((url) => stub(url) ?? jsonResponse({ success: true }))
     const planned = await plan(dir)
     expect(planned.skip).toEqual([])
-    expect(planned.upload.map((f) => path.basename(f))).toEqual(['a.mp4'])
+    expect(planned.upload.map((f) => f.name)).toEqual(['a.mp4'])
   })
 
   it('never asks for a checksum when the sizes already differ', async () => {

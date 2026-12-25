@@ -1,6 +1,6 @@
 import { inJob, jobsUnderWay, stopJobs, whenEnded } from './live'
 import type { Job, RunningJob } from './live'
-import { isStopped, stopSignal } from './tools'
+import { isStopped } from './tools'
 
 class UploadCancelled extends Error {
   override name = 'AbortError'
@@ -55,7 +55,6 @@ export {
   cancelUploading,
   runUpload,
   stopIfUploadCancelled,
-  stopSignal,
   UploadCancelled,
   uploadingNow,
   whenUploaded

@@ -249,6 +249,14 @@ describe('uploading a folder', () => {
     expect(sentNames(server.uploads)).toEqual(['film.mp4'])
   })
 
+  it('records a file under the name it has over there, where a name holds no quote', async () => {
+    fs.writeFileSync(path.join(dir, 'the "good" one.mp4'), Buffer.from('film'))
+    storageAnswers()
+    const result = await publish({ files: [path.join(dir, 'the "good" one.mp4')] })
+    expect(sentNames(server.uploads)).toEqual(['the good one.mp4'])
+    expect(result.files[0]?.remotePath).toBe('/SkyDock/jump/the good one.mp4')
+  })
+
   describe('a file already there under the same name', () => {
     const video = () => path.join(dir, 'videos', 'a.mp4')
     const REMOTE = '/SkyDock/jump/videos/a.mp4'
@@ -415,6 +423,33 @@ describe('uploading a folder', () => {
         origins: already(film, '/SkyDock/Epagny/epagny_20260920_100250.mp4')
       })
 
+      expect(result).toMatchObject({ uploaded: 1, copied: 0 })
+      expect(sentNames(server.uploads)).toEqual(['film.mp4'])
+    })
+
+    it('is sent when the folder that wants it holds another file under the name it has over there', async () => {
+      const renames: string[] = []
+      const nas = nasStubs({
+        files: { '/SkyDock/jump': [{ name: 'epagny_20260920_100250.mp4', size: 99 }] }
+      })
+      stubFetch((url) => {
+        if (url.includes('method=login')) return loginSuccess('sid')
+        if (url.includes('SYNO.FileStation.CopyMove'))
+          return jsonResponse({ success: true, data: { taskid: 'task-1', finished: true } })
+        if (url.includes('SYNO.FileStation.Rename')) renames.push(url)
+        if (url.includes('SYNO.FileStation.Sharing'))
+          return jsonResponse({ success: true, data: { links: [{ url: '/sharing/abc' }] } })
+        return nas(url) ?? jsonResponse({ success: true })
+      })
+      const film = path.join(dir, 'film.mp4')
+      fs.writeFileSync(film, Buffer.from('film'))
+
+      const result = await publish({
+        files: [film],
+        origins: already(film, '/SkyDock/Epagny/epagny_20260920_100250.mp4')
+      })
+
+      expect(renames).toEqual([])
       expect(result).toMatchObject({ uploaded: 1, copied: 0 })
       expect(sentNames(server.uploads)).toEqual(['film.mp4'])
     })

@@ -17,8 +17,8 @@ const playFile: Intent = async (asked) => {
     refuse(
       t`${filename} is not on this machine any more — it is on the storage, and plays from the storage's own list.`
     )
-  const { opened, reason } = await openInPlayer(path)
-  if (!opened) refuse(reason ?? t`Could not open the player.`)
+  const { reason } = await openInPlayer(path)
+  if (reason) refuse(reason)
   return { played: { filename } }
 }
 

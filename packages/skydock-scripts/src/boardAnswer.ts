@@ -94,9 +94,7 @@ const boardAnswerSchema = z.object({
   played: z.object({ filename: z.string() }).optional(),
   copiedBack: z.object({ copied: z.number(), skipped: z.number() }).optional(),
   fromBin: z.object({ back: z.number(), kept: z.array(z.string()) }).optional(),
-  broughtBack: z
-    .object({ filename: z.string(), original: z.boolean(), size: z.number() })
-    .optional()
+  broughtBack: z.object({ filename: z.string(), original: z.boolean() }).optional()
 })
 
 type BoardAnswer = z.infer<typeof boardAnswerSchema>

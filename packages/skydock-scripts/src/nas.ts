@@ -7,7 +7,8 @@ import { pathExists, writeJsonAtomic } from './lib/fs'
 import { jsonText } from './lib/json'
 import { messageOf } from './lib/words'
 import { getConfigDir, getStatusDir } from './utils'
-import { stopIfUploadCancelled, stopSignal, UploadCancelled } from './uploading'
+import { stopSignal } from './tools'
+import { stopIfUploadCancelled, UploadCancelled } from './uploading'
 
 const nasSessionSchema = z.object({
   hostname: z.string(),
@@ -294,7 +295,7 @@ const dsmFileMd5 = (host: string, sid: string, filePath: string) =>
     api: 'SYNO.FileStation.MD5',
     version: '2',
     file_path: normalizeNasPath(filePath)
-  }).then((status) => status?.md5 ?? null, unlessStopped(null))
+  }).then((status) => status?.md5?.toLowerCase() ?? null, unlessStopped(null))
 
 const dsmCopyMove = (
   host: string,

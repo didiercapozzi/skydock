@@ -4,7 +4,7 @@ import * as path from 'node:path'
 import { Readable } from 'node:stream'
 import { z } from 'zod'
 import { isOnCamera } from '../../../packages/skydock-scripts/src/cameraMounts'
-import { statOrNull } from '../../../packages/skydock-scripts/src/lib/fs'
+import { isUnder, statOrNull } from '../../../packages/skydock-scripts/src/lib/fs'
 
 const rangeSchema = z.object({
   start: z.number().int().nonnegative(),
@@ -44,7 +44,7 @@ const fileAt = async (filePath: string, allowed: boolean) => {
 const inWorkFolder = (asked = '') => {
   const work = getOutputDir()
   const filePath = path.join(work, asked)
-  return fileAt(filePath, filePath.startsWith(`${work}${path.sep}`))
+  return fileAt(filePath, isUnder(filePath, work))
 }
 
 const onCamera = async (filePath: string) => fileAt(filePath, await isOnCamera(filePath))

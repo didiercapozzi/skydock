@@ -233,18 +233,15 @@ const isFlatGroup = (group: ManifestGroup) => !isMontage(group) && !!group.desti
 const getGroupProcessedDir = (outputDir: string, group: ManifestGroup) => {
   const dayEpoch = parseDayEpoch(group.day) ?? startOfFiles(group.files)
   const baseName = buildGroupBaseName(group.passenger, group.label, dayEpoch)
-  if (isFlatGroup(group)) {
-    return { dir: getDestinationDir(outputDir, group.destination!), baseName, dayEpoch, flat: true }
-  }
+  if (!isMontage(group) && group.destination)
+    return { dir: getDestinationDir(outputDir, group.destination), baseName, dayEpoch }
   const parent = isMontage(group)
     ? getDestinationDir(outputDir, MONTAGES_FOLDER)
-    : group.destination
-      ? getDestinationDir(outputDir, group.destination)
-      : path.join(outputDir, 'processed')
+    : path.join(outputDir, 'processed')
   const folder = hasCompletePassenger(group.passenger)
     ? buildPassengerFolder(group.passenger, baseName)
     : baseName
-  return { dir: path.join(parent, folder), baseName, dayEpoch, flat: false }
+  return { dir: path.join(parent, folder), baseName, dayEpoch }
 }
 
 /* The small copy a film is edited on, cut from a clip's proxy to what the board did to the clip: trimmed,
