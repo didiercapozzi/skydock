@@ -1,16 +1,14 @@
+import { meanOf } from './jumpMoments'
 import { GRAVITY, POSITION, READERS, telemetryOf } from './telemetry'
 import type { Fix } from './telemetry'
 
 const RATE = 2
 
-const sampled = (values: number[], seconds: number, points: number) => {
+const sampled = (values: number[], points: number) => {
   const each = values.length / points
   return Array.from({ length: points }, (_, point) => {
     const from = Math.floor(point * each)
-    const upto = Math.max(from + 1, Math.min(values.length, Math.floor((point + 1) * each)))
-    let sum = 0
-    for (let at = from; at < upto; at++) sum += values[at] ?? 0
-    return sum / (upto - from)
+    return meanOf(values, from, Math.max(from + 1, Math.floor((point + 1) * each)))
   })
 }
 
@@ -37,7 +35,7 @@ const alongClip = (fixes: Fix[], seconds: number, points: number) => {
 const trackOf = (felt: number[], fixes: Fix[], seconds: number) => {
   if (felt.length < 100 || seconds <= 0) return null
   const points = Math.max(1, Math.round(seconds * RATE))
-  const force = sampled(felt, seconds, points).map((one) => one / GRAVITY)
+  const force = sampled(felt, points).map((one) => one / GRAVITY)
   const position =
     fixes.length > 0 ? alongClip(fixes, seconds, points) : { altitude: undefined, speed: undefined }
   return { seconds, rate: RATE, force, ...position }

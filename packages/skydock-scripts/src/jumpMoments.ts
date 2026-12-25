@@ -47,18 +47,18 @@ const FLYING_FOR = 10
 
 const FLYING_WITHIN = 12
 
+const meanOf = (values: number[], from: number, upto: number) => {
+  let sum = 0
+  for (let at = from; at < upto; at++) sum += values[at]
+  return upto > from ? sum / (upto - from) : 0
+}
+
 const bySecond = (felt: number[], seconds: number) => {
   const rate = felt.length / seconds
-  const each: number[] = []
-  for (let second = 0; second < Math.floor(seconds); second++) {
-    const from = Math.floor(second * rate)
-    const upto = Math.min(felt.length, Math.floor((second + 1) * rate))
-    if (upto <= from) break
-    let sum = 0
-    for (let at = from; at < upto; at++) sum += felt[at]
-    each.push(sum / (upto - from))
-  }
-  return each
+  const startOf = (second: number) => Math.min(felt.length, Math.floor(second * rate))
+  return Array.from({ length: Math.floor(seconds) }, (_, second) =>
+    meanOf(felt, startOf(second), startOf(second + 1))
+  )
 }
 
 const HARDEST_WITHIN = 5
@@ -69,14 +69,7 @@ const SMOOTH_OVER = 0.2
 
 const smoothedAt = (felt: number[], rate: number, over = SMOOTH_OVER) => {
   const span = Math.max(1, Math.round(over * rate))
-  return (at: number) => {
-    const upto = Math.min(felt.length, at + 1)
-    const from = Math.max(0, upto - span)
-    if (upto <= from) return felt[0] ?? 0
-    let sum = 0
-    for (let one = from; one < upto; one++) sum += felt[one]
-    return sum / (upto - from)
-  }
+  return (at: number) => meanOf(felt, Math.max(0, at + 1 - span), Math.min(felt.length, at + 1))
 }
 
 const leftAt = (felt: number[], rate: number, second: number, level: number) => {
@@ -130,12 +123,7 @@ const tippedAt = (pushes: Push[], rate: number, exit: number) => {
 
 const struckAt = (felt: number[], rate: number, second: number, level: number) => {
   const span = Math.max(1, Math.round(SMOOTH_OVER * rate))
-  const ahead = (at: number) => {
-    const upto = Math.min(felt.length, at + span)
-    let sum = 0
-    for (let one = at; one < upto; one++) sum += felt[one]
-    return upto > at ? sum / (upto - at) : 0
-  }
+  const ahead = (at: number) => meanOf(felt, at, Math.min(felt.length, at + span))
   const from = Math.round(second * rate)
   const latest = Math.min(felt.length - 1, from + Math.round(rate))
   for (let at = from; at <= latest; at++)
@@ -183,15 +171,14 @@ const beganAt = (felt: number[], rate: number, second: number) => {
 }
 
 const readFelt = (felt: number[], seconds: number, pushes?: Push[]): JumpMoments | null => {
-  if (felt.length < 100 || seconds <= 0) return null
+  if (felt.length < Math.max(100, seconds) || seconds <= 0) return null
   const weighed = bySecond(felt, seconds)
   if (weighed.length < 5) return null
 
+  const depthAt = (at: number) => meanOf(weighed, at, at + FALLING_FOR)
   const dips = weighed.flatMap((second, at) => {
     if (second >= STILL_ABOARD) return []
-    const falling = weighed.slice(at, at + FALLING_FOR)
-    if (falling.length < FALLING_FOR) return []
-    if (falling.reduce((sum, one) => sum + one, 0) / FALLING_FOR >= LEAVING) return []
+    if (at + FALLING_FOR > weighed.length || depthAt(at) >= LEAVING) return []
     return weighed
       .slice(Math.max(0, at - ABOARD_WITHIN), at)
       .some((before) => before >= STILL_ABOARD)
@@ -200,13 +187,9 @@ const readFelt = (felt: number[], seconds: number, pushes?: Push[]): JumpMoments
   })
   const candidates = dips.filter((at, index) => dips[index - 1] !== at - 1)
   if (candidates.length === 0) return null
-  const depthAt = (at: number) =>
-    weighed.slice(at, at + FALLING_FOR).reduce((sum, one) => sum + one, 0) / FALLING_FOR
 
-  const opening = (at: number) => {
-    const during = weighed.slice(at, at + OPENING_FOR)
-    return during.length < OPENING_FOR ? 0 : during.reduce((sum, one) => sum + one, 0) / OPENING_FOR
-  }
+  const opening = (at: number) =>
+    at + OPENING_FOR > weighed.length ? 0 : meanOf(weighed, at, at + OPENING_FOR)
   const flyingAfter = (at: number) => {
     for (let from = at + 1; from <= at + FLYING_WITHIN; from++) {
       const flying = weighed.slice(from, from + FLYING_FOR)
@@ -250,4 +233,4 @@ const readFelt = (felt: number[], seconds: number, pushes?: Push[]): JumpMoments
   }
 }
 
-export { cutFrom, jumpTrim, readFelt, RUN_UP }
+export { cutFrom, jumpTrim, meanOf, readFelt, RUN_UP }

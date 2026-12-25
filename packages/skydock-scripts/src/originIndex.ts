@@ -106,4 +106,12 @@ const learnStorage = async (
   )
 }
 
-export { learnStorage, originsDirOf, placeFolders, readOriginIndex, recordOrigins, settleListsDir }
+export {
+  INDEX_NAME,
+  learnStorage,
+  originsDirOf,
+  placeFolders,
+  readOriginIndex,
+  recordOrigins,
+  settleListsDir
+}
