@@ -1,4 +1,10 @@
-import { folderOfUpload, isVideoFile, lostOf, ORIGINAL_MISSING } from '@skydock/scripts/client'
+import {
+  folderOfUpload,
+  isVideoFile,
+  isWaited,
+  lostOf,
+  ORIGINAL_MISSING
+} from '@skydock/scripts/client'
 import type {
   BoardAnswer,
   LiveEvent,
@@ -127,7 +133,7 @@ const proxyProgress = ({ proxies }: Board) => {
   const facts = Object.values(proxies)
   return {
     ready: facts.filter(({ state }) => state !== 'none').length,
-    waiting: facts.filter(({ state, reason }) => state === 'none' && !reason).length,
+    waiting: facts.filter(isWaited).length,
     total: facts.length
   }
 }

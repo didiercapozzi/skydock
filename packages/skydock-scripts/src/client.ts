@@ -98,7 +98,7 @@ export {
 } from './passengerEmail'
 export { lastSegment, parentOf } from './paths'
 export { getOutputDir, isoDay, isVideoFile } from './plain'
-export { ORIGINAL_MISSING, waitingForProxy } from './proxyWait'
+export { isWaited, ORIGINAL_MISSING, waitingForProxy } from './proxyWait'
 export { springStep } from './recentre'
 export {
   DEFAULT_PLAN,
