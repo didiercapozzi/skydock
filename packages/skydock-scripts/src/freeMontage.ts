@@ -1,89 +1,44 @@
-import { readdir, rm } from 'node:fs/promises'
+import { readdir } from 'node:fs/promises'
 import * as path from 'node:path'
-import { isArchiveFresh, readContents, sameContents } from './archive'
+import { isDeepStrictEqual } from 'node:util'
+import { readContents } from './archive'
+import { binFolder } from './bin'
 import { handedOver } from './boardChange'
-import { filesAmong } from './boardFiles'
-import { copiesOwed } from './fileStatus'
+import { isMediaName } from './constants'
 import { computeFileId } from './fileId'
-import { hashFile, moveFile, pathExists, statOrNull } from './lib/fs'
-import { statProcessedOutputs } from './manifest'
-import { dsmFileMd5 } from './nas'
-import type { NasSession } from './nas'
-import { getGroupProcessedDir, isFlatGroup } from './process'
-import { getCutProxyDir, getProxyPath } from './proxy'
-import { sendItems, slugOf } from './sending'
-import { isNamedMontage } from './montageArtifacts'
-import { EDIT_ENDING } from './montageNames'
-import type { Manifest, ManifestFile, ManifestGroup, SendPart } from './types'
-import { uploadedFiles } from './upload'
-import { getTrashDir, isVideoFile, mapWithLimit } from './utils'
-import { lastSegment } from './paths'
+import { copiesOwed } from './fileStatus'
+import {
+  markFreed,
+  problemsOf,
+  refuseUnproved,
+  removeUnder,
+  takeOffThisMachine,
+  wrongOnStorage
+} from './freeing'
+import { uploadedFiles } from './gone'
 import { nowSeconds } from './lib/clock'
-import { idsOf } from './lib/words'
+import { moveFile, pathExists, statOrNull } from './lib/fs'
 import { inJob } from './live'
+import type { RunningJob } from './live'
+import { statProcessedOutputs } from './manifest'
+import { isNamedMontage, sharingFolder } from './montageArtifacts'
+import { EDIT_ENDING } from './montageNames'
+import type { NasSession } from './nas'
+import { lastSegment } from './paths'
+import { getGroupProcessedDir } from './process'
+import { sendItems, slugOf } from './sending'
+import type { Manifest, ManifestFile, ManifestGroup, SendPart } from './types'
+import { getTrashDir, isVideoFile, mapWithLimit } from './utils'
 import { passengerName } from './workspace'
 
-type StoredRecord = NonNullable<ManifestFile['uploaded']>
+type Uploaded = NonNullable<ManifestGroup['uploaded']>
 
-type Freed = { groupIds: string[]; fileIds: string[]; freed: NonNullable<ManifestGroup['freed']> }
-
-const inside = (root: string, target: string) => {
-  const base = path.resolve(root)
-  const resolved = path.resolve(target)
-  return resolved.startsWith(`${base}${path.sep}`)
-}
-
-const removeFile = async (root: string, target: string | undefined) => {
-  if (!target || !inside(root, target)) return 0
-  const stat = await statOrNull(target)
-  if (!stat) return 0
-  await rm(target, { force: true })
-  return stat.size
-}
-
-const sizeUnder = async (target: string): Promise<number> => {
-  const stat = await statOrNull(target)
-  if (!stat) return 0
-  if (!stat.isDirectory()) return stat.size
-  const entries = await readdir(target)
-  const sizes = await mapWithLimit(entries, 16, (entry) => sizeUnder(path.join(target, entry)))
-  return sizes.reduce((sum, size) => sum + size, 0)
-}
-
-const removeTree = async (root: string, target: string) => {
-  if (!inside(root, target)) return 0
-  const size = await sizeUnder(target)
-  await rm(target, { recursive: true, force: true })
-  return size
-}
-
-const proofOf = async (file: StoredRecord, session: NasSession) => {
-  const label = lastSegment(file.remotePath)
-  const local = await statOrNull(file.localPath)
-  if (local?.size !== file.size) return `${label} changed here since it was uploaded`
-  const [here, there] = await Promise.all([
-    hashFile(file.localPath).catch(() => null),
-    dsmFileMd5(session.hostname, session.sessionId, file.remotePath)
-  ])
-  if (here === null || here.toLowerCase() !== file.md5.toLowerCase())
-    return `${label} changed here since it was uploaded`
-  if (there === null) return `${label} could not be checked on the storage`
-  if (there.toLowerCase() !== file.md5.toLowerCase())
-    return `${label} on the storage is not the file that was sent`
-  return null
-}
-
-const changedSince = async <T>(
-  zip: string,
-  items: T[],
-  pathOf: (item: T) => string | undefined
-) => {
-  const zipped = (await statOrNull(zip))?.mtimeMs ?? -Infinity
-  const stats = await mapWithLimit(items, 16, async (item) => {
-    const file = pathOf(item)
-    return file ? await statOrNull(file) : null
-  })
-  return items.filter((_, i) => !stats[i] || stats[i].mtimeMs > zipped)
+type Montage = {
+  group: ManifestGroup
+  uploaded: Uploaded
+  outputDir: string
+  session: NasSession
+  freeing: RunningJob
 }
 
 const wasFreed = async ({ files, uploaded }: ManifestGroup) => {
@@ -96,151 +51,106 @@ const wasFreed = async ({ files, uploaded }: ManifestGroup) => {
   return !(await Promise.all(made.map(pathExists))).includes(true)
 }
 
-const proveOnStorage = async (
-  manifest: Manifest,
-  outputDir: string,
-  groupId: string,
-  session: NasSession,
-  step: (name: string) => void = () => {}
+const wrongWithWhatCameBack = async ({ group, uploaded, session, freeing }: Montage) => {
+  const present = await Promise.all(group.files.map((f) => pathExists(f.path)))
+  const here = group.files.filter((f, i) => !f.freed && present[i])
+  if (here.length === 0) return ['nothing of it is here to free']
+  const files = uploadedFiles(uploaded)
+  const inside = (uploaded.sent ?? []).flatMap(({ contents = [] }) => contents)
+  const names = new Set([...files.map((f) => f.localPath), ...inside].map(lastSegment))
+  const wentUp = ({ filename, id, processed }: ManifestFile) =>
+    names.has(filename) || (processed?.source.id === id && processed.at <= uploaded.at)
+  const strangers = await mapWithLimit(here, 4, async (file) => {
+    if (!wentUp(file)) return `${file.filename} is not in what was uploaded`
+    const isSame = (await computeFileId(file.path)) === file.id
+    return isSame ? null : `${file.filename} is not the file that was uploaded`
+  })
+  return [...(await problemsOf(files, session, freeing, wrongOnStorage)), ...strangers]
+}
+
+const namesInZip = async (group: ManifestGroup, outputDir: string, parts: SendPart[]) => {
+  const items = await sendItems(group, outputDir, [{ ending: 'check', parts }])
+  return items.flatMap((item) => (item.zip ? item.entries.map(({ name }) => name) : []))
+}
+
+const changedSince = async (zip: string, files: ManifestFile[]) => {
+  const made = (await statOrNull(zip))?.mtimeMs ?? -Infinity
+  const stats = await mapWithLimit(files, 16, (file) => statOrNull(handedOver(file).path))
+  return files.filter((_, i) => (stats[i]?.mtimeMs ?? Infinity) > made)
+}
+
+const VIDEOS = {
+  loose: 'not every original is in the backup',
+  zip: 'the backup zip',
+  held: 'these originals'
+}
+const PHOTOS = {
+  loose: 'the photos were never uploaded',
+  zip: 'the photos zip',
+  held: 'these photos'
+}
+
+const wrongWithOriginals = async (
+  { group, uploaded, outputDir }: Montage,
+  files: ManifestFile[],
+  zip: Uploaded['rushes'],
+  said: typeof VIDEOS
 ) => {
+  if (files.length === 0) return null
+  const names = files.map((file) => handedOver(file).filename)
+  if (!zip) {
+    const sent = new Set(uploadedFiles(uploaded).map((f) => path.basename(f.localPath)))
+    return names.every((name) => sent.has(name)) ? null : said.loose
+  }
+  const held = (await readContents(zip.localPath)) ?? []
+  const expected = zip.holds
+    ? await namesInZip(group, outputDir, zip.holds)
+    : [...names, ...held.filter((name) => !isMediaName(name))]
+  if (!isDeepStrictEqual(held, expected)) return `${said.zip} does not hold exactly ${said.held}`
+  const changed = (await changedSince(zip.localPath, files)).map((file) => file.filename)
+  return changed.length > 0
+    ? `${changed.join(', ')} changed since ${said.zip} was made — upload again`
+    : null
+}
+
+const wrongWithMontage = async (montage: Montage) => {
+  const { group, uploaded, session, freeing } = montage
+  const { film, photos: photosZip, rushes } = uploaded
+  const videos = group.files.filter((f) => isVideoFile(f.path))
+  const photos = group.files.filter((f) => !isVideoFile(f.path))
+  const filmWentUp = film ?? [rushes, photosZip].find((zip) => zip?.holds?.includes('film'))
+  return [
+    videos.length > 0 && !filmWentUp ? 'the film was never uploaded' : null,
+    ...(await problemsOf(uploadedFiles(uploaded), session, freeing)),
+    await wrongWithOriginals(montage, videos, rushes, VIDEOS),
+    await wrongWithOriginals(montage, photos, photosZip, PHOTOS)
+  ]
+}
+
+const theMontage = (manifest: Manifest, outputDir: string, groupId: string) => {
   const group = manifest.groups.find((g) => g.id === groupId)
   if (!group) throw new Error('Montage not found.')
-  if (!isNamedMontage(group) || isFlatGroup(group)) throw new Error('Only a montage can be freed.')
+  if (!isNamedMontage(group)) throw new Error('Only a montage can be freed.')
   if (group.freed) throw new Error('This montage is already freed from this machine.')
-  const record = group.uploaded
-  if (!record) throw new Error('Upload this montage first — nothing of it is on the storage yet.')
-
-  const dir = getGroupProcessedDir(outputDir, group).dir
-  const sharing = manifest.groups.filter(
-    (g) => g.id !== group.id && isNamedMontage(g) && getGroupProcessedDir(outputDir, g).dir === dir
-  )
-  if (sharing.length > 0)
+  const { uploaded } = group
+  if (!uploaded) throw new Error('Upload this montage first — nothing of it is on the storage yet.')
+  if (sharingFolder(manifest, outputDir, group).length > 1)
     throw new Error(
       'This montage has more than one jump in the same folder — only a single-jump montage can be freed.'
     )
+  return { group, uploaded }
+}
 
-  if (await wasFreed(group)) {
-    const present = await Promise.all(group.files.map((f) => pathExists(f.path)))
-    const here = group.files.filter((f, i) => !f.freed && present[i])
-    const problems: string[] = []
-    const checks = await Promise.all(
-      uploadedFiles(record).map(async (file) => {
-        step(lastSegment(file.remotePath))
-        const there = await dsmFileMd5(session.hostname, session.sessionId, file.remotePath)
-        if (there === null)
-          return `${lastSegment(file.remotePath)} could not be checked on the storage`
-        if (there.toLowerCase() !== file.md5.toLowerCase())
-          return `${lastSegment(file.remotePath)} on the storage is not the file that was sent`
-        return null
-      })
-    )
-    problems.push(...checks.flatMap((c) => (c ? [c] : [])))
-    const listed = new Set<string>(
-      [
-        record.rushes,
-        record.photos,
-        record.film,
-        ...(record.originals ?? []),
-        ...(record.photoFiles ?? [])
-      ].flatMap((r) => (r ? [lastSegment(r.localPath)] : []))
-    )
-    for (const sent of record.sent ?? [])
-      for (const name of sent.contents ?? []) listed.add(lastSegment(name))
-    for (const file of here) {
-      const preparedForIt =
-        file.processed !== undefined &&
-        file.processed.source.id === file.id &&
-        file.processed.at <= record.at
-      if (!listed.has(file.filename) && !preparedForIt)
-        problems.push(`${file.filename} is not in what was uploaded`)
-      else if ((await computeFileId(file.path)) !== file.id)
-        problems.push(`${file.filename} is not the file that was uploaded`)
-    }
-    if (here.length === 0) problems.push('nothing of it is here to free')
-    if (problems.length > 0)
-      throw new Error(`Not freed, nothing was deleted: ${problems.join('; ')}.`)
-    return { group, dir }
-  }
-
+const refuseChanged = async (manifest: Manifest, group: ManifestGroup) => {
   const outputs = await statProcessedOutputs(manifest)
-  const owed = copiesOwed(group.files, (file) => ({ output: outputs[file.id] }))
-  if (owed.length > 0)
-    throw new Error(
-      `${owed.length} file${owed.length === 1 ? '' : 's'} changed since it was uploaded.`
-    )
+  const { length } = copiesOwed(group.files, (file) => ({ output: outputs[file.id] }))
+  if (length > 0)
+    throw new Error(`${length} file${length === 1 ? '' : 's'} changed since it was uploaded.`)
+}
 
-  const videos = group.files.filter((f) => isVideoFile(f.path))
-  const problems: string[] = []
-  const filmSent =
-    record.film !== undefined ||
-    [record.rushes, record.photos].some((zip) => zip?.holds?.includes('film'))
-  if (videos.length > 0 && !filmSent) problems.push('the film was never uploaded')
-
-  const sent = uploadedFiles(record)
-  const proofs = await mapWithLimit(sent, 4, (file) => {
-    step(lastSegment(file.remotePath))
-    return proofOf(file, session)
-  })
-  problems.push(...proofs.flatMap((p) => (p ? [p] : [])))
-
-  const expected = async (holds: SendPart[]) =>
-    (await sendItems(group, outputDir, [{ ending: 'check', parts: holds }])).find(
-      (item) => item.zip
-    )?.entries ?? []
-
-  const sentNames = new Set(sent.map((f) => path.basename(f.localPath)))
-  if (videos.length > 0) {
-    if (record.rushes) {
-      const rushes = record.rushes
-      const entries = rushes.holds
-        ? await expected(rushes.holds)
-        : [
-            ...videos.map((f) => ({ file: handedOver(f).path, name: handedOver(f).filename })),
-            ...((await readContents(rushes.localPath)) ?? [])
-              .filter((n) => !videos.some((v) => handedOver(v).filename === n))
-              .map((n) => ({ file: path.join(path.dirname(rushes.localPath), n), name: n }))
-          ]
-      if (!(await sameContents(rushes.localPath, entries)))
-        problems.push('the backup zip does not hold exactly these originals')
-      else {
-        const changed = await changedSince(rushes.localPath, videos, (v) => handedOver(v).path)
-        if (changed.length > 0)
-          problems.push(
-            `${changed.map((v) => v.filename).join(', ')} changed since the backup zip was made — upload again`
-          )
-      }
-    } else if (!videos.every((v) => sentNames.has(handedOver(v).filename))) {
-      problems.push('not every original is in the backup')
-    }
-  }
-
-  const photos = group.files.filter((f) => !isVideoFile(f.path))
-  if (photos.length > 0) {
-    const copies = photos.map((f) => handedOver(f).filename)
-    if (record.photos?.holds) {
-      const zip = record.photos.localPath
-      const stale = await changedSince(zip, photos, (f) => handedOver(f).path)
-      if (!(await sameContents(zip, await expected(record.photos.holds))) || stale.length > 0)
-        problems.push('the photos zip does not hold exactly these photos')
-    } else if (!record.photos) {
-      if (copies.length !== photos.length || !copies.every((name) => sentNames.has(name)))
-        problems.push('the photos were never uploaded')
-    } else {
-      const entries = photos.map((f) => ({
-        file: handedOver(f).path,
-        name: handedOver(f).filename
-      }))
-      if (
-        entries.length !== photos.length ||
-        !(await isArchiveFresh(record.photos.localPath, entries))
-      )
-        problems.push('the photos zip does not hold exactly these photos')
-    }
-  }
-
-  if (problems.length > 0)
-    throw new Error(`Not freed, nothing was deleted: ${problems.join('; ')}.`)
-  return { group, dir }
+const keepEditsInBin = async (dir: string, bin: string) => {
+  for (const name of await readdir(dir).catch(() => []))
+    if (name.endsWith(EDIT_ENDING)) await moveFile(path.join(dir, name), path.join(bin, name))
 }
 
 const freeMontage = async ({
@@ -256,61 +166,28 @@ const freeMontage = async ({
   session: NasSession
   trashDir?: string
 }) => {
-  const target = manifest.groups.find((g) => g.id === groupId)
-  const label = target ? passengerName(target.passenger) : ''
-  return inJob(
-    {
-      type: 'free',
-      label,
-      total: (target ? uploadedFiles(target.uploaded).length + target.files.length : 0) + 1
-    },
-    async (freeing) => {
-      const { group, dir } = await proveOnStorage(manifest, outputDir, groupId, session, (name) => {
-        freeing.checking(name)
-        freeing.step()
-      })
-
-      let bytes = 0
-      const originals = path.join(outputDir, 'original_files')
-      const proxies = path.join(outputDir, 'proxies')
-      const heldElsewhere = (file: ManifestFile) =>
-        manifest.files.some(
-          (other) => other.path === file.path && other.id !== file.id && !other.freed
-        )
-      const stayed = new Set<string>()
-      for (const file of group.files) {
-        freeing.working(file.filename)
-        if (heldElsewhere(file)) stayed.add(file.id)
-        else {
-          bytes += await removeFile(originals, file.path)
-          bytes += await removeFile(proxies, getProxyPath(file, outputDir))
-        }
-        freeing.step()
-      }
-      bytes += await removeTree(proxies, getCutProxyDir(outputDir, group.id))
-      freeing.working(lastSegment(dir))
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-      const bin = path.join(trashDir, `montage-${slugOf(label) || 'montage'}-${stamp}`)
-      for (const entry of await readdir(dir).catch(() => []))
-        if (entry.endsWith(EDIT_ENDING))
-          await moveFile(path.join(dir, entry), path.join(bin, entry))
-      bytes += await removeTree(path.join(outputDir, 'processed'), dir)
-
-      const result = {
-        groupIds: [group.id],
-        fileIds: idsOf(group.files).filter((id) => !stayed.has(id)),
-        bytes,
-        freed: { at: nowSeconds(), bytes }
-      }
-      markFreed(manifest, result)
-      return result
+  const { group, uploaded } = theMontage(manifest, outputDir, groupId)
+  const { files } = group
+  const { dir } = getGroupProcessedDir(outputDir, group)
+  const label = passengerName(group.passenger)
+  const total = uploadedFiles(uploaded).length + files.length + 1
+  const groupIds = [group.id]
+  return inJob({ type: 'free', label, total }, async (freeing) => {
+    const montage = { group, uploaded, outputDir, session, freeing }
+    if (await wasFreed(group)) refuseUnproved(await wrongWithWhatCameBack(montage))
+    else {
+      await refuseChanged(manifest, group)
+      refuseUnproved(await wrongWithMontage(montage))
     }
-  )
+
+    const gone = await takeOffThisMachine({ manifest, outputDir, files, groupIds, freeing })
+    freeing.working(lastSegment(dir))
+    await keepEditsInBin(dir, binFolder(`montage-${slugOf(label) || 'montage'}`, trashDir))
+    const bytes = gone.bytes + (await removeUnder(path.join(outputDir, 'processed'), dir))
+    const result = { ...gone, bytes, groupIds, freed: { at: nowSeconds(), bytes } }
+    markFreed(manifest, result)
+    return result
+  })
 }
 
-const markFreed = (manifest: Manifest, { groupIds, fileIds, freed }: Freed) => {
-  for (const file of filesAmong(manifest, new Set(fileIds))) file.freed = true
-  for (const group of manifest.groups) if (groupIds.includes(group.id)) group.freed = freed
-}
-
-export { freeMontage, markFreed, proofOf, removeFile, removeTree }
+export { freeMontage }

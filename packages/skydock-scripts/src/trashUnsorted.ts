@@ -1,5 +1,6 @@
 import { rm } from 'node:fs/promises'
 import * as path from 'node:path'
+import { binFolder } from './bin'
 import { dropFiles, filesAmong, idsInJumps } from './boardFiles'
 import { moveFile, pathExists } from './lib/fs'
 import { idsOf } from './lib/words'
@@ -52,7 +53,7 @@ const trashUnsorted = async (
   )
   const [only] = [...places]
   const from = places.size === 1 && only ? only : 'unsorted'
-  const bin = path.join(trashDir, `${from}-${new Date().toISOString().replace(/[:.]/g, '-')}`)
+  const bin = binFolder(from, trashDir)
 
   const release = stopProxiesOf(going.map((f) => f.path))
   await inJob({ type: 'trash', label: '', total: going.length }, async (binning) => {

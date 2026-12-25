@@ -1,5 +1,6 @@
 import { createWriteStream } from 'node:fs'
 import { readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { isDeepStrictEqual } from 'node:util'
 import { ZipArchive } from 'archiver'
 import { z } from 'zod'
 import { jsonText } from './lib/json'
@@ -15,7 +16,7 @@ const PHOTO_LEVEL = 1
 
 const contentsOf = (zipPath: string) => `${zipPath}.contents`
 
-const namesOf = (entries: ArchiveEntry[]) => JSON.stringify(entries.map((entry) => entry.name))
+const namesOf = (entries: ArchiveEntry[]) => entries.map((entry) => entry.name)
 
 const readContents = (zipPath: string) =>
   readFile(contentsOf(zipPath), 'utf-8').then(
@@ -26,16 +27,13 @@ const readContents = (zipPath: string) =>
     () => null
   )
 
-const sameContents = async (zipPath: string, entries: ArchiveEntry[]) =>
-  JSON.stringify(await readContents(zipPath)) === namesOf(entries)
-
 const statsOf = (entries: ArchiveEntry[]) =>
   mapWithLimit(entries, 16, (entry) => statOrNull(entry.file))
 
 const isArchiveFresh = async (zipPath: string, entries: ArchiveEntry[]) => {
   if (entries.length === 0) return false
   const zip = await statOrNull(zipPath)
-  if (!zip || !(await sameContents(zipPath, entries))) return false
+  if (!zip || !isDeepStrictEqual(await readContents(zipPath), namesOf(entries))) return false
   const stats = await statsOf(entries)
   return stats.every((stat) => stat !== null && stat.mtimeMs <= zip.mtimeMs)
 }
@@ -83,9 +81,9 @@ const writeArchive = async (
   }
   await rm(contentsOf(zipPath), { force: true })
   await rename(part, zipPath)
-  await writeFile(contentsOf(zipPath), namesOf(entries))
+  await writeFile(contentsOf(zipPath), JSON.stringify(namesOf(entries)))
   return zipPath
 }
 
-export { isArchiveFresh, PHOTO_LEVEL, readContents, sameContents, VIDEO_LEVEL, writeArchive }
+export { PHOTO_LEVEL, readContents, VIDEO_LEVEL, writeArchive }
 export type { ArchiveEntry }

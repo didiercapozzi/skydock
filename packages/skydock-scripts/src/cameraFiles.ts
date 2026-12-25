@@ -1,6 +1,6 @@
 import { access, constants, readdir, realpath } from 'node:fs/promises'
 import * as path from 'node:path'
-import { listBin } from './bin'
+import { binFolder, listBin } from './bin'
 import type { CameraFile } from './cameraEntry'
 import { cameraCopying, camerasSeenThroughKde, keyOfMount, seenOnCamera } from './cameraMemory'
 import { cameraName, mountedCameras, overMtp } from './cameraMounts'
@@ -267,7 +267,11 @@ const deleteNow = async ({
   const cards = await mapWithLimit(
     mounts ?? (await mountedCameras()),
     LISTING_PARALLEL,
-    async (mount) => ({ mount, dcim: await realpath(dcimOf(mount)).catch(() => null) })
+    async (mount) => ({
+      dcim: await realpath(dcimOf(mount)).catch(() => null),
+      bin: binFolder(`camera-${cameraName(mount)}`, trashDir),
+      mount
+    })
   )
   const asked = await mapWithLimit(paths, LISTING_PARALLEL, async (file) => {
     const real = await realpath(file).catch(() => null)
@@ -276,10 +280,11 @@ const deleteNow = async ({
       file,
       name: path.basename(file),
       size: (await statOrNull(file))?.size ?? 0,
-      mount: card?.mount
+      card
     }
   })
-  const strangers = asked.filter(({ mount }) => mount === undefined).map(({ name }) => name)
+  const going = asked.flatMap(({ card, ...file }) => (card ? [{ ...file, card }] : []))
+  const strangers = asked.filter(({ card }) => !card).map(({ name }) => name)
   if (strangers.length > 0)
     throw new Error(
       `Nothing was deleted: ${strangers.join(', ')} ${strangers.length === 1 ? 'is' : 'are'} not on a camera plugged in now.`
@@ -294,10 +299,8 @@ const deleteNow = async ({
   const binned = binnedBy(await binnedCopies(trashDir), (file) =>
     computeFileId(file).catch(() => null)
   )
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
   const afterTheOthers = inTurns()
-  const handle = async ({ file, name, size, mount = '' }: (typeof asked)[number]) => {
-    const bin = path.join(trashDir, `camera-${cameraName(mount)}-${stamp}`)
+  const handle = async ({ file, name, size, card }: (typeof going)[number]) => {
     const half = (phase: 'checking' | 'moving', bytes: number) =>
       deleting.row({
         key: file,
@@ -316,18 +319,17 @@ const deleteNow = async ({
       deleting.row({ key: file, at: 'now', phase: 'checked', part: 0.5 })
       await afterTheOthers(() => {
         half('moving', 0)
-        return moveFile(file, path.join(bin, path.relative(mount, file)), (moved) =>
-          half('moving', moved)
-        )
+        const to = path.join(card.bin, path.relative(card.mount, file))
+        return moveFile(file, to, (moved) => half('moving', moved))
       })
       deleting.row({ key: file, at: 'done', phase: 'done', part: undefined })
-      return { file, size, bin, why: null }
+      return { file, size, bin: card.bin, why: null }
     } catch (e) {
       return refused(`${name}: ${messageOf(e)}`)
     }
   }
-  deleting.rows(asked.map(({ file, name, size }) => ({ key: file, name, size })))
-  const outcomes = await mapWithLimit(asked, DELETING_PARALLEL, handle)
+  deleting.rows(going.map(({ file, name, size }) => ({ key: file, name, size })))
+  const outcomes = await mapWithLimit(going, DELETING_PARALLEL, handle)
   const went = outcomes.filter(({ bin }) => bin !== null)
   const stayed = outcomes.flatMap(({ file, why }) => (why === null ? [] : [{ file, why }]))
   if (went.length === 0)

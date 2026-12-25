@@ -3,7 +3,7 @@ import { busyAmong, workOf } from './busyScope'
 import type { BusyScope, Work } from './busyScope'
 import { idsOf } from './lib/words'
 import { jobsUnderWay } from './live'
-import { getGroupProcessedDir, isFlatGroup } from './process'
+import { sharingFolder } from './montageArtifacts'
 import type { Manifest, ManifestFile } from './types'
 
 const busyWith = (scope: BusyScope, among?: Work['type'][]) =>
@@ -11,16 +11,8 @@ const busyWith = (scope: BusyScope, among?: Work['type'][]) =>
 
 const jumpsOfMontage = (manifest: Manifest, outputDir: string, groupId: string) => {
   const group = manifest.groups.find((g) => g.id === groupId)
-  if (!group || isFlatGroup(group)) return [groupId]
-  const { dir } = getGroupProcessedDir(outputDir, group)
-  return [
-    groupId,
-    ...manifest.groups
-      .filter(
-        (g) => g.id !== groupId && !isFlatGroup(g) && getGroupProcessedDir(outputDir, g).dir === dir
-      )
-      .map((g) => g.id)
-  ]
+  const sharing = group ? sharingFolder(manifest, outputDir, group) : []
+  return [...new Set([groupId, ...idsOf(sharing)])]
 }
 
 const scopeOfFiles = (manifest: Manifest, ids: Set<string>) => {

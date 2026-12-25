@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { changeBoard, idsOf } from '@skydock/scripts'
 import { freeDropzone } from '../../../../packages/skydock-scripts/src/freeDropzone'
-import { markFreed } from '../../../../packages/skydock-scripts/src/freeMontage'
+import { markFreed } from '../../../../packages/skydock-scripts/src/freeing'
 import { connectFirst, refuseBusy } from './change'
 import type { Intent } from './change'
 

@@ -25,6 +25,13 @@ const montageArtifacts = async (outputDir: string, group: ManifestGroup) => {
   }
 }
 
+const sharingFolder = (manifest: Manifest, outputDir: string, group: ManifestGroup) => {
+  const { dir } = getGroupProcessedDir(outputDir, group)
+  return manifest.groups.filter(
+    (one) => isNamedMontage(one) && getGroupProcessedDir(outputDir, one).dir === dir
+  )
+}
+
 type Artifacts = Awaited<ReturnType<typeof montageArtifacts>>
 
 const filmOf = ({ dir, baseName }: Artifacts) => path.join(dir, filmNameOf(baseName))
@@ -81,6 +88,7 @@ export {
   hasEdit,
   isNamedMontage,
   sameEditedGroup,
+  sharingFolder,
   statMontageArtifacts,
   montageArtifacts,
   secondsOf

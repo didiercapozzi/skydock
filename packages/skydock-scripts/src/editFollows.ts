@@ -3,8 +3,7 @@ import { pathExists } from './lib/fs'
 import { montageClips } from './montageClips'
 import { getGroupProcessedDir } from './process'
 import { renamedAs, renameEditedMontage } from './renameMontage'
-import { sharingFolder } from './resetMontage'
-import { isNamedMontage } from './montageArtifacts'
+import { isNamedMontage, sharingFolder } from './montageArtifacts'
 import type { Manifest } from './types'
 
 /* A time corrected on a montage that has an edit changes the names the montage goes by: its folder and its

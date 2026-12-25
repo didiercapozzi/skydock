@@ -4,7 +4,7 @@ import type { BinBatch, BinFile } from './binEntry'
 import { isMediaName } from './constants'
 import { computeFileId } from './fileId'
 import { landingFor } from './copy'
-import { moveFile, mtimeSeconds } from './lib/fs'
+import { isUnder, moveFile, mtimeSeconds } from './lib/fs'
 import { idsOf } from './lib/words'
 import { inJob } from './live'
 import { shotTimes } from './scan'
@@ -12,6 +12,9 @@ import type { Manifest } from './types'
 import { getTrashDir } from './utils'
 
 const mtimeOf = async (file: string) => mtimeSeconds(await stat(file))
+
+const binFolder = (from: string, trashDir = getTrashDir()) =>
+  path.join(trashDir, `${from}-${new Date().toISOString().replace(/[:.]/g, '-')}`)
 
 const STAMP = /(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/
 const putAsideAt = async (folder: string, dir: string) => {
@@ -91,7 +94,7 @@ const bringBackFromBin = async ({
   const bin = await realpath(trashDir)
   const inBin = async (file: string) => {
     try {
-      return (await realpath(file)).startsWith(`${bin}${path.sep}`) && (await stat(file)).isFile()
+      return isUnder(await realpath(file), bin) && (await stat(file)).isFile()
     } catch {
       return false
     }
@@ -121,4 +124,4 @@ const bringBackFromBin = async ({
   })
 }
 
-export { bringBackFromBin, listBin }
+export { binFolder, bringBackFromBin, listBin }

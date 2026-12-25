@@ -2,27 +2,15 @@ import { rm } from 'node:fs/promises'
 import * as path from 'node:path'
 import { NO_EDITS } from './boardChange'
 import { dropFiles, filesAmong } from './boardFiles'
-import { getGroupProcessedDir, isFlatGroup } from './process'
+import { getGroupProcessedDir } from './process'
 import { getCutProxyDir } from './proxy'
 import { shotTimes } from './scan'
 import { keepEdit } from './projectHistory'
-import { isNamedMontage, montageArtifacts } from './montageArtifacts'
+import { isNamedMontage, montageArtifacts, sharingFolder } from './montageArtifacts'
 import { editNameOf } from './montageNames'
 import type { Manifest, ManifestGroup } from './types'
+import { isUnder } from './lib/fs'
 import { idsOf } from './lib/words'
-
-const sharingFolder = (manifest: Manifest, outputDir: string, group: ManifestGroup) => {
-  const dir = getGroupProcessedDir(outputDir, group).dir
-  return manifest.groups.filter(
-    (g) => isNamedMontage(g) && !isFlatGroup(g) && getGroupProcessedDir(outputDir, g).dir === dir
-  )
-}
-
-const removable = (outputDir: string, dir: string) => {
-  const root = path.resolve(outputDir, 'processed')
-  const target = path.resolve(dir)
-  return target.startsWith(`${root}${path.sep}`) && target !== root
-}
 
 const forgetUpload = (jump: ManifestGroup) => {
   delete jump.uploaded
@@ -42,7 +30,8 @@ const takeBack = async (
   if (jumps.some((j) => j.freed))
     throw new Error('This montage lives only on the storage now — there is nothing here to reset.')
   const { dir, baseName } = getGroupProcessedDir(outputDir, group)
-  if (!removable(outputDir, dir)) throw new Error(`Refusing to delete ${dir}.`)
+  if (!isUnder(dir, path.join(outputDir, 'processed')))
+    throw new Error(`Refusing to delete ${dir}.`)
 
   const files = filesAmong(manifest, new Set(jumps.flatMap((j) => idsOf(j.files))))
   const times = forget ? await shotTimes(files.map((f) => f.path)) : null
@@ -86,4 +75,4 @@ const resetMontage = (manifest: Manifest, outputDir: string, groupId: string) =>
 const deleteMontage = (manifest: Manifest, outputDir: string, groupId: string) =>
   takeBack(manifest, outputDir, groupId, true)
 
-export { deleteMontage, forgetUpload, resetMontage, sharingFolder, startEditAgain }
+export { deleteMontage, forgetUpload, resetMontage, startEditAgain }

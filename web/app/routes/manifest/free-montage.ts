@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { changeBoard, jumpsOfMontage } from '@skydock/scripts'
-import { freeMontage, markFreed } from '../../../../packages/skydock-scripts/src/freeMontage'
+import { markFreed } from '../../../../packages/skydock-scripts/src/freeing'
+import { freeMontage } from '../../../../packages/skydock-scripts/src/freeMontage'
 import { connectFirst, refuseBusy } from './change'
 import type { Intent } from './change'
 import { recordMontage } from './storage'
