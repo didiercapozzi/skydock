@@ -57,7 +57,7 @@ describe('the shape the crop keeps', () => {
   })
 
   it('follows the driven edge and keeps the shape', () => {
-    const locked = withRatio({ x: 0, y: 0, width: 0.5, height: 1 }, 16 / 9, 3840, 2160, 'width')
+    const locked = withRatio({ x: 0, y: 0, width: 0.5, height: 1 }, 16 / 9, 3840, 2160)
     expect(locked.width).toBe(0.5)
     expect(locked.height).toBeCloseTo(0.5, 5)
   })

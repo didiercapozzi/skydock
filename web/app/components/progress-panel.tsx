@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { useState } from 'react'
+import { Bar } from './bar'
 import { Icon } from './icons'
 import type { IconName } from './icons'
 import { formatSize } from './utils'
@@ -99,18 +100,11 @@ const ProgressRows = ({ rows, doing, opened }: { rows: Row[]; doing: string; ope
           <span className='block text-micro break-all text-ink-3'>{row.title}</span>
         )}
         {row.at === 'now' && (
-          <span
-            role='progressbar'
-            aria-label={underWay(row.doing ?? doing, row.name)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round((row.part ?? 0) * 100)}
-            className='mt-0.75 mb-0.5 flex h-0.75 overflow-hidden rounded-corner bg-line'>
-            <i
-              className={`block h-full bg-accent transition-[width] duration-200`}
-              style={{ width: `${Math.round((row.part ?? 0) * 100)}%` }}
-            />
-          </span>
+          <Bar
+            part={row.part ?? 0}
+            label={underWay(row.doing ?? doing, row.name)}
+            className='mt-0.75 mb-0.5 h-0.75 bg-line'
+          />
         )}
       </li>
     ))}
@@ -200,19 +194,11 @@ const ProgressPanel = ({
       </div>
       {!folded && (
         <>
-          <div
-            role='progressbar'
-            aria-label={barLabel}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
+          <Bar
+            part={through}
+            label={barLabel}
             title={barTitle}
-            className='flex h-1 flex-none overflow-hidden rounded-corner bg-line'>
-            <i
-              className='block h-full bg-accent transition-[width] duration-200'
-              style={{ width: `${percent}%` }}
-            />
-          </div>
+          />
           <div className='flex items-baseline justify-between gap-3 text-micro font-medium text-ink-3'>
             <span className='min-w-0'>{summary ?? barTitle}</span>
             <span className='flex-none font-mono tabular-nums'>{percent}%</span>

@@ -47,7 +47,7 @@ type Rendering = ReturnType<typeof useFilmRender>
 
 const Going = ({ job }: { job: Job }) => {
   const part = partOf(job)
-  const left = useTimeLeft(job.id, part, true)
+  const left = useTimeLeft(part)
   const stop = stopOf(job)
   return (
     <span className='flex items-center gap-1.5 text-small text-ink-3'>
@@ -63,7 +63,10 @@ const Going = ({ job }: { job: Job }) => {
 const RenderStatus = ({ render: { job, rendering, done } }: { render: Rendering }) =>
   job ? (
     rendering ? (
-      <Going job={job} />
+      <Going
+        key={job.id}
+        job={job}
+      />
     ) : (
       <span className='text-small text-local'>{job.reason}</span>
     )

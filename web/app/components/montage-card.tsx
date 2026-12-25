@@ -3,10 +3,17 @@ import {
   filmNameOf,
   hasCompletePassenger,
   lastSegment,
-  passengerFrom,
+  passengerCalled,
   passengerName
 } from '@skydock/scripts/client'
-import type { Busy, ManifestFile, ManifestGroup, MontageFact, ProxyFact } from '@skydock/scripts'
+import type {
+  Busy,
+  ManifestFile,
+  ManifestGroup,
+  ManifestPassenger,
+  MontageFact,
+  ProxyFact
+} from '@skydock/scripts'
 import { useState } from 'react'
 import { Go, Mini } from './buttons'
 import { kindOf } from './file-list'
@@ -18,14 +25,11 @@ import type { Uploading } from '../hooks/useBoardState'
 import { LinkButtons } from './share-link'
 import { fileKey, formatFilmSize, getFileUrl, getPictureUrl, hhmm, localeDate, pad } from './utils'
 
-type Passenger = NonNullable<ManifestGroup['passenger']>
-
-const useTypedName = (initial: string, passengers: Passenger[]) => {
+const useTypedName = (initial: string, passengers: ManifestPassenger[]) => {
   const [name, setName] = useState(initial)
-  const typed = passengerFrom(name)
-  const same = passengerName(typed).toLowerCase()
-  const joins = passengers.find((one) => passengerName(one).toLowerCase() === same)
-  return { name, setName, passenger: joins ?? typed, joined: joins ? passengerName(joins) : '' }
+  const passenger = passengerCalled(passengers, name)
+  const joined = passengers.includes(passenger) ? passengerName(passenger) : ''
+  return { name, setName, passenger, joined }
 }
 
 const NameField = ({
@@ -63,7 +67,7 @@ const PassengerName = ({
   onSave
 }: {
   group: ManifestGroup
-  passengers: Passenger[]
+  passengers: ManifestPassenger[]
   onSave: (firstname: string, lastname: string) => void
 }) => {
   const was = passengerName(group.passenger)
@@ -129,8 +133,8 @@ const NameMontage = ({
   pictures?: React.ReactNode
   initial?: string
   keeps?: string
-  passengers: Passenger[]
-  onSave: (passenger: Passenger) => void
+  passengers: ManifestPassenger[]
+  onSave: (passenger: ManifestPassenger) => void
   onCancel: () => void
 }) => {
   const { name, setName, passenger, joined } = useTypedName(initial, passengers)
@@ -679,4 +683,4 @@ export {
   PassengerFrames,
   PassengerName
 }
-export type { ItemActions, Passenger }
+export type { ItemActions }

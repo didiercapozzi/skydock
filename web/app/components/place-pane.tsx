@@ -23,6 +23,7 @@ const PlacePane = ({
       const carried = onImport && fromComputer(e) ? droppedIn(e) : []
       if (carried.length === 0) return
       e.preventDefault()
+      e.stopPropagation()
       onImport?.(carried)
     }}
     className='flex min-h-0 min-w-0 flex-col overflow-hidden rounded-b-corner isle-pane max-desk:rounded-corner desk:rounded-b-none desk:col-start-3 desk:row-start-2'>

@@ -20,7 +20,7 @@ import { PlacePanel } from '../components/place-panel'
 import { FolderCard } from '../components/storage-folder'
 import type { ManifestFile } from '@skydock/scripts'
 import { filesOf, lastSent } from '../helpers/board'
-import { placeFromParams, placeKey, placeLabel } from '../helpers/places'
+import { placeFromParams, placeKey, placeLabel, takenInto } from '../helpers/places'
 import type { Place as At } from '../helpers/places'
 import { openFile } from '../helpers/previewWindow'
 import { useSafeSearchParams } from '../helpers/routing'
@@ -107,14 +107,7 @@ const PlacePage = ({ place }: { place: At }) => {
     else setProblem(t`${name} was not sent from this machine, so it cannot come back.`)
   }
 
-  const takes =
-    place.kind === 'sort'
-      ? 'sort'
-      : dropzone
-        ? `dest:${dropzone}`
-        : host && !host.freed
-          ? `group:${host.id}`
-          : null
+  const takes = takenInto(place, host)
 
   return (
     <StorageTwinsContext

@@ -15,15 +15,14 @@ const leftWords = (seconds: number) => {
   return seconds >= 60 ? t`${minutes} min left` : t`${seconds} s left`
 }
 
-const useTimeLeft = (id: string, part: number, running: boolean) => {
-  const [first, setFirst] = useState(() => ({ id, at: Date.now(), part }))
-  const [now, setNow] = useState(Date.now)
-  if (first.id !== id) setFirst({ id, at: now, part })
+const useTimeLeft = (part: number) => {
+  const [first] = useState(() => ({ at: Date.now(), part }))
+  const [now, setNow] = useState(first.at)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
-  return running ? timeLeftOf(first, { at: Math.max(now, first.at), part }) : null
+  return timeLeftOf(first, { at: now, part })
 }
 
 export { leftWords, timeLeftOf, useTimeLeft }

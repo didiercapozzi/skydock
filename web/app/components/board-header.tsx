@@ -3,6 +3,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { keepLanguage, spokenNow } from '../helpers/language'
 import type { Language } from '../helpers/language'
+import { Bar } from './bar'
 import { Seg } from './buttons'
 import { FindAnything } from './find-anything'
 import type { Found } from './find-anything'
@@ -311,12 +312,10 @@ const StatusBar = ({
             className='text-accent'
           />
           {working.what}
-          <span className='ml-px h-1 w-20 flex-none overflow-hidden rounded-corner bg-line'>
-            <i
-              className='block h-full bg-accent'
-              style={{ width: `${Math.round(working.part * 100)}%` }}
-            />
-          </span>
+          <Bar
+            part={working.part}
+            className='ml-px h-1 w-20 bg-line'
+          />
         </span>
       )}
       {disk && disk.level !== 'ok' && (
@@ -348,12 +347,10 @@ const StatusBar = ({
           className={item}>
           <Spinner />
           {t`Marks found ${read}/${clips}`}
-          <span className='ml-px h-1 w-20 flex-none overflow-hidden rounded-corner bg-line'>
-            <i
-              className='block h-full bg-accent transition-[width] duration-500'
-              style={{ width: `${Math.round((read / clips) * 100)}%` }}
-            />
-          </span>
+          <Bar
+            part={read / clips}
+            className='ml-px h-1 w-20 bg-line'
+          />
         </span>
       )}
       {zoom && (

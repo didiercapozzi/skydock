@@ -1,7 +1,13 @@
 import { afterNote } from '../helpers/sizes'
 import { plural, t } from '@lingui/core/macro'
 import { isVideoFile, startOfFiles } from '@skydock/scripts/client'
-import type { FileStatus, ManifestFile, ManifestGroup, ProxyFact } from '@skydock/scripts'
+import type {
+  FileStatus,
+  ManifestFile,
+  ManifestGroup,
+  ManifestPassenger,
+  ProxyFact
+} from '@skydock/scripts'
 import { useState } from 'react'
 import { dsmFolderUrl } from '../helpers/dsm'
 import { useStorageTwin } from '../hooks/storageTwins'
@@ -14,7 +20,6 @@ import type { IconName } from './icons'
 import { JumpForm } from './jump-name'
 import { JumpSpan } from './jump-time'
 import { NameMontage } from './montage-card'
-import type { Passenger } from './montage-card'
 import { Slices } from './slices'
 import { kindsSaid } from './kinds'
 import { dateLabel, formatSize, getPictureUrl, hhmm, shortDate } from './utils'
@@ -189,9 +194,9 @@ const tally = (files: ManifestFile[], statusOf: (file: ManifestFile) => FileStat
 }
 
 type MontageOffer = {
-  passengers: Passenger[]
+  passengers: ManifestPassenger[]
   keeps?: string
-  onMake: (passenger: Passenger) => void
+  onMake: (passenger: ManifestPassenger) => void
 }
 
 const bytes = (files: ManifestFile[]) => formatSize(files.reduce((n, f) => n + f.size, 0))
@@ -259,9 +264,9 @@ const MontageNamer = ({
   initial?: string
   keeps?: string
   what?: string
-  passengers: Passenger[]
+  passengers: ManifestPassenger[]
   primary?: boolean
-  onSave: (passenger: Passenger) => void
+  onSave: (passenger: ManifestPassenger) => void
 }) => {
   const [making, setMaking] = useState(false)
   const ofWhat = what ?? ''
@@ -346,9 +351,9 @@ const JumpPanel = ({
   label: string
   where?: string
   statusOf: (file: ManifestFile) => FileStatus
-  passengers: Passenger[]
+  passengers: ManifestPassenger[]
   keeps?: string
-  onNameMontage: (passenger: Passenger) => void
+  onNameMontage: (passenger: ManifestPassenger) => void
   onSelectFiles: () => void
   onShift?: (anchorEpoch: number) => void
   onRename?: (name: string) => void

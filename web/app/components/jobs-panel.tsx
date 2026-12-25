@@ -360,7 +360,7 @@ const JobPanel = ({ job, dsmHost }: { job: Job; dsmHost?: string | null }) => {
   const failed = job.stage === 'failed'
   const stop = stopOf(job)
   const through = partOf(job)
-  const left = useTimeLeft(job.id, through, job.stage === 'working')
+  const left = useTimeLeft(through)
   return (
     <ProgressPanel
       label={looks.aria ?? looks.title}
@@ -375,10 +375,10 @@ const JobPanel = ({ job, dsmHost }: { job: Job; dsmHost?: string | null }) => {
       summary={
         failed ? (
           <span className='text-local'>{job.reason}</span>
-        ) : left === null ? (
-          looks.summary
-        ) : (
+        ) : job.stage === 'working' && left !== null ? (
           `${looks.summary} · ${leftWords(left)}`
+        ) : (
+          looks.summary
         )
       }
       action={

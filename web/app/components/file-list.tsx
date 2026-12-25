@@ -10,6 +10,7 @@ import { lockReason, shownStatus, StatusChip, statusName } from './file-status'
 import type { ShownStatus } from './file-status'
 import { useLiveFile } from '../hooks/liveStore'
 import type { LiveFile } from '../hooks/liveStore'
+import { Bar } from './bar'
 import { Mini } from './buttons'
 import { FileRow, Thumb } from './file-row'
 import { Icon } from './icons'
@@ -245,29 +246,27 @@ const LiveBar = ({
   live: LiveFile
   filename: string
   short: boolean
-}) => (
-  <span
-    role='progressbar'
-    aria-label={`${i18n._(LIVE_WORK[live.work])} ${filename}`}
-    aria-valuemin={0}
-    aria-valuemax={100}
-    aria-valuenow={live.percent}
-    title={`${i18n._(LIVE_WORK[live.work])} — ${live.percent}%`}
-    className={`flex flex-col gap-1 ${short ? 'w-14' : 'w-26'}`}>
-    {!short && (
-      <span className='flex justify-between text-micro text-ink-2'>
-        <span className='truncate'>{i18n._(LIVE_WORK[live.work])}</span>
-        <span className='font-mono text-micro tabular-nums'>{live.percent}%</span>
-      </span>
-    )}
-    <span className={`block h-1 overflow-hidden rounded-full ${short ? 'bg-white/40' : 'bg-line'}`}>
-      <i
-        className={`block h-full transition-[width] duration-500 ${live.work === 'process' ? 'bg-proc' : 'bg-accent'}`}
-        style={{ width: `${live.percent}%` }}
+}) => {
+  const work = i18n._(LIVE_WORK[live.work])
+  return (
+    <span
+      title={`${work} — ${live.percent}%`}
+      className={`flex flex-col gap-1 ${short ? 'w-14' : 'w-26'}`}>
+      {!short && (
+        <span className='flex justify-between text-micro text-ink-2'>
+          <span className='truncate'>{work}</span>
+          <span className='font-mono text-micro tabular-nums'>{live.percent}%</span>
+        </span>
+      )}
+      <Bar
+        part={live.percent / 100}
+        label={`${work} ${filename}`}
+        tone={live.work === 'process' ? 'bg-proc' : 'bg-accent'}
+        className={`h-1 ${short ? 'bg-white/40' : 'bg-line'}`}
       />
     </span>
-  </span>
-)
+  )
+}
 
 const WhileLive = ({
   id,

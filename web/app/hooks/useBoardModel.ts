@@ -13,6 +13,7 @@ import type {
   Destination,
   ManifestFile,
   ManifestGroup,
+  ManifestPassenger,
   SendPlan
 } from '@skydock/scripts'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -20,7 +21,6 @@ import { useNavigate, useOutletContext, useParams } from 'react-router'
 import type { BoardDialog } from '../components/dialog-host'
 import { lockReason } from '../components/file-status'
 import { whyFrozen } from '../helpers/closed'
-import type { Passenger } from '../components/montage-card'
 import { setOutputRoot } from '../components/utils'
 import { boardFacts } from '../helpers/boardFacts'
 import {
@@ -119,7 +119,7 @@ const useBoardModel = ({
       { destination: destination ?? undefined, montageJump: undefined, passenger: undefined },
       destination ? withPlace(destination) : destinations
     )
-  const toMontage = (ids: string[], passenger: Passenger) =>
+  const toMontage = (ids: string[], passenger: ManifestPassenger) =>
     editJumps(ids, { destination: undefined, montageJump: true, passenger })
   const renameJump = (groupId: string, name: string) => {
     if (!frozen.has(groupId)) void editJumps([groupId], { name: name.trim() || undefined })
@@ -241,7 +241,7 @@ const useBoardModel = ({
   }
   const sayMade = (who: string, joining: boolean) =>
     setNote(joining ? t`Joined ${who}’s montage` : t`Made ${who}’s montage`)
-  const nameMontage = (groupId: string, passenger: Passenger, open = true) => {
+  const nameMontage = (groupId: string, passenger: ManifestPassenger, open = true) => {
     const who = passengerName(passenger)
     if (freedMontageOf(who)) return
     const saved = toMontage([groupId], passenger)
@@ -252,13 +252,13 @@ const useBoardModel = ({
     flash({ kind: 'pax', name: who })
     if (open) void follow(who, saved)
   }
-  const renameMontage = (groupId: string, passenger: Passenger) => {
+  const renameMontage = (groupId: string, passenger: ManifestPassenger) => {
     const who = passengerName(passenger)
     if (freedMontageOf(who)) return
     flash({ kind: 'pax', name: who })
     void follow(who, editJumps([groupId], { passenger }))
   }
-  const montageOf = async (files: ManifestFile[], passenger: Passenger, open = true) => {
+  const montageOf = async (files: ManifestFile[], passenger: ManifestPassenger, open = true) => {
     const who = passengerName(passenger)
     if (files.length === 0 || freedMontageOf(who)) return
     clearSelection()
@@ -268,7 +268,10 @@ const useBoardModel = ({
     flash({ kind: 'pax', name: who })
     if (open) goTo(placeHref({ kind: 'pax', name: who }))
   }
-  const nameDropped = (what: { groupId?: string; fileIds?: string[] }, passenger: Passenger) =>
+  const nameDropped = (
+    what: { groupId?: string; fileIds?: string[] },
+    passenger: ManifestPassenger
+  ) =>
     what.groupId
       ? nameMontage(what.groupId, passenger, false)
       : void montageOf(filesNamed(what.fileIds ?? []), passenger, false)
@@ -277,7 +280,7 @@ const useBoardModel = ({
   const montageOffer = (files: ManifestFile[]) => ({
     passengers: facts.passengers,
     keeps: keptHere(files),
-    onMake: (passenger: Passenger) => void montageOf(files, passenger)
+    onMake: (passenger: ManifestPassenger) => void montageOf(files, passenger)
   })
 
   const drag = useDragAndDrop({

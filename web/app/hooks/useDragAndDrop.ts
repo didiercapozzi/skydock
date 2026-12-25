@@ -1,11 +1,10 @@
-import { isMontage, passengerName, passengerOf } from '@skydock/scripts/client'
+import { isMontage, passengerOf } from '@skydock/scripts/client'
 import { t } from '@lingui/core/macro'
 import { useState } from 'react'
-import type { Passenger } from '../components/montage-card'
 import type { Dropped } from '../helpers/import'
-import type { ManifestFile, ManifestGroup } from '@skydock/scripts'
+import type { ManifestFile, ManifestGroup, ManifestPassenger } from '@skydock/scripts'
 import { droppedIn, fromComputer } from '../helpers/import'
-import { placeKey, placeOfGroup, placeOfLoose } from '../helpers/places'
+import { placeKey, placeLabel, placeOfGroup, placeOfLoose, takenInto } from '../helpers/places'
 import type { Place } from '../helpers/places'
 
 type Move = {
@@ -16,9 +15,30 @@ type Move = {
   copy?: boolean
 }
 
+type Carried = { files: string[] } | { jump: string }
+
 const copying = (e: React.DragEvent) => e.altKey || e.ctrlKey
-const showIntent = (e: React.DragEvent) => {
-  e.dataTransfer.dropEffect = copying(e) ? 'copy' : 'move'
+
+const showCarried = (e: React.DragEvent | undefined, said: string) => {
+  if (!e) return
+  e.dataTransfer.setData('text/plain', said)
+  e.dataTransfer.effectAllowed = 'copyMove'
+  const chip = document.createElement('div')
+  chip.className =
+    'fixed -top-96 -left-96 flex max-w-72 items-center gap-2 rounded-control bg-pane/90 p-1.5 pr-3 text-body font-semibold text-ink shadow-float'
+  const shown = e.currentTarget instanceof Element ? e.currentTarget.querySelector('img') : null
+  if (shown) {
+    const picture = shown.cloneNode() as HTMLImageElement
+    picture.className = 'size-10 flex-none rounded-control object-cover'
+    chip.appendChild(picture)
+  }
+  const name = document.createElement('span')
+  name.className = 'truncate'
+  name.textContent = said
+  chip.appendChild(name)
+  document.body.appendChild(chip)
+  e.dataTransfer.setDragImage(chip, -12, -12)
+  setTimeout(() => chip.remove(), 0)
 }
 
 const useDragAndDrop = ({
@@ -40,214 +60,133 @@ const useDragAndDrop = ({
   frozen: Set<string>
   moveFiles: (ids: string[], where: Move) => unknown
   assign: (ids: string[], destination: string | null) => unknown
-  toMontage: (ids: string[], passenger: Passenger) => unknown
+  toMontage: (ids: string[], passenger: ManifestPassenger) => unknown
   askMontageName: (what: { groupId: string } | { fileIds: string[] }) => void
   askRemove: (fileIds: string[]) => void
   importDropped: (list: Dropped[], target: string, where: string) => unknown
   onFiled: (destination: string) => void
 }) => {
-  const [dragged, setDragged] = useState<string[]>([])
-  const [draggedFiles, setDraggedFiles] = useState<string[]>([])
+  const [carried, setCarried] = useState<Carried | null>(null)
   const [overTarget, setOverTarget] = useState<string | null>(null)
+  const carriesFiles = carried !== null && 'files' in carried
 
-  const carrying = (e: React.DragEvent | undefined, said: string) => {
-    if (!e) return
-    e.dataTransfer.setData('text/plain', said)
-    e.dataTransfer.effectAllowed = 'copyMove'
-    const chip = document.createElement('div')
-    chip.className =
-      'fixed -top-96 -left-96 flex max-w-72 items-center gap-2 rounded-control bg-pane/90 p-1.5 pr-3 text-body font-semibold text-ink shadow-float'
-    const shown = e.currentTarget instanceof Element ? e.currentTarget.querySelector('img') : null
-    if (shown) {
-      const picture = shown.cloneNode() as HTMLImageElement
-      picture.className = 'size-10 flex-none rounded-control object-cover'
-      chip.appendChild(picture)
-    }
-    const name = document.createElement('span')
-    name.className = 'truncate'
-    name.textContent = said
-    chip.appendChild(name)
-    document.body.appendChild(chip)
-    e.dataTransfer.setDragImage(chip, -12, -12)
-    setTimeout(() => chip.remove(), 0)
-  }
-
-  const startJumpDrag = (groupId: string, e?: React.DragEvent) => {
-    carrying(e, labels.get(groupId) ?? t`a jump`)
-    setDraggedFiles([])
-    setDragged([groupId])
+  const startJumpDrag = (jump: string, e?: React.DragEvent) => {
+    showCarried(e, labels.get(jump) ?? t`a jump`)
+    setCarried({ jump })
   }
 
   const startFileDrag = (file: ManifestFile, picked: string[], e?: React.DragEvent) => {
     e?.stopPropagation()
-    const travelling = picked.includes(file.id) ? picked : [file.id]
-    const count = travelling.length
-    carrying(e, count > 1 ? t`${count} files` : file.filename)
-    setDragged([])
-    setDraggedFiles(travelling)
+    const files = picked.includes(file.id) ? picked : [file.id]
+    const count = files.length
+    showCarried(e, count > 1 ? t`${count} files` : file.filename)
+    setCarried({ files })
   }
 
   const endDrag = () => {
     setOverTarget(null)
-    setDraggedFiles([])
-    setDragged([])
+    setCarried(null)
   }
 
-  const leaveTarget = (key: string) => (e: React.DragEvent) => {
-    if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return
-    setOverTarget((current) => (current === key ? null : current))
-  }
-
-  const groupDropTarget = (groupId: string, scope: 'group' | 'chip' = 'group') => {
-    const key = `${scope}:${groupId}`
-    if (frozen.has(groupId)) return {}
-    return {
-      onDragOver: (e: React.DragEvent) => {
-        if (draggedFiles.length === 0 && !fromComputer(e)) return
-        e.preventDefault()
-        e.stopPropagation()
-        if (draggedFiles.length > 0) showIntent(e)
-        setOverTarget(key)
-      },
-      onDragLeave: leaveTarget(key),
-      onDrop: (e: React.DragEvent) => {
-        setOverTarget(null)
-        const carried = fromComputer(e) ? droppedIn(e) : []
-        if (carried.length > 0) {
-          e.preventDefault()
-          e.stopPropagation()
-          void importDropped(carried, `group:${groupId}`, labels.get(groupId) ?? t`this jump`)
-          return
-        }
-        if (draggedFiles.length === 0) return
-        e.preventDefault()
-        e.stopPropagation()
-        moveFiles(draggedFiles, { targetGroupId: groupId, copy: copying(e) })
-        setDraggedFiles([])
-      }
+  const dropOn = (
+    key: string,
+    {
+      takes,
+      copies,
+      incoming,
+      land
+    }: {
+      takes: boolean
+      copies: boolean
+      incoming: { target: string; where: string } | null
+      land: (what: Carried, copy: boolean) => void
     }
-  }
+  ) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (!takes && !(incoming && fromComputer(e))) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (copies && carriesFiles) e.dataTransfer.dropEffect = copying(e) ? 'copy' : 'move'
+      setOverTarget(key)
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return
+      setOverTarget((current) => (current === key ? null : current))
+    },
+    onDrop: (e: React.DragEvent) => {
+      endDrag()
+      const dropped = incoming && fromComputer(e) ? droppedIn(e) : []
+      if (dropped.length === 0 && !takes) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (incoming && dropped.length > 0)
+        void importDropped(dropped, incoming.target, incoming.where)
+      else if (carried) land(carried, copying(e))
+    }
+  })
 
-  const land = (
-    to: { kind: 'sort' } | { kind: 'dz'; name: string } | { kind: 'montage' } | { kind: 'bin' },
-    what: { files: string[] } | { jumps: string[] },
-    how: { into?: { passenger: Passenger; hostId: string }; copy?: boolean } = {}
-  ) => {
-    const destination = to.kind === 'dz' ? to.name : null
-    const { into, copy = false } = how
+  const groupDropTarget = (groupId: string) =>
+    frozen.has(groupId)
+      ? {}
+      : dropOn(`group:${groupId}`, {
+          takes: carriesFiles,
+          copies: true,
+          incoming: { target: `group:${groupId}`, where: labels.get(groupId) ?? t`this jump` },
+          land: (what, copy) => {
+            if ('files' in what) moveFiles(what.files, { targetGroupId: groupId, copy })
+          }
+        })
+
+  const montageAt = (place: Place) =>
+    place.kind === 'pax'
+      ? groups.find((g) => isMontage(g) && passengerOf(g) === place.name)
+      : undefined
+
+  const moveTo = (place: Place, what: Carried, copy = false) => {
+    const montage = montageAt(place)
+    const destination = place.kind === 'dz' ? place.name : null
+    const unmade = !destination && place.kind !== 'sort'
     if ('files' in what) {
-      if (what.files.length === 0) return
-      if (into) moveFiles(what.files, { targetGroupId: into.hostId, copy })
-      else if (to.kind === 'bin') askRemove(what.files)
-      else if (to.kind === 'montage') askMontageName({ fileIds: what.files })
+      if (place.kind === 'bin') askRemove(what.files)
+      else if (montage) moveFiles(what.files, { targetGroupId: montage.id, copy })
+      else if (unmade) askMontageName({ fileIds: what.files })
       else moveFiles(what.files, { destination })
-    } else {
-      const [first] = what.jumps
-      if (!first || to.kind === 'bin') return
-      if (into) toMontage(what.jumps, into.passenger)
-      else if (to.kind === 'montage') askMontageName({ groupId: first })
-      else assign(what.jumps, destination)
-    }
+    } else if (montage?.passenger) toMontage([what.jump], montage.passenger)
+    else if (unmade) askMontageName({ groupId: what.jump })
+    else assign([what.jump], destination)
     if (destination) onFiled(destination)
   }
 
-  const moveTo = (target: Place, what: { files: string[] } | { jumps: string[] }) => {
-    if (target.kind === 'sort' || target.kind === 'dz') {
-      land(target, what)
-      return
-    }
-    if (target.kind === 'montages') {
-      land({ kind: 'montage' }, what)
-      return
-    }
-    if (target.kind !== 'pax') return
-    const host = groups.find((g) => isMontage(g) && passengerOf(g) === target.name)
-    land(
-      { kind: 'montage' },
-      what,
-      host?.passenger ? { into: { passenger: host.passenger, hostId: host.id } } : {}
-    )
-  }
-
-  const dropTarget = (
-    to: { kind: 'sort' } | { kind: 'dz'; name: string } | { kind: 'montage' } | { kind: 'bin' },
-    named?: string,
-    into?: { passenger: Passenger; hostId: string }
-  ) => {
-    const key = named ?? (to.kind === 'dz' ? `dest:${to.name}` : to.kind)
-    const accepts =
-      to.kind === 'sort' || to.kind === 'bin'
-        ? draggedFiles.length > 0
-        : dragged.length > 0 || draggedFiles.length > 0
-    const incoming = into
-      ? { target: `group:${into.hostId}`, where: passengerName(into.passenger) }
-      : to.kind === 'sort'
-        ? { target: 'sort', where: t`Fresh files` }
-        : to.kind === 'dz'
-          ? { target: `dest:${to.name}`, where: to.name }
-          : null
-    return {
-      onDragOver: (e: React.DragEvent) => {
-        if (!accepts && !(fromComputer(e) && incoming)) return
-        e.preventDefault()
-        if (into && draggedFiles.length > 0) showIntent(e)
-        setOverTarget(key)
-      },
-      onDragLeave: leaveTarget(key),
-      onDrop: (e: React.DragEvent) => {
-        e.preventDefault()
-        setOverTarget(null)
-        const carried = fromComputer(e) ? droppedIn(e) : []
-        if (carried.length > 0) {
-          if (incoming) void importDropped(carried, incoming.target, incoming.where)
-          return
-        }
-        land(to, draggedFiles.length > 0 ? { files: draggedFiles } : { jumps: dragged }, {
-          into,
-          copy: copying(e)
+  const placesOf = (what: Carried) =>
+    'files' in what
+      ? what.files.map((id) => {
+          const jump = groups.find(({ files }) => files.some((file) => file.id === id))
+          const file = loose.find((one) => one.id === id)
+          return jump ? placeOfGroup(jump) : file && placeOfLoose(file)
         })
-        setDragged([])
-        setDraggedFiles([])
-      }
-    }
-  }
+      : groups.filter(({ id }) => id === what.jump).map(placeOfGroup)
 
-  const placeDrop = (target: Place) => {
-    const key = placeKey(target)
-    const placeOfFile = (id: string) => {
-      const jump = groups.find((g) => g.files.some((f) => f.id === id))
-      const lone = loose.find((f) => f.id === id)
-      return jump ? placeOfGroup(jump) : lone ? placeOfLoose(lone) : undefined
-    }
-    const carried = [
-      ...dragged.map((id) => groups.find((g) => g.id === id)).map((g) => g && placeOfGroup(g)),
-      ...draggedFiles.map(placeOfFile)
-    ]
-    const staying = carried.length > 0 && carried.every((p) => p && placeKey(p) === key)
-    const host =
-      target.kind === 'pax'
-        ? groups.find((g) => isMontage(g) && passengerOf(g) === target.name)
-        : undefined
-    const props =
-      target.kind === 'camera' || staying || (host && frozen.has(host.id))
+  const placeDrop = (place: Place) => {
+    const key = placeKey(place)
+    const montage = montageAt(place)
+    const target = takenInto(place, montage)
+    const stays = carried && placesOf(carried).every((at) => at && placeKey(at) === key)
+    const onlyFiles = place.kind === 'sort' || place.kind === 'bin'
+    const closed = place.kind === 'camera' || stays || (montage && frozen.has(montage.id))
+    return {
+      ...(closed
         ? {}
-        : target.kind === 'bin'
-          ? dropTarget({ kind: 'bin' }, key)
-          : target.kind === 'sort'
-            ? dropTarget({ kind: 'sort' }, key)
-            : target.kind === 'dz'
-              ? dropTarget({ kind: 'dz', name: target.name }, key)
-              : host?.passenger
-                ? dropTarget({ kind: 'montage' }, key, {
-                    passenger: host.passenger,
-                    hostId: host.id
-                  })
-                : dropTarget({ kind: 'montage' }, key)
-    return { ...props, 'data-place': key }
+        : dropOn(key, {
+            takes: carriesFiles || (carried !== null && !onlyFiles),
+            copies: montage !== undefined,
+            incoming: target ? { target, where: placeLabel(place) } : null,
+            land: (what, copy) => moveTo(place, what, copy)
+          })),
+      'data-place': key
+    }
   }
 
   return {
-    dragging: draggedFiles.length > 0,
     overTarget,
     startJumpDrag,
     startFileDrag,
@@ -259,4 +198,4 @@ const useDragAndDrop = ({
 }
 
 export { useDragAndDrop }
-export type { Move }
+export type { Carried, Move }

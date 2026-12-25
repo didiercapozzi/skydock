@@ -41,18 +41,8 @@ const fitRatio = (ratio: number, frameWidth: number, frameHeight: number) => {
   return { x: (1 - width) / 2, y: (1 - height) / 2, width, height }
 }
 
-const withRatio = (
-  crop: FrameCrop,
-  ratio: number,
-  frameWidth: number,
-  frameHeight: number,
-  drive: 'width' | 'height' = 'width'
-) => {
-  const frameRatio = frameWidth / frameHeight
-  const width = drive === 'width' ? crop.width : (crop.height * ratio) / frameRatio
-  const height = drive === 'width' ? (crop.width * frameRatio) / ratio : crop.height
-  return containCrop({ ...crop, width: Math.min(1, width), height: Math.min(1, height) })
-}
+const withRatio = (crop: FrameCrop, ratio: number, frameWidth: number, frameHeight: number) =>
+  containCrop({ ...crop, height: (crop.width * frameWidth) / frameHeight / ratio })
 
 const cropToPixels = (crop: FrameCrop, frameWidth: number, frameHeight: number) => {
   const width = Math.min(evenSize(crop.width * frameWidth), evenBound(frameWidth))

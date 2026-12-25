@@ -12,6 +12,7 @@ import { momentName } from '../helpers/moments'
 import { estimatedSize, percent } from '../helpers/sizes'
 import { isUncut, WHOLE_PICTURE } from '../helpers/shapes'
 import type { Framing } from '../hooks/useFraming'
+import { Bar } from './bar'
 import { Mini } from './buttons'
 import { statusName } from './file-status'
 import type { ShownStatus } from './file-status'
@@ -182,12 +183,10 @@ const TrimPart = ({
           <b className='font-mono text-body font-medium text-accent-ink'>{percent(kept)}</b>
         )}
       </div>
-      <div className='h-1.5 overflow-hidden rounded-full bg-well'>
-        <i
-          className='block h-full rounded-full bg-accent'
-          style={{ width: percent(duration > 0 ? kept : 0) }}
-        />
-      </div>
+      <Bar
+        part={duration > 0 ? kept : 0}
+        className='h-1.5 bg-well'
+      />
       <SizeAfter
         before={size}
         after={estimatedSize({ size, kept })}

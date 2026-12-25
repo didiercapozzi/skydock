@@ -4,6 +4,7 @@ import type { Folder } from '../hooks/useFolder'
 import { placeLabel } from '../helpers/places'
 import type { Place } from '../helpers/places'
 import { useBoard } from '../hooks/useBoardModel'
+import type { Carried } from '../hooks/useDragAndDrop'
 import type { Selection } from '../hooks/useSelection'
 import { Mini } from './buttons'
 import { lockReason, shownStatus } from './file-status'
@@ -93,7 +94,7 @@ const PlacePanel = ({
   const picked = filesNamed(selection.pickedFiles)
   const [previewed] = selection.previewed ? filesNamed([selection.previewed]) : []
   const one = previewed ?? (picked.length === 1 ? picked[0] : undefined)
-  const moveMenu = (what: { files: string[] } | { jumps: string[] }) => (
+  const moveMenu = (what: Carried) => (
     <MoveTo
       here={place}
       destinations={board.destinations.map(({ name }) => name)}
@@ -182,13 +183,13 @@ const PlacePanel = ({
         }
         onRename={keeps ? (name) => model.renameJump(groupId, name) : undefined}
         onDelete={() => model.deleteJump(jump)}
-        move={moveMenu({ jumps: [groupId] })}
+        move={moveMenu({ jump: groupId })}
         fileTo={
           keeps
             ? undefined
             : {
                 places: board.destinations.map(({ name }) => name),
-                onFile: (name) => drag.moveTo({ kind: 'dz', name }, { jumps: [groupId] })
+                onFile: (name) => drag.moveTo({ kind: 'dz', name }, { jump: groupId })
               }
         }
         onTrimToJump={

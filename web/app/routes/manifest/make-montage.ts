@@ -19,8 +19,7 @@ const makeMontageIntent: Intent = async ({ data, manifest }) => {
 
   const fresh = freshIds(manifest)
   if ([...ids].every((id) => fresh.has(id))) {
-    const startsAt = data.anchorEpoch
-    await moveFiles(manifest, ids, { newGroup: true, montage: true, passenger, startsAt })
+    await moveFiles(manifest, ids, { newGroup: true, montage: true, passenger })
     return
   }
   const { copied, passedOver, freed } = copyIntoMontage(manifest, ids, passenger)

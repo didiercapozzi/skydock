@@ -151,6 +151,22 @@ describe('a clip dragged in from the computer', () => {
     expect(asked[0]).toContain('path=%2Fhome%2Fcapo%2FVideos%2Ffrom+phone.mp4')
   })
 
+  test('is taken without a word on where it could have been let go', async () => {
+    machineTakes()
+    await openYverdon()
+    const shown: string[] = []
+    const watch = new MutationObserver(() => shown.push(document.body.textContent ?? ''))
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true })
+
+    letGoOn(page.getByRole('region', { name: /Yverdon/ }).element())
+    await expect.poll(() => asked).toHaveLength(1)
+    letGoOn(page.getByRole('link', { name: /Yverdon/ }).first().element())
+    await expect.poll(() => asked).toHaveLength(2)
+
+    watch.disconnect()
+    expect(shown.filter((text) => text.includes('Drop a clip on'))).toEqual([])
+  })
+
   test('is kept, and not opened over the board, where nothing takes it', async () => {
     machineTakes()
     await openYverdon()

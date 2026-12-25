@@ -51,31 +51,34 @@ const formatFilmSize = (bytes: number) =>
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(Math.max(0, seconds) % 60)).padStart(2, '0')}`
 
-let outputRoot: string | null = null
+const slashed = (filePath: string) => filePath.replaceAll('\\', '/')
 
-const setOutputRoot = (dir: string) => {
-  outputRoot = dir
+let outputRoot = slashed(getOutputDir())
+
+const setOutputRoot = (dir = getOutputDir()) => {
+  outputRoot = slashed(dir)
 }
 
-const relativeToOutput = (filePath: string) => {
-  const outputDir = outputRoot ?? getOutputDir()
-  return filePath.startsWith(outputDir) ? filePath.slice(outputDir.length) : filePath
+const addressOf = (filePath: string) => {
+  const at = slashed(filePath)
+  const named = at.startsWith(`${outputRoot}/`) ? at.slice(outputRoot.length) : at
+  return `${named.startsWith('/') ? '' : '/'}${named.replace(/[%#?]/g, encodeURIComponent)}`
 }
 
-const getFileUrl = (filePath: string) => `/api/file${relativeToOutput(filePath)}`
+const getFileUrl = (filePath: string) => `/api/file${addressOf(filePath)}`
 
 const getPlaybackUrl = (file: ManifestFile, fact: ProxyFact | undefined) =>
   getFileUrl(fact?.play ?? file.path)
 
 const getThumbUrl = (filePath: string, seekSeconds: number, width = 80) =>
-  `/api/thumb${relativeToOutput(filePath)}?seek=${seekSeconds.toFixed(1)}&width=${width}`
+  `/api/thumb${addressOf(filePath)}?seek=${seekSeconds.toFixed(1)}&width=${width}`
 
 const getPictureUrl = (file: ManifestFile, fact: ProxyFact | undefined, width: number) =>
   getThumbUrl(fact?.play ?? file.path, 0.5, width)
 
 const fileKey = ({ id, path }: ManifestFile) => `${id} ${path}`
 
-const getTrackUrl = (filePath: string) => `/api/track${relativeToOutput(filePath)}`
+const getTrackUrl = (filePath: string) => `/api/track${addressOf(filePath)}`
 
 export {
   dayShort,

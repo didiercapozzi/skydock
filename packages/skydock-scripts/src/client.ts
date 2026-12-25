@@ -97,7 +97,7 @@ export {
 } from './filmTemplate'
 export type { FilmTemplate } from './filmTemplate'
 export { freeablePlace } from './freeable'
-export { goneFromStorage, goneSent } from './gone'
+export { goneFromStorage, goneSent, uploadedFiles } from './gone'
 export { cutFrom, jumpTrim } from './jumpMoments'
 export { jsonText } from './lib/json'
 export { idsOf } from './lib/words'
@@ -145,7 +145,7 @@ export {
   MONTAGES_FOLDER,
   buildPassengerFolder,
   hasCompletePassenger,
-  passengerFrom,
+  passengerCalled,
   passengerName,
   passengerOf
 } from './workspace'

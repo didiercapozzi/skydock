@@ -1,8 +1,7 @@
 import { plural, t } from '@lingui/core/macro'
 import { NameMontage, PassengerFrames } from './montage-card'
-import type { Passenger } from './montage-card'
 import { Modal } from './modal'
-import type { ManifestGroup, ProxyFact } from '@skydock/scripts'
+import type { ManifestGroup, ManifestPassenger, ProxyFact } from '@skydock/scripts'
 
 const NameMontageDialog = ({
   jump,
@@ -17,8 +16,8 @@ const NameMontageDialog = ({
   proxies: Record<string, ProxyFact>
   count?: number
   keeps?: string
-  passengers: Passenger[]
-  onSave: (passenger: Passenger) => void
+  passengers: ManifestPassenger[]
+  onSave: (passenger: ManifestPassenger) => void
   onClose: () => void
 }) => (
   <Modal

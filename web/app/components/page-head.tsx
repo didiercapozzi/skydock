@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { useState } from 'react'
+import { Bar } from './bar'
 import { Icon } from './icons'
 import type { IconName } from './icons'
 import { Menu } from './settings-menu'
@@ -50,18 +51,12 @@ const StatusCard = ({
     </div>
     {progress && progress.of > 0 && (
       <div className='flex flex-none items-center gap-2.5 max-roomy:hidden'>
-        <span
-          role='progressbar'
-          aria-label={progress.word}
-          aria-valuemin={0}
-          aria-valuemax={progress.of}
-          aria-valuenow={progress.done}
-          className='flex h-1.5 w-27.5 overflow-hidden rounded-corner bg-line'>
-          <i
-            className='block h-full rounded-corner bg-up'
-            style={{ width: `${Math.round((progress.done / progress.of) * 100)}%` }}
-          />
-        </span>
+        <Bar
+          part={progress.done / progress.of}
+          label={progress.word}
+          tone='bg-up'
+          className='h-1.5 w-27.5 bg-line'
+        />
         <span className='text-small whitespace-nowrap text-ink-3'>{progress.word}</span>
       </div>
     )}

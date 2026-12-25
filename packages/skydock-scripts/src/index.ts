@@ -139,6 +139,7 @@ import type {
   Manifest,
   ManifestFile,
   ManifestGroup,
+  ManifestPassenger,
   Rotation
 } from './types'
 import {
@@ -359,6 +360,7 @@ export type {
   Manifest,
   ManifestFile,
   ManifestGroup,
+  ManifestPassenger,
   Moment,
   OutputFact,
   ProxyFact,

@@ -454,6 +454,21 @@ describe('freeing an uploaded montage', () => {
     )
   })
 
+  test('counts a zip holding both the photos and the videos once in what is freed, and names it once', async () => {
+    const zip = { ...sent(`${dir}/luc_favre_20260801.full.zip`, 19 * GB), localPath: '/local/full.zip' }
+    const group = uploaded.groups[0]!
+    await renderBoard(
+      { ...uploaded, groups: [{ ...group, uploaded: { ...group.uploaded, photos: zip, rushes: zip } }] },
+      false
+    )
+    await userEvent.click(page.getByRole('button', { name: 'Free up space…' }).first())
+    const dialog = page.getByRole('dialog', { name: 'Free up space' })
+    await expect.element(dialog.getByRole('button', { name: 'Check and free about 54.0 GB' })).toBeInTheDocument()
+    await expect
+      .element(dialog.getByText('luc_favre_20260801.mp4, luc_favre_20260801.full.zip', { exact: true }))
+      .toBeInTheDocument()
+  })
+
   test('is not offered before the montage is uploaded', async () => {
     await renderBoard(board, false)
     await expect.element(page.getByRole('button', { name: 'Free up space…' })).not.toBeInTheDocument()

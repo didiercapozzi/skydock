@@ -12,6 +12,7 @@ import { useLoaded } from '../hooks/useLoaded'
 import { usePicked } from '../hooks/usePicked'
 import { refusalOf, whyNot } from '../../../packages/ui/forms'
 import { CameraPreview, previewable } from './camera-preview'
+import { Bar } from './bar'
 import { Go, Mini, ToBin } from './buttons'
 import { Aside, Empty, Looking, Problem } from './blurbs'
 import { FileRow, FileThumb, pickLabel, State } from './file-row'
@@ -58,7 +59,6 @@ const LOOKING_POLL_MS = 1000
 const DeleteBar = ({ path }: { path: string }) => {
   const live = useJobRow('camera-delete', path)
   const part = live?.part ?? 0
-  const percent = Math.round(part * 100)
   const word =
     live?.phase === 'moving'
       ? t`Moving to the bin`
@@ -66,23 +66,16 @@ const DeleteBar = ({ path }: { path: string }) => {
         ? t`Checked — waiting to move`
         : t`Checking`
   return (
-    <span
-      role='progressbar'
-      aria-label={t`Deleting ${path}`}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={percent}
-      className='flex w-full flex-col gap-1'>
+    <span className='flex w-full flex-col gap-1'>
       <span className='flex items-center justify-between text-micro font-bold text-accent-ink'>
         <span>{word}</span>
-        <span className='tabular-nums'>{percent}%</span>
+        <span className='tabular-nums'>{Math.round(part * 100)}%</span>
       </span>
-      <span className='block h-1.5 overflow-hidden rounded-full bg-well'>
-        <span
-          className={`block h-full rounded-full bg-accent transition-[width] duration-150`}
-          style={{ width: `${percent}%` }}
-        />
-      </span>
+      <Bar
+        part={part}
+        label={t`Deleting ${path}`}
+        className='h-1.5 bg-well'
+      />
     </span>
   )
 }

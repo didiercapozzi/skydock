@@ -103,13 +103,17 @@ const passengerName = (passenger: ManifestPassenger | null | undefined) =>
 const passengerOf = (group: { passenger?: ManifestPassenger | null }) =>
   passengerName(group.passenger)
 
-const montageCalled = (groups: ManifestGroup[], name: string) => {
-  const typed = passengerName(passengerFrom(name)).toLowerCase()
-  return (
-    groups.find((g) => isMontage(g) && passengerOf(g).toLowerCase() === typed)?.passenger ??
-    passengerFrom(name)
-  )
+const passengerCalled = (passengers: ManifestPassenger[], name: string) => {
+  const typed = passengerFrom(name)
+  const same = passengerName(typed).toLowerCase()
+  return passengers.find((one) => passengerName(one).toLowerCase() === same) ?? typed
 }
+
+const montageCalled = (groups: ManifestGroup[], name: string) =>
+  passengerCalled(
+    groups.filter(isMontage).flatMap(({ passenger }) => passenger ?? []),
+    name
+  )
 
 export {
   buildPassengerFolder,
@@ -121,6 +125,7 @@ export {
   makeFileName,
   mergeGroups,
   montageCalled,
+  passengerCalled,
   passengerFrom,
   passengerName,
   passengerOf,

@@ -2898,7 +2898,6 @@ msgstr "Freeing space…"
 #: app/components/move-to.tsx
 #: app/components/place-head.tsx
 #: app/helpers/places.ts
-#: app/hooks/useDragAndDrop.ts
 msgid "Fresh files"
 msgstr "Fresh files"
 

@@ -11,8 +11,7 @@ import {
   passengerOf,
   startOfFiles
 } from '@skydock/scripts/client'
-import type { Passenger } from '../components/montage-card'
-import type { ManifestFile, ManifestGroup } from '@skydock/scripts'
+import type { ManifestFile, ManifestGroup, ManifestPassenger } from '@skydock/scripts'
 import { shortDate } from '../components/utils'
 import { filesOf } from './board'
 import type { Board } from './board'
@@ -90,7 +89,7 @@ const boardFacts = (board: Board) => {
     ...new Map(
       groups
         .filter(isMontage)
-        .flatMap(({ passenger }): [string, Passenger][] =>
+        .flatMap(({ passenger }): [string, ManifestPassenger][] =>
           passenger && hasCompletePassenger(passenger)
             ? [[passengerName(passenger), passenger]]
             : []

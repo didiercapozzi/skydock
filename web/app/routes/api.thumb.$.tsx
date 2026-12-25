@@ -84,7 +84,7 @@ const loader = async ({
   request: Request
 }) => {
   const asked = params['*'] ?? ''
-  const found = (await inWorkFolder(asked)) ?? (await onCamera(path.join(path.sep, asked)))
+  const found = (await inWorkFolder(asked)) ?? (await onCamera(path.resolve(path.sep, asked)))
   if (!found) return new Response('Not found', { status: 404 })
   const { filePath, stat } = found
 

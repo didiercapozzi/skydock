@@ -99,6 +99,15 @@ const placeOfGroup = (g: ManifestGroup): Place =>
 const placeOfLoose = (f: ManifestFile): Place =>
   f.destination ? { kind: 'dz', name: f.destination } : { kind: 'sort' }
 
+const takenInto = (place: Place, montage?: ManifestGroup) =>
+  place.kind === 'sort'
+    ? 'sort'
+    : place.kind === 'dz'
+      ? `dest:${place.name}`
+      : montage && !montage.freed
+        ? `group:${montage.id}`
+        : null
+
 const PLACE_WORDS = {
   sort: 'fresh',
   dz: 'dropzone',
@@ -172,6 +181,7 @@ export {
   placeKey,
   placeLabel,
   placeNameProblem,
-  stillHere
+  stillHere,
+  takenInto
 }
 export type { Place }
