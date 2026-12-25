@@ -23,17 +23,8 @@ const montagesThere = async (session: NasSession, board: Manifest) => {
   }
 }
 
-const lookWith = async (session: NasSession, outputDir: string) => {
-  const manifestPath = getManifestPath(outputDir)
-  if (!(await loadManifestAsync(manifestPath))) return {}
-
-  const { backupFolder } = session
-  const { board: before, answer: placed } = await changeBoard(
-    manifestPath,
-    (board) => backupFolder !== undefined && keepBackupAsPlace(board, backupFolder)
-  )
-  const settled = (await settleListsDir(before)) ?? session
-  const remote = await listRemoteFiles(before, settled)
+const lookAtFiles = async (session: NasSession, manifestPath: string, listed: Manifest) => {
+  const remote = await listRemoteFiles(listed, session)
   const { board, answer } = await changeBoard(manifestPath, async (saved) => ({
     forgotten: await forgetLostFiles(saved, remote),
     unmarked: unmarkTakenAway(saved, remote)
@@ -41,14 +32,21 @@ const lookWith = async (session: NasSession, outputDir: string) => {
   const { forgotten, unmarked } = answer
   if (forgotten.length > 0)
     console.log(`[Board] Forgot ${forgotten.length} file(s) nowhere: ${forgotten.join(', ')}`)
+  return { board, remote, changed: unmarked || forgotten.length > 0 }
+}
+
+const lookWith = async (session: NasSession, manifestPath: string) => {
+  const { backupFolder } = session
+  const { board: before, answer: placed } = await changeBoard(
+    manifestPath,
+    (board) => backupFolder !== undefined && keepBackupAsPlace(board, backupFolder)
+  )
+  const settled = (await settleListsDir(before)) ?? session
+  const { board, remote, changed } = await lookAtFiles(settled, manifestPath, before)
   await learnStorage(board, settled, remote).catch((e: unknown) => {
     console.warn(`[Board] The storage's list of what it holds was not written: ${messageOf(e)}`)
   })
-  return {
-    remote,
-    storage: await montagesThere(settled, board),
-    changed: placed || unmarked || forgotten.length > 0
-  }
+  return { remote, storage: await montagesThere(settled, board), changed: placed || changed }
 }
 
 const connectionOf = (session: NasSession | null) => ({
@@ -57,14 +55,27 @@ const connectionOf = (session: NasSession | null) => ({
   username: session?.username ?? null
 })
 
-const lookAtStorage = async (outputDir: string): Promise<StorageLook> => {
-  const session = await ensureNasSession()
-  const seen =
-    session &&
-    (await lookWith(session, outputDir).catch((e: unknown) => {
+const lookAs =
+  (look: (session: NasSession, manifestPath: string, board: Manifest) => Promise<StorageLook>) =>
+  async (outputDir: string): Promise<StorageLook> => {
+    const session = await ensureNasSession()
+    const nas = connectionOf(session)
+    if (!session) return { nas }
+    try {
+      const manifestPath = getManifestPath(outputDir)
+      const board = await loadManifestAsync(manifestPath)
+      return { nas, ...(board && (await look(session, manifestPath, board))) }
+    } catch (e) {
       console.warn(`[Board] What the storage holds could not be looked at: ${messageOf(e)}`)
-    }))
-  return { nas: connectionOf(session), ...seen }
-}
+      return { nas }
+    }
+  }
 
-export { connectionOf, lookAtStorage }
+const lookAtStorage = lookAs(lookWith)
+
+const checkStorage = lookAs(async (...asked) => {
+  const { remote, changed } = await lookAtFiles(...asked)
+  return { remote, changed }
+})
+
+export { checkStorage, connectionOf, lookAtFiles, lookAtStorage }

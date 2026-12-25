@@ -304,12 +304,12 @@ describe('noticing deletions', () => {
 })
 
 describe('being listed can take a claim away, never grant one', () => {
-  test('demotes nothing when the storage cannot be reached: what the record says went up still reads as up', async () => {
+  test('demotes nothing when the storage cannot be reached: what was last proved to be up still reads as up', async () => {
     await fake.get().admin.unreachable(true)
     await open()
     await openSion(j.page)
-    await see('3 of 3 on the storage')
-    await see('Everything is on the storage')
+    await see('1 of 3 on the storage')
+    await see('2 files are ready to upload')
     expect(fs.readdirSync(sion()).sort()).toEqual(FILES.filter((name) => name.endsWith('000.mp4')))
     await fake.get().admin.unreachable(false)
     await quiet()
@@ -348,7 +348,6 @@ describe('never held', () => {
     await j.page.getByText('Checking the storage…').waitFor()
     await folders(j.page).getByRole('link', { name: /Sion/ }).waitFor()
     await openSion(j.page)
-    await j.page.getByRole('button', { name: /Saturday 5 September 2026/ }).click()
     await j.page.getByText('sion_20260905_100000.mp4').first().waitFor()
     expect(Date.now() - began, 'the board waited for the storage').toBeLessThan(10_000)
     await storage.admin.latency(0)
@@ -359,7 +358,7 @@ describe('never held', () => {
     await fake.get().admin.latency(60_000)
     await open()
     await j.page.getByText('Checking the storage…').waitFor({ state: 'detached', timeout: 20_000 })
-    await j.page.getByRole('button', { name: 'Connect the storage' }).waitFor()
+    await j.page.getByRole('button', { name: 'Connect the storage', exact: true }).waitFor()
     await fake.get().admin.latency(0)
     await quiet()
   })

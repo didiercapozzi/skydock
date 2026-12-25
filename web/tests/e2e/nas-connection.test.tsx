@@ -108,6 +108,22 @@ describe('once the storage is connected', () => {
     await expect.element(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
   })
 
+  test('the question about disconnecting goes away with the connection', async () => {
+    let answers = () => {}
+    await login(() => new Promise((told) => (answers = () => told({ connected: false }))))
+    const question = page.getByRole('dialog', { name: 'Disconnect the storage' })
+    const ask = page.getByRole('button', { name: 'Disconnect the storage' })
+    await userEvent.click(ask)
+    await userEvent.click(page.getByRole('button', { name: 'Disconnect', exact: true }))
+    await userEvent.click(ask)
+    await expect.element(question).toBeVisible()
+
+    answers()
+
+    await expect.element(page.getByRole('button', { name: 'Connect the storage' })).toBeVisible()
+    await expect.element(question).not.toBeInTheDocument()
+  })
+
   test('a folder that could not be made leaves the folders listed, with the reason', async () => {
     await login((body) =>
       body.intent === 'list-folder'

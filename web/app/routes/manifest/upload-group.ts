@@ -5,12 +5,12 @@ import {
   groupsInScope,
   idsOf,
   isNamedMontage,
-  listRemoteFiles,
   statProcessedOutputs,
   uploadGate,
   uploadScope
 } from '@skydock/scripts'
 import { filesOfPlace } from '../../../../packages/skydock-scripts/src/boardFiles'
+import { lookAtFiles } from '../../../../packages/skydock-scripts/src/storageLook'
 import { connectFirst, refuse, scopeOf } from './change'
 import type { Intent } from './change'
 import { reportedUpload } from './progress'
@@ -60,7 +60,7 @@ const uploadGroup: Intent = async ({ data, manifest, manifestPath, outputDir }) 
   )
   if (!sent) return { uploadCancelled: true }
   const { board, uploaded, skipped, originsProblem } = sent
-  const remote = await listRemoteFiles(board, session)
+  const { remote } = await lookAtFiles(session, manifestPath, board)
   return { remote, uploaded, skipped, storageProblem: originsProblem }
 }
 

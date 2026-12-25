@@ -13,6 +13,7 @@ import { editPathOf, firstEdit, saveEdit } from '../../../packages/skydock-scrip
 import { montageClips } from '../../../packages/skydock-scripts/src/montageClips'
 import { saveNasSession } from '../../../packages/skydock-scripts/src/nas'
 import { action } from '../../app/routes/api.manifest'
+import { loader as check } from '../../app/routes/api.remote-files'
 import { loader as look } from '../../app/routes/api.storage-look'
 import { whyUploaded } from '../../app/helpers/closed'
 import { fileFacts } from '../../app/helpers/status'
@@ -129,7 +130,11 @@ describe('a file that was uploaded', () => {
     const { path: localPath, size } = one.processed!
     return { ...one, uploaded: { remotePath: REMOTE, md5: 'x', size, localPath, at } }
   }
-  const lookWhile = async (held: { name: string; size: number }[], meanwhile = async () => {}) => {
+  const lookWhile = async (
+    held: { name: string; size: number }[],
+    meanwhile = async () => {},
+    ask = look
+  ) => {
     stubFetch(async (url) => {
       const { folder_path: folder, filetype } = Object.fromEntries(new URL(url).searchParams)
       const files = folder === FOLDER && filetype === 'file' ? held : []
@@ -146,7 +151,7 @@ describe('a file that was uploaded', () => {
         }
       })
     })
-    return (await look()).json()
+    return (await ask()).json()
   }
   const trim = (one: ManifestFile) =>
     send({ intent: 'save-groups', groups: [], fileUpdates: [{ ...one, cropStart: 2 }] })
@@ -160,11 +165,14 @@ describe('a file that was uploaded', () => {
     vi.unstubAllGlobals()
   })
 
-  it('can be edited again once it was removed from the storage, over there', async () => {
+  it.each([
+    { by: 'opening the board', ask: look },
+    { by: 'the check button', ask: check }
+  ])('can be edited again once $by found it gone from the storage', async ({ ask }) => {
     const one = uploaded()
     await write([one])
 
-    expect(await lookWhile([])).toMatchObject({ changed: true })
+    expect(await lookWhile([], undefined, ask)).toMatchObject({ changed: true })
     const said = await trim(one)
 
     expect(said.globalErrors).toBeUndefined()

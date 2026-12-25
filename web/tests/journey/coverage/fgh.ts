@@ -17,7 +17,7 @@ const fetched =
 const noticed =
   'stops counting a file the storage no longer holds when the board is opened, ready to be sent again and the local file left'
 const unreachableKept =
-  'demotes nothing when the storage cannot be reached: what the record says went up still reads as up'
+  'demotes nothing when the storage cannot be reached: what was last proved to be up still reads as up'
 
 const covers: Record<string, string[]> = {
   'Network storage': [sameBytes, frees, fetched],

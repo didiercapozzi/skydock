@@ -141,12 +141,14 @@ const DialogHost = ({
       )
     case 'disconnect':
       return (
-        <DisconnectDialog
-          host={nas.host}
-          user={nas.user}
-          onClose={close}
-          onConfirm={closeThen(nas.disconnect)}
-        />
+        nas.connected && (
+          <DisconnectDialog
+            host={nas.host}
+            user={nas.user}
+            onClose={close}
+            onConfirm={closeThen(nas.disconnect)}
+          />
+        )
       )
     case 'folder': {
       const { destination, back = null } = dialog

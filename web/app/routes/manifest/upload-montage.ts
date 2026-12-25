@@ -1,12 +1,6 @@
 import { t } from '@lingui/core/macro'
-import {
-  busyWith,
-  changeBoard,
-  jumpsOfMontage,
-  listRemoteFiles,
-  passengerName,
-  planOf
-} from '@skydock/scripts'
+import { busyWith, changeBoard, jumpsOfMontage, passengerName, planOf } from '@skydock/scripts'
+import { lookAtFiles } from '../../../../packages/skydock-scripts/src/storageLook'
 import { uploadMontage } from '../../../../packages/skydock-scripts/src/uploadMontage'
 import { connectFirst, refuse, theMontage } from './change'
 import type { Intent } from './change'
@@ -40,11 +34,12 @@ const uploadMontageIntent: Intent = async ({ data, manifest, manifestPath, outpu
   if (!sent) return { uploadCancelled: true }
   const { board, uploaded, skipped, originsProblem } = sent
   const listing = await recordMontage(session, board, group.id)
+  const { remote } = await lookAtFiles(session, manifestPath, board)
   const problems = [originsProblem, listing.storageProblem].filter(Boolean)
   return {
     storage: listing.storage,
     storageProblem: problems.join('; ') || undefined,
-    remote: await listRemoteFiles(board, session),
+    remote,
     uploaded,
     skipped
   }

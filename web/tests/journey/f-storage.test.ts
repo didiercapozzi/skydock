@@ -109,9 +109,8 @@ describe('staying connected', () => {
   test('forgets the trust of this machine when it is disconnected, so the code is asked for again', async () => {
     await j.page.getByRole('button', { name: 'Disconnect the storage' }).click()
     await j.page.getByRole('button', { name: 'Disconnect', exact: true }).click()
-    await j.page.getByRole('button', { name: 'Connect the storage' }).waitFor()
-
-    await j.page.getByRole('button', { name: 'Connect the storage' }).click()
+    const connect = j.page.getByRole('button', { name: 'Connect the storage', exact: true })
+    await connect.click()
     const dialog = await fillConnection(j.page, fake.get())
     await dialog.getByLabel('2-step verification code').waitFor()
     await dialog.getByLabel('2-step verification code').fill('123456')
