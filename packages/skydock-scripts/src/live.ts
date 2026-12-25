@@ -1,14 +1,11 @@
 import * as crypto from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { z } from 'zod'
-import type { proxyFactSchema } from './boardAnswer'
 import { messageOf } from './lib/words'
 import { stoppable } from './tools'
 import { recordTransfer } from './transfers'
 import type { Transfer } from './transfers'
 import { hasEnded, liveEventSchema, mergeRow } from './liveShape'
-import type { JobOutcome, JobRow, JobRowPatch, LiveEvent, workSchema } from './liveShape'
-import type { jumpMomentsSchema } from './types'
+import type { JobOutcome, JobRow, JobRowPatch, LiveEvent } from './liveShape'
 
 type Job = Extract<LiveEvent, { kind: 'job' }>
 
@@ -19,12 +16,14 @@ type Recorded = {
   passOver?: boolean
 }
 
+type Said = Extract<LiveEvent, { kind: 'cameras' | 'disk' }>
+
 type Running = { now: Job & { rows: JobRow[] }; stop: AbortController; ended: Promise<void> }
 
 type Bus = {
   listeners: Set<(event: LiveEvent) => void>
   jobs: Map<string, Running>
-  latest: Map<string, Exclude<LiveEvent, Job>>
+  latest: Map<Said['kind'], Said>
 }
 
 declare global {
@@ -34,17 +33,15 @@ declare global {
 const bus = () =>
   (globalThis.skydockLive ??= { listeners: new Set(), jobs: new Map(), latest: new Map() })
 
-const lastSaid = (what: 'cameras' | 'disk') => bus().latest.get(what)
+const lastSaid = (what: Said['kind']) => bus().latest.get(what)
 
 const tell = (event: LiveEvent) => {
   for (const listener of bus().listeners) listener(event)
 }
 
 const publish = (event: Exclude<LiveEvent, Job>) => {
-  const { latest } = bus()
-  if (event.kind === 'file') latest.set(`${event.work}:${event.fileId}`, event)
-  if (event.kind === 'file-done') latest.delete(`${event.work}:${event.fileId}`)
   if (event.kind === 'cameras' || event.kind === 'disk') {
+    const { latest } = bus()
     if (isDeepStrictEqual(latest.get(event.kind), event)) return
     latest.set(event.kind, event)
   }
@@ -79,28 +76,6 @@ const whenEnded = async (those: (job: Job) => boolean) => {
 
 const STEP = 2
 const SOON_MS = 150
-
-const following = (work: z.infer<typeof workSchema>, fileId: string | undefined) => {
-  let last = -1
-  const at = (percent: number) => {
-    if (!fileId || percent <= last || (last >= 0 && percent < last + STEP)) return
-    last = percent
-    publish({ kind: 'file', work, fileId, percent })
-  }
-  at(0)
-  return {
-    at,
-    done: (
-      ok: boolean,
-      landed?: {
-        proxy?: { path: string; fact: z.infer<typeof proxyFactSchema> }
-        moments?: z.infer<typeof jumpMomentsSchema> | null
-      }
-    ) => {
-      if (fileId) publish({ kind: 'file-done', work, fileId, ok, ...landed })
-    }
-  }
-}
 
 const transferOf = (
   { kind, quietIfIdle, passOver }: Recorded,
@@ -240,7 +215,6 @@ const inJob = async <T>(
 }
 
 export {
-  following,
   inJob,
   job,
   jobsUnderWay,

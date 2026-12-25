@@ -1,6 +1,5 @@
 import { afterNote } from '../helpers/sizes'
 import { i18n } from '@lingui/core'
-import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
 import { isWholeFrame } from '@skydock/scripts/client'
 import type { ManifestFile, ProxyFact, StatusContext } from '@skydock/scripts'
@@ -8,8 +7,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { pictureWidthFor, stepTileSize, useTileSize } from '../hooks/useTileSize'
 import { lockReason, shownStatus, StatusChip, statusName } from './file-status'
 import type { ShownStatus } from './file-status'
-import { useLiveFile } from '../hooks/liveStore'
-import type { LiveFile } from '../hooks/liveStore'
+import { useWorkOn } from '../hooks/liveStore'
 import { Bar } from './bar'
 import { Mini } from './buttons'
 import { FileRow, Thumb } from './file-row'
@@ -232,40 +230,10 @@ const PickMark = ({ picked, onPick }: { picked: boolean; onPick: () => void }) =
   </button>
 )
 
-const LIVE_WORK: Record<LiveFile['work'], MessageDescriptor> = {
-  process: msg`Processing`,
-  proxy: msg`Proxy`,
-  moments: msg`Finding the jump`
-}
-
-const LiveBar = ({
-  live,
-  filename,
-  short
-}: {
-  live: LiveFile
-  filename: string
-  short: boolean
-}) => {
-  const work = i18n._(LIVE_WORK[live.work])
-  return (
-    <span
-      title={`${work} — ${live.percent}%`}
-      className={`flex flex-col gap-1 ${short ? 'w-14' : 'w-26'}`}>
-      {!short && (
-        <span className='flex justify-between text-micro text-ink-2'>
-          <span className='truncate'>{work}</span>
-          <span className='font-mono text-micro tabular-nums'>{live.percent}%</span>
-        </span>
-      )}
-      <Bar
-        part={live.percent / 100}
-        label={`${work} ${filename}`}
-        tone={live.work === 'process' ? 'bg-proc' : 'bg-accent'}
-        className={`h-1 ${short ? 'bg-white/40' : 'bg-line'}`}
-      />
-    </span>
-  )
+const WORK = {
+  process: { word: msg`Processing`, tone: 'bg-proc' },
+  proxy: { word: msg`Proxy`, tone: 'bg-accent' },
+  moments: { word: msg`Finding the jump`, tone: 'bg-accent' }
 }
 
 const WhileLive = ({
@@ -279,14 +247,28 @@ const WhileLive = ({
   otherwise: React.ReactNode
   short?: boolean
 }) => {
-  const live = useLiveFile(id)
+  const live = useWorkOn(id)
   if (!live) return otherwise
+  const { word, tone } = WORK[live.work]
+  const work = i18n._(word)
+  const percent = Math.round(live.part * 100)
   return (
-    <LiveBar
-      live={live}
-      filename={filename}
-      short={short}
-    />
+    <span
+      title={`${work} — ${percent}%`}
+      className={`flex flex-col gap-1 ${short ? 'w-14' : 'w-26'}`}>
+      {!short && (
+        <span className='flex justify-between text-micro text-ink-2'>
+          <span className='truncate'>{work}</span>
+          <span className='font-mono text-micro tabular-nums'>{percent}%</span>
+        </span>
+      )}
+      <Bar
+        part={live.part}
+        label={`${work} ${filename}`}
+        tone={tone}
+        className={`h-1 ${short ? 'bg-white/40' : 'bg-line'}`}
+      />
+    </span>
   )
 }
 

@@ -95,24 +95,19 @@ describe('proxies', () => {
     const src = writeTempFile(outputDir, 'original_files/GX010023.MP4')
     const manifest = manifestOf([fileEntry(src, 'abc123')])
     const heard: LiveEvent[] = []
-    const stop = subscribe((event) => event.kind !== 'job' && heard.push(event))
+    const stop = subscribe((event) => heard.push(event))
 
     await ensureProxies(manifest, outputDir)
     stop()
 
-    expect(heard).toEqual([
-      { kind: 'file', work: 'proxy', fileId: 'abc123', percent: 0 },
-      {
-        kind: 'file-done',
-        work: 'proxy',
-        fileId: 'abc123',
-        ok: true,
-        proxy: {
-          path: src,
-          fact: { state: 'ready', play: path.join(outputDir, 'proxies', 'abc123.mp4') }
-        }
-      }
-    ])
+    expect(heard).toContainEqual(
+      expect.objectContaining({ type: 'proxy', row: { key: 'abc123', at: 'now', part: 0 } })
+    )
+    expect(heard).toContainEqual({
+      kind: 'proxy',
+      path: src,
+      fact: { state: 'ready', play: path.join(outputDir, 'proxies', 'abc123.mp4') }
+    })
   })
 
   it('are finished by the next server, what was left half written cleared first', async () => {
@@ -198,20 +193,12 @@ describe('proxies', () => {
     execSyncMock.mockImplementation(fakeTools({ width: 640 }))
     const src = writeTempFile(outputDir, 'original_files/small.mp4')
     const heard: LiveEvent[] = []
-    const stop = subscribe((event) => event.kind === 'file-done' && heard.push(event))
+    const stop = subscribe((event) => heard.push(event))
 
     await ensureProxies(manifestOf([fileEntry(src, 'small1')]), outputDir)
     stop()
 
-    expect(heard).toEqual([
-      {
-        kind: 'file-done',
-        work: 'proxy',
-        fileId: 'small1',
-        ok: true,
-        proxy: { path: src, fact: { state: 'own', play: src } }
-      }
-    ])
+    expect(heard).toEqual([{ kind: 'proxy', path: src, fact: { state: 'own', play: src } }])
   })
 
   it('does nothing and complains about nothing when the machine cannot encode video', async () => {
@@ -285,11 +272,9 @@ describe('proxies', () => {
     stop()
 
     expect(heard.at(-1)).toEqual({
-      kind: 'file-done',
-      work: 'proxy',
-      fileId: 'abc123',
-      ok: false,
-      proxy: { path: src, fact: { state: 'none', play: src, reason: 'No space left on device' } }
+      kind: 'proxy',
+      path: src,
+      fact: { state: 'none', play: src, reason: 'No space left on device' }
     })
   })
 
@@ -430,7 +415,7 @@ describe('a build still in progress', () => {
     const two = writeTempFile(outputDir, 'original_files/GX010024.MP4')
     const landed: number[] = []
     const stop = subscribe((event) => {
-      if (event.kind === 'file-done')
+      if (event.kind === 'proxy')
         landed.push(fs.readdirSync(path.join(outputDir, 'proxies')).length)
     })
 

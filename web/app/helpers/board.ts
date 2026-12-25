@@ -94,12 +94,13 @@ const withEdits = (
 const withEvent = (board: Board, event: LiveEvent): Board => {
   if (event.kind === 'montage')
     return { ...board, montages: { ...board.montages, [event.groupId]: event.fact } }
-  if (event.kind !== 'file-done') return board
-  const { fileId, moments, ok, proxy, work } = event
-  if (proxy) return { ...board, proxies: { ...board.proxies, [proxy.path]: proxy.fact } }
-  if (moments !== undefined)
-    return withFiles(board, (file) => (file.id === fileId ? { ...file, moments } : file))
-  return work === 'moments' && !ok ? { ...board, unmeasured: [...board.unmeasured, fileId] } : board
+  if (event.kind === 'proxy')
+    return { ...board, proxies: { ...board.proxies, [event.path]: event.fact } }
+  if (event.kind !== 'moments') return board
+  const { fileId, moments } = event
+  return moments === undefined
+    ? { ...board, unmeasured: [...board.unmeasured, fileId] }
+    : withFiles(board, (file) => (file.id === fileId ? { ...file, moments } : file))
 }
 
 const withoutDeadLinks = ({ groups, storage }: Board) =>

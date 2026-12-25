@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { jobsUnderWay, subscribe } from '../src/live'
-import type { LiveEvent } from '../src/live'
+import type { JobRowPatch, LiveEvent } from '../src/liveShape'
 import { fileStatus } from '../src/fileStatus'
 import { loadManifestAsync, pairStamp, saveManifest } from '../src/manifest'
 import { copyFiles, copyIntoMontage } from '../src/moveFiles'
@@ -698,10 +698,12 @@ describe('changing the picture on an Intel or AMD card', () => {
 
 describe('processing, said as it happens', () => {
   const listening = () => {
-    const heard: LiveEvent[] = []
-    const stop = subscribe(
-      (event) => event.kind !== 'job' && event.kind !== 'board' && heard.push(event)
-    )
+    const heard: JobRowPatch[] = []
+    const stop = subscribe((event) => {
+      if (event.kind !== 'job') return
+      const said = [...(event.rows ?? []), ...(event.row ? [event.row] : [])]
+      heard.push(...said.filter(({ at }) => at !== 'later'))
+    })
     return { heard, stop }
   }
 
@@ -716,18 +718,12 @@ describe('processing, said as it happens', () => {
     await processJumps({ manifestPath, outputDir })
     stop()
 
-    const said = heard.map((e) =>
-      e.kind === 'file-done'
-        ? `file-done ${e.fileId} ${e.ok}`
-        : e.kind === 'file'
-          ? `file ${e.fileId}`
-          : e.kind
-    )
+    const said = heard.map(({ key, at }) => `${key} ${at}`)
     expect(said.filter((one, at) => one !== said[at - 1])).toEqual([
-      'file id0',
-      'file-done id0 true',
-      'file id1',
-      'file-done id1 true'
+      'id0 now',
+      'id0 done',
+      'id1 now',
+      'id1 done'
     ])
   })
 
@@ -742,8 +738,8 @@ describe('processing, said as it happens', () => {
     await processJumps({ manifestPath, outputDir })
     stop()
 
-    expect(heard[0]).toEqual({ kind: 'file', work: 'process', fileId: 'id0', percent: 0 })
-    expect(heard.at(-1)).toEqual({ kind: 'file-done', work: 'process', fileId: 'id0', ok: true })
+    expect(heard[0]).toEqual({ key: 'id0', at: 'now', part: 0 })
+    expect(heard.at(-1)).toEqual({ key: 'id0', at: 'done' })
   })
 
   it('says so when a file could not be processed, and nothing is left reading as under way', async () => {
@@ -761,7 +757,7 @@ describe('processing, said as it happens', () => {
     await processJumps({ manifestPath, outputDir }).catch(() => undefined)
     stop()
 
-    expect(heard.at(-1)).toEqual({ kind: 'file-done', work: 'process', fileId: 'id0', ok: false })
+    expect(heard.at(-1)).toMatchObject({ key: 'id0', at: 'failed' })
     const late = listening()
     late.stop()
     expect(late.heard).toEqual([])

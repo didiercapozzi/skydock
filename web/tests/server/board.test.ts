@@ -124,13 +124,7 @@ describe('what the machine says while it works', () => {
     const moments = { exit: 3, opening: 40 }
     const shown = board({ groups: [jump('g1')] })
 
-    const after = withEvent(shown, {
-      kind: 'file-done',
-      work: 'moments',
-      fileId: 'g1b',
-      ok: true,
-      moments
-    })
+    const after = withEvent(shown, { kind: 'moments', fileId: 'g1b', moments })
 
     expect(after.groups[0]?.files.map((file) => file.moments)).toEqual([undefined, moments])
   })
@@ -139,7 +133,7 @@ describe('what the machine says while it works', () => {
     const shown = board({ groups: [jump('g1')] })
     expect(jumpProgress(shown)).toEqual({ read: 0, total: 2 })
 
-    const after = withEvent(shown, { kind: 'file-done', work: 'moments', fileId: 'g1a', ok: false })
+    const after = withEvent(shown, { kind: 'moments', fileId: 'g1a' })
 
     expect(jumpProgress(after)).toEqual({ read: 1, total: 2 })
   })

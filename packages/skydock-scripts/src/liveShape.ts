@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { proxyFactSchema, montageFactSchema } from './boardAnswer'
 import { jumpMomentsSchema } from './types'
 
-const workSchema = z.enum(['process', 'proxy', 'moments'])
-
 const jobTypeSchema = z.enum([
   'free',
   'free-place',
@@ -43,18 +41,10 @@ const jobOutcomeSchema = z.object({
 const jobRowPatchSchema = jobRowSchema.partial().required({ key: true })
 
 const liveEventSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('proxy'), path: z.string(), fact: proxyFactSchema }),
   z.object({
-    kind: z.literal('file'),
-    work: workSchema,
+    kind: z.literal('moments'),
     fileId: z.string(),
-    percent: z.number()
-  }),
-  z.object({
-    kind: z.literal('file-done'),
-    work: workSchema,
-    fileId: z.string(),
-    ok: z.boolean(),
-    proxy: z.object({ path: z.string(), fact: proxyFactSchema }).optional(),
     moments: jumpMomentsSchema.nullable().optional()
   }),
   z.object({
@@ -137,7 +127,6 @@ export {
   jobRowSchema,
   jobTypeSchema,
   liveEventSchema,
-  mergeRow,
-  workSchema
+  mergeRow
 }
 export type { JobOutcome, JobRow, JobRowPatch, LiveEvent }

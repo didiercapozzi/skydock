@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach } from 'vitest'
-import { publish } from '@skydock/scripts'
+import { job, publish } from '@skydock/scripts'
 import { loader } from '../../app/routes/api.events'
 import { routeArgs } from './fixtures'
 
@@ -32,20 +32,20 @@ describe('what is happening to the files, sent as it happens', () => {
   it('sends each thing as it happens, one event each', async () => {
     const { next, close } = open()
 
-    publish({ kind: 'file', work: 'process', fileId: 'a', percent: 40 })
+    publish({ kind: 'moments', fileId: 'a', moments: null })
 
     expect(await next()).toBe(
-      `data: ${JSON.stringify({ kind: 'file', work: 'process', fileId: 'a', percent: 40 })}\n\n`
+      `data: ${JSON.stringify({ kind: 'moments', fileId: 'a', moments: null })}\n\n`
     )
     close()
   })
 
   it('starts with what is already under way', async () => {
-    publish({ kind: 'file', work: 'proxy', fileId: 'running', percent: 60 })
+    job({ type: 'proxy', label: '' }).row({ key: 'running', at: 'now', part: 0.6 })
 
     const { next, close } = open()
 
-    expect(await next()).toContain('"fileId":"running","percent":60')
+    expect(await next()).toContain('"at":"now","key":"running","part":0.6')
     close()
   })
 

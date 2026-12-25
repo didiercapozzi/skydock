@@ -5,7 +5,7 @@ import type { ProxyFact } from './boardAnswer'
 import { filesAmong } from './boardFiles'
 import { changeBoard, loadManifestAsync } from './manifest'
 import type { Manifest, ManifestFile } from './types'
-import { following, inJob, publish } from './live'
+import { inJob, publish } from './live'
 import { ORIGINAL_MISSING } from './proxyWait'
 import { lastComplaint, run, runWatched, stoppable } from './tools'
 import {
@@ -315,16 +315,8 @@ const statProxies = async (manifest: Manifest, outputDir?: string) => {
   )
 }
 
-const tellProxy = async (file: ManifestFile, outputDir?: string) => {
-  const fact = await proxyFactOf(file, outputDir, true)
-  publish({
-    kind: 'file-done',
-    work: 'proxy',
-    fileId: file.id,
-    ok: fact.state !== 'none',
-    proxy: { path: file.path, fact }
-  })
-}
+const tellProxy = async (file: ManifestFile, outputDir?: string) =>
+  publish({ kind: 'proxy', path: file.path, fact: await proxyFactOf(file, outputDir, true) })
 
 const clipsWithoutOne = async (manifest: Manifest, outputDir?: string) => {
   const clips = manifest.files.filter(needsProxy)
@@ -380,18 +372,13 @@ const ensureProxies = async (
         continue
       }
       const { signal } = stopOf(src)
-      const live = following('proxy', key)
-      making.row({ key, at: 'now', part: 0 })
-      const onPercent = (percent: number) => {
-        live.at(percent)
-        making.row({ key, at: 'now', part: percent / 100 })
-      }
+      const onPercent = (percent: number) => making.row({ key, at: 'now', part: percent / 100 })
+      onPercent(0)
       const built = await stoppable().run(signal, () =>
         buildProxy({ src, dest, turned: shape?.turned ?? false, onPercent })
       )
       if (signal.aborted) {
         await rm(dest, { force: true })
-        live.done(false)
         making.row({ key, at: 'skipped' })
         continue
       }

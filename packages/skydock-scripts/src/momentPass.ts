@@ -3,7 +3,7 @@ import { pathExists } from './lib/fs'
 import { oneMorePass } from './lib/passes'
 import { untilQuiet } from './lib/quiet'
 import { messageOf } from './lib/words'
-import { following, inJob } from './live'
+import { inJob, publish } from './live'
 import { changeBoard, loadManifestAsync } from './manifest'
 import { jumpMoments } from './momentsOfClip'
 import { isStopped } from './tools'
@@ -31,22 +31,19 @@ const ensureMoments = async (
     for (const file of todo) {
       await untilQuiet()
       const { id: key } = file
-      const reading = following('moments', key)
-      finding.row({ key, at: 'now', part: 0 })
+      const reading = (percent: number) => finding.row({ key, at: 'now', part: percent / 100 })
+      reading(0)
       try {
-        const moments = await jumpMoments(file.path, (percent) => {
-          reading.at(percent)
-          finding.row({ key, at: 'now', part: percent / 100 })
-        })
+        const moments = await jumpMoments(file.path, reading)
         if (isStopped()) return found
         file.moments = moments
         found++
         await onFound?.(file)
-        reading.done(true, { moments })
         finding.row({ key, at: 'done' })
+        publish({ kind: 'moments', fileId: key, moments })
       } catch (e) {
-        reading.done(false)
         finding.row({ key, at: 'failed', note: messageOf(e) })
+        publish({ kind: 'moments', fileId: key })
       }
     }
     return found

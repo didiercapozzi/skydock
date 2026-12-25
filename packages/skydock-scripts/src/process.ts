@@ -17,7 +17,7 @@ import { isWholeFrame, orientationAfter, pictureFilter } from './frameCrop'
 import { cropProxy, DRI_DEVICE, proxyEncoder, videoShape } from './proxy'
 import { reframeCommands, reframed } from './reframeFilter'
 import type { ProxyEncoder } from './proxy'
-import { following, inJob, stopJobs } from './live'
+import { inJob, stopJobs } from './live'
 import type { RunningJob } from './live'
 import { keepEdit } from './projectHistory'
 import { isStopped, lastComplaint, run, runWatched, stopSignal } from './tools'
@@ -337,18 +337,14 @@ class ProcessingCancelled extends Error {
 }
 
 const writeOne = async (file: ManifestFile, dest: string, time: Date, preparing: RunningJob) => {
-  const live = following('process', file.id)
-  preparing.row({ key: file.id, at: 'now', part: 0 })
+  const { id: key } = file
+  const copying = (percent: number) => preparing.row({ key, at: 'now', part: percent / 100 })
+  copying(0)
   try {
-    await copyMedia(file, dest, time, (percent) => {
-      live.at(percent)
-      preparing.row({ key: file.id, at: 'now', part: percent / 100 })
-    })
-    live.done(true)
-    preparing.row({ key: file.id, at: 'done' })
+    await copyMedia(file, dest, time, copying)
+    preparing.row({ key, at: 'done' })
   } catch (e) {
-    live.done(false)
-    preparing.row({ key: file.id, at: 'failed', note: messageOf(e) })
+    preparing.row({ key, at: 'failed', note: messageOf(e) })
     if (isStopped()) await rm(dest, { force: true })
     throw e
   }

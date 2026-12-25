@@ -69,26 +69,22 @@ describe('finding where the jump is in each clip', () => {
     const src = writeTempFile(outputDir, 'original_files/GX010023.MP4')
     const manifest = manifestOf([clip(src, 'abc123')])
     const heard: LiveEvent[] = []
-    const stop = subscribe((event) => event.kind !== 'job' && heard.push(event))
+    const stop = subscribe((event) => heard.push(event))
 
     await ensureMoments(manifest)
     stop()
 
-    expect(heard[0]).toEqual({ kind: 'file', work: 'moments', fileId: 'abc123', percent: 0 })
-    expect(heard.at(-1)).toEqual({
-      kind: 'file-done',
-      work: 'moments',
-      fileId: 'abc123',
-      ok: true,
-      moments: null
-    })
+    expect(heard).toContainEqual(
+      expect.objectContaining({ type: 'moments', row: { key: 'abc123', at: 'now', part: 0 } })
+    )
+    expect(heard).toContainEqual({ kind: 'moments', fileId: 'abc123', moments: null })
   })
 
   it('says nothing of a clip that was already asked', async () => {
     const src = writeTempFile(outputDir, 'original_files/GX010023.MP4')
     const manifest = manifestOf([{ ...clip(src, 'abc123'), moments: null }])
     const heard: LiveEvent[] = []
-    const stop = subscribe((event) => event.kind !== 'job' && heard.push(event))
+    const stop = subscribe((event) => heard.push(event))
 
     await ensureMoments(manifest)
     stop()
@@ -103,7 +99,7 @@ describe('finding where the jump is in each clip', () => {
     const onDisk: (boolean | null)[] = []
     const reads: Promise<void>[] = []
     const stop = subscribe((event) => {
-      if (event.kind === 'file-done')
+      if (event.kind === 'moments')
         reads.push(
           loadManifestAsync(manifestPath).then((board) => {
             onDisk.push(board?.files[0]?.moments === null)

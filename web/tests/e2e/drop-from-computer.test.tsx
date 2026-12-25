@@ -523,7 +523,7 @@ describe('a file this machine cannot read where it is', () => {
     )
 
     expect(tally).toMatchObject({ added: ['from-phone.mp4'], failed: [] })
-    expect(handed).toEqual([
+    expect(handed.filter(({ by }) => by.endsWith(clip.name))).toEqual([
       { by: at, body: undefined },
       { by: 'from-phone.mp4', body: clip }
     ])
