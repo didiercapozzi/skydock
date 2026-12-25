@@ -13,13 +13,13 @@ What is still to do. What was done is in git, not here. Do not start on an item 
 
 ## 1. Tests
 
-- [ ] **Journey, update chapter.** The window chapters run (`npm run test:journey:window`, one file at a time, 16 tests). What is left is 'It keeps itself current' (no "is ready" notification; an update offered once, never installed unasked): the packaged app's feed cannot be pointed at a local one, so it has no chapter.
+- [ ] **Journey, update chapter.** The window chapters run (`npm run test:journey:window`, one file at a time, 20 tests). What is left is 'It keeps itself current' (no "is ready" notification; an update offered once, never installed unasked): the packaged app's feed cannot be pointed at a local one, so it has no chapter.
 
 ## 2. Bugs found by the journey
 
 Each is a skipped chapter with a `// BUG:` comment holding the evidence (`grep -rn "BUG:" web/tests/journey`) — fix the app, then unskip the chapter. The numbers are the journey's own; the gaps (1–5, 17, 19) are not open. The letters are the chapters.
 
-- [ ] **13.** (i1-montage) A montage made from a destination's files does not always open its page (~1 in 4); the note says "Copied 1 file into the jump" — suspect `goingTo` dropped in `web/app/hooks/useBoardModel.ts`. Not reproduced on 2026-10-07: 49 montages made in a row from a destination's files all opened their page, so the cause (the stale-answer guard in `useBoardState.ts`, unconfirmed) is a guess.
+Nothing open.
 
 ## 3. RULES.md and the app disagree
 
@@ -29,13 +29,7 @@ Decide which is right, then change the other; each has a skipped or app-assertin
 
 ## 4. Code reduction
 
-From the read-only audit of 2026-10-06: every point was raised by a finder and then checked by two skeptics, one hunting for a use of the code and one for a rule it would break. Line counts are estimates. About 200 lines could go across sections 4 and 6 (about 155 if `big-board.ts` is documented instead of deleted). Ranked by value over risk.
-
-- [ ] **Window setup written twice.** `electron/main.ts:351-423` — extract `windowOptions(zoom, size)`, `tellMaximizedOf(win)` and `denyButOpenLinks(asked)` (the shared tail of the open handler only; the main window keeps its preview-address branch). `tellMaximizedOf` must not include the close guard, since the preview window has none. Read `zoom` once at the top of `openWindow`. −18 lines, low.
-- [ ] **Share-link make-or-remove sequence written three times.** `web/app/routes/manifest/destination-link.ts`, `montage-link.ts`, `web/app/routes/api.share-link.ts` — one helper in `packages/skydock-scripts`, e.g. `setShareLink(session, path, make)` returning `{ url }`, `{ url: null }` or `{ refused }`; export it from `@skydock/scripts` and switch the two `../../../../packages/...` imports to the package. Each caller keeps its own bookkeeping; the helper needs a unit test. −22 lines before the helper's own cost, **medium** risk.
-- [ ] **Montage storage-list step repeated.** `web/app/routes/manifest/upload-montage.ts`, `free-montage.ts` — add `listMontageOnStorage(saved, group, session)` beside `recordOnStorage` in `manifest/storage.ts`; both files lose four imports. −10 lines, low.
-- [ ] **Shared file-list pieces.** `bin-files.tsx:39,108-118,139`, `camera-files.tsx:66,448-452,492` — move `pickLabel` and a `FileThumb({ path })` (size 64) into `file-row.tsx`; add `Aside({ icon, children })` to `blurbs.tsx` (the strip text differs per list; the bin wraps it in a `span`). Leave the `Lock` strip in `inspector.tsx:243` alone. Afterwards check for unused `isVideoFile` and `getThumbUrl` imports. −10 to −15 lines, low.
-- [ ] **`types.ts` forwarding module.** `web/app/components/types.ts:1-3` — delete it and import from `@skydock/scripts` directly (about 48 importers, all `import type`: 36 under `web/app`, 12 tests in `web/tests/e2e` and `web/tests/server`). Leave `routes/manifest/change.ts` and `web/tests/journey/invariants.ts` (they use a different types module). One pass, then `npm run format` and `npm run check`. −3 lines; low risk but wide for little gain.
+Nothing open.
 
 ## 5. Optimization
 
@@ -55,6 +49,8 @@ The audit found no feature that the code has and RULES.md never mentions, or the
 
 ## Done
 
+- Bug 13 of the journey's list, a montage made from a destination's files not always opening its page: the page kept the board's facts in up to twelve copies, and an answer that arrived between two of them dropped where to go next. It keeps the last answer of the server and the list of what was asked and not answered, and derives the rest; `board-answers.test.tsx` holds the case.
+- Code reduction, the five items of the audit of 2026-10-06: the window set up once (`electron/windows.ts`), one `setShareLink` in the scripts for the three routes, one step that lists a montage on the storage, the shared pieces of the file lists, and `web/app/components/types.ts` gone.
 - Journey bugs 6–12, 14–16 and 20 were already fixed (acccce0); their chapters are live and no `// BUG:` is left. Found by reading the code on 2026-10-07, not by running the journey.
 - Journey, window chapters: all seven files of `web/tests/journey/window/` pass in this container (real-input, toolbar, welcome, work-folder, zoom, folder-drop, preview-window). The update-feed chapter ('It keeps itself current') stays excused: the packaged app's feed cannot be pointed at a local one.
 - `scripts/big-board.ts` documented, not deleted: `npm run big-board` and a paragraph in `docs/developing.md` (it builds a synthetic work folder for timing and refuses the live work folder and `/mnt`); not run.

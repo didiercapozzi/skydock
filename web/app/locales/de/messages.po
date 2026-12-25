@@ -1881,14 +1881,6 @@ msgstr "konnte nicht gelesen werden"
 msgid "could not be read, left on the card: {named}"
 msgstr "konnte nicht gelesen werden, bleibt auf der Karte: {named}"
 
-#: app/routes/manifest/open-folder.ts
-msgid "Could not open {dir}."
-msgstr "{dir} konnte nicht geöffnet werden."
-
-#: app/routes/manifest/play-file.ts
-msgid "Could not open the player."
-msgstr "Der Player konnte nicht geöffnet werden."
-
 #: app/components/nas-folder-browser.tsx
 msgid "Create"
 msgstr "Erstellen"
