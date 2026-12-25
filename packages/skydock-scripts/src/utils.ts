@@ -62,8 +62,6 @@ const getConfigDir = () => process.env.SKYDOCK_CONFIG_DIR || '/workspace/config'
 
 const getTrashDir = () => process.env.SKYDOCK_TRASH_DIR || path.join(getOutputDir(), '.trash')
 
-const isCliModule = (name: string) => path.parse(process.argv[1] ?? '').name === name
-
 const mapWithLimit = async <T, R>(
   items: T[],
   limit: number,
@@ -99,7 +97,6 @@ export {
   getTrashDir,
   getStatusDir,
   hasCommand,
-  isCliModule,
   isVideoFile,
   mapWithLimit,
   parseDayEpoch,

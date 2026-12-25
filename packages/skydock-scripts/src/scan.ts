@@ -1,7 +1,7 @@
 import { mkdir, readFile, stat } from 'node:fs/promises'
 import * as path from 'node:path'
 import { z } from 'zod'
-import { getManifestPath, getOutputDir, isCliModule, mapWithLimit, sortFilesByMtime } from './utils'
+import { getManifestPath, getOutputDir, mapWithLimit, sortFilesByMtime } from './utils'
 import { readExifMap } from './lib/exif'
 import { jsonText } from './lib/json'
 import { inJob } from './live'
@@ -16,7 +16,6 @@ import {
 } from './lib/fs'
 import { dropFiles } from './boardFiles'
 import { groupNewFiles } from './clustering'
-import { catchUp } from './catchUp'
 import type { ScanResult } from './boardAnswer'
 import type { Manifest, ManifestFile } from './types'
 
@@ -194,12 +193,6 @@ const scanMedia = async (options?: { outputDir?: string }) => {
         : `[Scan] +${added} new, -${removed} removed, ~${moved} moved, ${changed} changed, ${returned} back: ${fileCount} file(s) in ${groupCount} group(s).`
   )
   return { added, removed, moved, unchanged, fileCount, groupCount }
-}
-
-if (isCliModule('scan')) {
-  scanMedia()
-    .then(() => catchUp())
-    .catch(console.error)
 }
 
 export { shotTimes, scanMedia }

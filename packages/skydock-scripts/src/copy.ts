@@ -10,12 +10,7 @@ import { inJob } from './live'
 import { loadManifestAsync } from './manifest'
 import { shotTimes } from './scan'
 import type { Manifest, ManifestFile } from './types'
-import { getManifestPath, getOutputDir, isCliModule, mapWithLimit, sizeOf } from './utils'
-
-type CopyOptions = {
-  cameraDirs: string[]
-  outputDir?: string
-}
+import { getManifestPath, getOutputDir, mapWithLimit, sizeOf } from './utils'
 
 type CopyItem = { name: string; size: number }
 type CopyProgress = {
@@ -307,33 +302,6 @@ const copyBack = async ({
     return progress
   })
 }
-
-const copyFromCameras = async (options: CopyOptions) => {
-  let copied = 0
-  let skipped = 0
-  for (const cameraDir of options.cameraDirs) {
-    if (!(await pathExists(cameraDir))) continue
-    const result = await copyCamera({ cameraDir, outputDir: options.outputDir })
-    copied += result.copied
-    skipped += result.skipped
-  }
-  console.log(`[Done] Copied: ${copied}, Skipped (existing): ${skipped}`)
-  return { copied, skipped }
-}
-
-const cliMain = async () => {
-  const asked = process.argv.slice(2).filter((a) => !a.startsWith('-'))
-  const cameraDirs = (
-    await mapWithLimit(asked, 16, async (a) => ((await pathExists(a)) ? a : ''))
-  ).filter(Boolean)
-  if (cameraDirs.length === 0) {
-    console.error('Usage: skydock-copy <camera_dir> [camera_dir ...]')
-    process.exit(1)
-  }
-  await copyFromCameras({ cameraDirs })
-}
-
-if (isCliModule('copy')) void cliMain()
 
 export {
   givenBack,

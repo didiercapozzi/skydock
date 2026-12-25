@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { parcelsOfGroup } from '../helpers/parcels'
 import { placeHref } from '../helpers/places'
 import { useBoard } from '../hooks/useBoardModel'
-import { Mini } from './buttons'
+import { Mini, MINI } from './buttons'
 import { ParcelCards } from './montage-card'
 import { kindsSaid } from './kinds'
 import type { ManifestGroup } from '@skydock/scripts'
@@ -112,8 +112,8 @@ const DeliveredList = ({ groups, query = '' }: { groups: ManifestGroup[]; query?
                   )}
                   <Link
                     to={placeHref({ kind: 'pax', name })}
-                    className='no-underline [&>button]:h-control [&>button]:px-4'>
-                    <Mini>{t`Open`}</Mini>
+                    className={`${MINI} h-control! px-4! no-underline`}>
+                    {t`Open`}
                   </Link>
                 </span>
                 {shown.has(name) && (

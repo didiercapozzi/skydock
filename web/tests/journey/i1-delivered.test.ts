@@ -117,7 +117,7 @@ describe('a montage that is delivered', () => {
     )
     expect(row.some((cell) => /^\d+ KB$/.test(cell))).toBe(true)
     await done.getByRole('button', { name: 'Storage' }).waitFor()
-    await done.getByRole('button', { name: 'Open' }).waitFor()
+    await done.getByRole('link', { name: 'Open' }).waitFor()
     await folders(j.page).getByText('Nothing left to do').waitFor()
     await folders(j.page)
       .getByRole('link', { name: /Montages done/ })
@@ -128,7 +128,7 @@ describe('a montage that is delivered', () => {
   test('says in three cards what is stored, the link, and that this machine holds nothing, over what is only on the storage now', async () => {
     await j.page
       .getByRole('region', { name: 'Montages done' })
-      .getByRole('button', { name: 'Open' })
+      .getByRole('link', { name: 'Open' })
       .click()
     await j.page.getByRole('heading', { name: WHO, level: 1 }).waitFor()
     const text = await main().innerText()
