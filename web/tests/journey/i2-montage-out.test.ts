@@ -213,7 +213,13 @@ describe('uploading a montage: where it goes', () => {
 
 describe('uploading a montage: what stays here', () => {
   test('says an item put nowhere stays on this machine', async () => {
+    await said(uploadDialog(j.page)).not.toMatch(/stays? on this machine/)
+    await uploadDialog(j.page)
+      .getByRole('button', { name: `Take ${FULL} out of Backup` })
+      .click()
     await said(uploadDialog(j.page)).toMatch(/stays? on this machine/)
+    await uploadDialog(j.page).getByLabel(`Send ${FULL}`).dragTo(region(j.page, 'Backup'))
+    await said(region(j.page, 'Backup')).toContain(FULL)
   })
 })
 

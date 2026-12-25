@@ -39,7 +39,6 @@ const file = (over: Partial<ManifestFile> = {}): ManifestFile => ({
 
 const manifestOf = (files: ManifestFile[], groups: ManifestGroup[] = []): Manifest => ({
   version: 1,
-  createdAt: '2026-09-20',
   files,
   groups
 })

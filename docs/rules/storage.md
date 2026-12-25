@@ -4,7 +4,10 @@
 
 **Connecting.** The storage is reached with a hostname, username and password, entered once. The
 session is kept and renews itself from the stored password when it expires. The password is kept
-encrypted and the plain one is never written down. Asking to upload while disconnected opens the login.
+encrypted, and the plain one is never written down nor shown in what is said when the storage does not
+answer. Asking to upload while disconnected opens the login. A storage slow to answer when the board
+opens is waited for, the header saying that it is being checked, and is called disconnected only once
+it has not answered.
 An account with 2-step verification is asked for its code when the storage wants it, in the same
 login, with what was already typed kept. Logging in with the code has the storage trust this machine,
 so the session goes on renewing itself without a code, as for any account. Logging in again after the
@@ -18,9 +21,9 @@ into a destination. A montage's originals go where its upload puts them, never s
 unedited footage out of a passenger's reach is a matter of which destination it is put in. Nothing is guessed: a place without a folder has nowhere to upload into until one is
 picked for it, and the header carries only what is about the storage as a whole.
 
-**A place is connected to its folder.** A dropzone's page and a montage's page each end with what
-their folder on the storage holds — the very folder their uploads go to, and for a montage already
-uploaded the one it actually went to — so what is up there is listed, and watched, from the board
+**A place is connected to its folder.** A dropzone's page, and a montage's once it has been uploaded, shows what
+its folder on the storage holds — the very folder its uploads go to, and for a montage the one it actually
+went to — so what is up there is listed, and watched, from the board
 whether or not any of it is still on this machine: a freed montage, last month's days at a dropzone. A montage that has been uploaded is in two places, here and up there, so its page has two tabs, _Local_ and _On the storage_, and shows one at a time: it opens on _Local_, or on _On the storage_ for a montage freed from this machine, which has nothing left here. How it was handed over — the cards of each folder up there, with what is in them — is on _On the storage_, and not under the files on _Local_. The folder's files are not listed a second time under those cards: what could be done to a file in that list — watch a film, give it a link of its own and copy or take away that link — is done from the file's own row in the cards. The link of the folder that was handed over, shown at the foot of its card, can be copied or taken away from there, and once it is gone the same place offers to make a new one; taking it away leaves the folder and its files where they were, and the board's record and the storage's list both say it has no link any more.
 On a dropzone's page a file that is on this machine and up there too says so in its right panel, under
 _On the storage_, with **Open in DSM** — nothing to watch from there, since the file is here; its row says

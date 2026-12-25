@@ -5,7 +5,7 @@ import { page, userEvent } from 'vitest/browser'
 
 import { BoardHeader } from '../../app/components/board-header'
 import { FileList } from '../../app/components/file-list'
-import type { ManifestFile } from '../../app/components/types'
+import type { ManifestFile } from '@skydock/scripts'
 import { setFileView } from '../../app/hooks/useFileView'
 import { setTileSize } from '../../app/hooks/useTileSize'
 

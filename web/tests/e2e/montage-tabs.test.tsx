@@ -30,7 +30,6 @@ const group = (extra: Record<string, unknown>, files: unknown[]) => ({
   day: '28.07.2026',
   montageJump: true,
   passenger: { firstname: 'Ana', lastname: 'Roth' },
-  processed: true,
   uploaded,
   files,
   ...extra

@@ -1,26 +1,21 @@
-import { stat } from 'node:fs/promises'
 import * as path from 'node:path'
 import { isDroppable } from './constants'
-import { walkFiles } from './lib/fs'
-
-const statOrNull = (where: string) => stat(where).catch(() => null)
+import { statOrNull, walkFiles } from './lib/fs'
+import { sizeOf } from './utils'
 
 const insideOf = async (where: string) => {
   const said = await statOrNull(where)
-  if (!said) return []
-  if (said.isDirectory())
-    return (await walkFiles(where)).filter((file) => isDroppable(path.basename(file)))
-  return said.isFile() && isDroppable(path.basename(where)) ? [where] : []
+  if (said?.isDirectory()) return walkFiles(where)
+  return said?.isFile() ? [where] : []
 }
 
 const mediaUnder = async (dropped: string[]) => {
   const found = new Set((await Promise.all(dropped.map(insideOf))).flat())
   return Promise.all(
-    [...found].sort().map(async (where) => ({
-      path: where,
-      name: path.basename(where),
-      size: (await statOrNull(where))?.size ?? 0
-    }))
+    [...found]
+      .filter((file) => isDroppable(path.basename(file)))
+      .sort()
+      .map(async (file) => ({ path: file, name: path.basename(file), size: await sizeOf(file) }))
   )
 }
 

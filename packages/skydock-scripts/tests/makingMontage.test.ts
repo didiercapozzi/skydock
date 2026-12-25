@@ -35,21 +35,14 @@ const yverdon = (): Manifest => {
     localPath: '/l',
     at: 1
   }
+  const jumped = [
+    file('jump1', AT, { ...adjusted, uploaded }),
+    file('jump2', AT + 60, { uploaded })
+  ]
   return {
     version: 1,
-    createdAt: 'x',
-    files: [
-      file('jump1', AT, { ...adjusted, uploaded }),
-      file('jump2', AT + 60, { uploaded }),
-      file('loose', AT + 9000)
-    ],
-    groups: [
-      jump(
-        'yv',
-        [file('jump1', AT, { ...adjusted, uploaded }), file('jump2', AT + 60, { uploaded })],
-        { destination: 'Yverdon', processed: true }
-      )
-    ],
+    files: [...jumped, file('loose', AT + 9000)],
+    groups: [jump('yv', jumped, { destination: 'Yverdon' })],
     destinations: [
       { name: 'Yverdon', path: '/nas/Yverdon' },
       { name: 'Passengers', path: '/nas/Passengers' }

@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro'
 import { getOutputDir, messageOf } from '@skydock/scripts'
 import { importFilmTemplate } from '../../../packages/skydock-scripts/src/filmTemplateBundle'
 import type { Route } from './+types/api.film-template-import'
@@ -9,7 +10,7 @@ const action = async ({ request }: Route.ActionArgs) => {
     const file = form.get('file')
     if (!(file instanceof File))
       return Response.json(
-        { ok: false, error: 'Choose the zip of a film template.' },
+        { ok: false, error: t`Choose the zip of a film template.` },
         { status: 400 }
       )
     const made = await importFilmTemplate(getOutputDir(), new Uint8Array(await file.arrayBuffer()))

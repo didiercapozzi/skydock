@@ -1,14 +1,13 @@
 import { afterNote } from '../helpers/sizes'
 import { plural, t } from '@lingui/core/macro'
-import {
-  hasCompletePassenger,
-  isMontage,
-  isVideoFile,
-  passengerName,
-  startOfFiles,
-  UPLOADED_LOCKED
-} from '@skydock/scripts/client'
-import type { FileStatus, ProxyFact } from '@skydock/scripts'
+import { isVideoFile, startOfFiles } from '@skydock/scripts/client'
+import type {
+  FileStatus,
+  ManifestFile,
+  ManifestGroup,
+  ManifestPassenger,
+  ProxyFact
+} from '@skydock/scripts'
 import { useState } from 'react'
 import { dsmFolderUrl } from '../helpers/dsm'
 import { useStorageTwin } from '../hooks/storageTwins'
@@ -20,10 +19,8 @@ import { Icon } from './icons'
 import type { IconName } from './icons'
 import { JumpForm } from './jump-name'
 import { JumpSpan } from './jump-time'
-import { NameMontage, PassengerName } from './montage-card'
-import type { Passenger } from './montage-card'
+import { NameMontage } from './montage-card'
 import { Slices } from './slices'
-import type { ManifestFile, ManifestGroup } from './types'
 import { kindsSaid } from './kinds'
 import { dateLabel, formatSize, getPictureUrl, hhmm, shortDate } from './utils'
 
@@ -31,18 +28,16 @@ const Shell = ({ children }: { children: React.ReactNode }) => {
   const column = useDetailsColumn()
   const drawer = useDetailsDrawer()
   return (
-    <>
-      <aside
-        aria-label={t`Details`}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && drawer) setDetailsDrawer(false)
-        }}
-        className={`group/side flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto rounded-corner isle-side wide:relative wide:z-10 wide:rounded-none transition-[translate,visibility] duration-300 ease-out motion-reduce:transition-none max-wide:fixed max-wide:inset-y-0 max-wide:right-0 max-wide:z-30 max-wide:w-[min(340px,90vw)] max-wide:shadow-overlay wide:col-start-5 wide:row-start-2 ${
-          drawer ? '' : 'max-wide:invisible max-wide:translate-x-full'
-        } ${column ? '' : 'wide:invisible'}`}>
-        <div className='relative flex min-h-full w-84.5 flex-col max-wide:w-full'>{children}</div>
-      </aside>
-    </>
+    <aside
+      aria-label={t`Details`}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && drawer) setDetailsDrawer(false)
+      }}
+      className={`group/side flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto rounded-corner isle-side wide:relative wide:z-10 wide:rounded-none transition-[translate,visibility] duration-300 ease-out motion-reduce:transition-none max-wide:fixed max-wide:inset-y-0 max-wide:right-0 max-wide:z-30 max-wide:w-[min(340px,90vw)] max-wide:shadow-overlay wide:col-start-5 wide:row-start-2 ${
+        drawer ? '' : 'max-wide:invisible max-wide:translate-x-full'
+      } ${column ? '' : 'wide:invisible'}`}>
+      <div className='relative flex min-h-full w-84.5 flex-col max-wide:w-full'>{children}</div>
+    </aside>
   )
 }
 
@@ -77,55 +72,22 @@ const Who = ({
 )
 
 const PICTURE = 'sticky top-0 z-20 h-51.5 flex-none'
-const Hero = ({ children }: { children: React.ReactNode }) => (
-  <div
-    data-picture=''
-    className={`${PICTURE} overflow-hidden bg-(image:--gradient-picture) dark:bg-well`}>
-    {children}
-  </div>
+
+const Strip = ({ files }: { files: ManifestFile[] }) => (
+  <Slices
+    files={files}
+    width={480}
+    grow={0.2}
+    className={PICTURE}
+  />
 )
 
-const Part = ({
-  heading,
-  folded = false,
-  children
-}: {
-  heading?: string
-  folded?: boolean
-  children: React.ReactNode
-}) => {
-  const [open, setOpen] = useState(!folded)
-  const title = 'm-0 eyebrow'
-  return (
-    <section className='flex flex-col gap-2.5 px-6 py-2.5'>
-      {heading && folded ? (
-        <h3 className={title}>
-          <button
-            type='button'
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-            className='flex w-full cursor-pointer items-center justify-between border-0 bg-transparent p-0 text-left font-[inherit] tracking-[inherit] text-inherit uppercase'>
-            {heading}
-            <svg
-              aria-hidden='true'
-              viewBox='0 0 16 16'
-              className={`h-3.5 w-3.5 transition-transform duration-150 ${open ? '' : '-rotate-90'}`}
-              fill='none'
-              stroke='currentColor'
-              strokeWidth='1.8'
-              strokeLinecap='round'
-              strokeLinejoin='round'>
-              <path d='M4 6l4 4 4-4' />
-            </svg>
-          </button>
-        </h3>
-      ) : (
-        heading && <h3 className={title}>{heading}</h3>
-      )}
-      {open && children}
-    </section>
-  )
-}
+const Part = ({ heading, children }: { heading?: string; children: React.ReactNode }) => (
+  <section className='flex flex-col gap-2.5 px-6 py-2.5'>
+    {heading && <h3 className='m-0 eyebrow'>{heading}</h3>}
+    {children}
+  </section>
+)
 
 const BIG =
   '[&>button]:h-control-lg [&>button]:w-full [&>button]:justify-start [&>button]:gap-2.5 [&>button]:rounded-corner [&>button]:px-3.5 [&>button]:text-lead [&_button[aria-expanded]]:h-control-lg [&_button[aria-expanded]]:w-full [&_button[aria-expanded]]:justify-start [&_button[aria-expanded]]:gap-2.5 [&_button[aria-expanded]]:rounded-corner [&_button[aria-expanded]]:px-3.5 [&_button[aria-expanded]]:text-lead [&_button[aria-expanded]_svg]:size-mark'
@@ -232,9 +194,9 @@ const tally = (files: ManifestFile[], statusOf: (file: ManifestFile) => FileStat
 }
 
 type MontageOffer = {
-  passengers: Passenger[]
+  passengers: ManifestPassenger[]
   keeps?: string
-  onMake: (passenger: Passenger) => void
+  onMake: (passenger: ManifestPassenger) => void
 }
 
 const bytes = (files: ManifestFile[]) => formatSize(files.reduce((n, f) => n + f.size, 0))
@@ -246,7 +208,7 @@ const FolderPanel = ({
   children
 }: {
   title: string
-  sub: string
+  sub?: string
   eyebrow?: string
   children?: React.ReactNode
 }) => (
@@ -302,9 +264,9 @@ const MontageNamer = ({
   initial?: string
   keeps?: string
   what?: string
-  passengers: Passenger[]
+  passengers: ManifestPassenger[]
   primary?: boolean
-  onSave: (passenger: Passenger) => void
+  onSave: (passenger: ManifestPassenger) => void
 }) => {
   const [making, setMaking] = useState(false)
   const ofWhat = what ?? ''
@@ -314,7 +276,6 @@ const MontageNamer = ({
       initial={initial}
       keeps={keeps}
       passengers={passengers}
-      framed={false}
       onSave={onSave}
       onCancel={() => setMaking(false)}
     />
@@ -345,36 +306,54 @@ const counts = (files: ManifestFile[]) => {
   return t`${plural(videos, { one: '# video', other: '# videos' })} · ${plural(photos, { one: '# photo', other: '# photos' })} · ${size}`
 }
 
+const Starts = ({
+  files,
+  onShift
+}: {
+  files: ManifestFile[]
+  onShift?: (anchorEpoch: number) => void
+}) => {
+  const from = startOfFiles(files)
+  return (
+    <Part heading={t`Starts`}>
+      {onShift && files.length > 0 ? (
+        <JumpSpan
+          from={from}
+          to={Math.max(...files.map((file) => file.mtime))}
+          withDate
+          big
+          onShift={onShift}
+        />
+      ) : (
+        <span className='text-body tabular-nums'>{`${dateLabel(from)} ${hhmm(from)}`}</span>
+      )}
+    </Part>
+  )
+}
+
 const JumpPanel = ({
   group,
   label,
   where,
-  locked,
   statusOf,
   passengers,
   keeps,
   onNameMontage,
-  onName,
   onSelectFiles,
   onShift,
   onRename,
   onDelete,
   move,
   onTrimToJump,
-  fileTo,
-  end,
-  edited = false
+  fileTo
 }: {
   group: ManifestGroup
   label: string
   where?: string
-  locked: string | null
-  edited?: boolean
   statusOf: (file: ManifestFile) => FileStatus
-  passengers: Passenger[]
+  passengers: ManifestPassenger[]
   keeps?: string
-  onNameMontage: (passenger: Passenger) => void
-  onName: (firstname: string, lastname: string) => void
+  onNameMontage: (passenger: ManifestPassenger) => void
   onSelectFiles: () => void
   onShift?: (anchorEpoch: number) => void
   onRename?: (name: string) => void
@@ -382,36 +361,53 @@ const JumpPanel = ({
   move?: React.ReactNode
   onTrimToJump?: () => void
   fileTo?: { places: string[]; onFile: (place: string) => void }
-  end?: React.ReactNode
 }) => {
   const [renaming, setRenaming] = useState(false)
-  const from = startOfFiles(group.files)
-  const to = group.files.reduce((n, f) => Math.max(n, f.mtime), 0)
-  const montage = isMontage(group)
-  const named = hasCompletePassenger(group.passenger)
-  const fileCount = group.files.length
-  const pictured = !group.freed && fileCount > 0 && !(montage && named)
-  const tallied = tally(group.files, statusOf)
-    .filter(([, n]) => n > 0)
-    .map(([name, n]) => `${n} ${name.toLowerCase()}`)
-    .join(' · ')
-  if (fileTo && !montage && !group.freed) {
+  const { files } = group
+  const from = startOfFiles(files)
+  const pictured = !group.freed && files.length > 0
+  const strip = pictured && <Strip files={files} />
+  const montage = (
+    <MontageNamer
+      key={group.id}
+      initial={group.name}
+      keeps={keeps}
+      primary={fileTo !== undefined}
+      passengers={passengers}
+      onSave={onNameMontage}
+    />
+  )
+  const select = (
+    <Mini onClick={onSelectFiles}>
+      {t`Select its ${plural(files.length, { one: '# file', other: '# files' })}`}
+    </Mini>
+  )
+  const trim = onTrimToJump && (
+    <Mini
+      title={t`Each clip from its exit to a few seconds after its landing`}
+      onClick={onTrimToJump}>
+      <Icon name='scissors' />
+      {t`Trim every clip to the jump`}
+    </Mini>
+  )
+  const remove = onDelete && (
+    <Danger
+      size='mini'
+      onClick={onDelete}
+      title={t`The jump goes; its files are kept, loose in Fresh files, with their trims`}>
+      {t`Delete jump`}
+    </Danger>
+  )
+  if (fileTo) {
     const starts = hhmm(from)
     return (
       <>
-        {fileCount > 0 && (
-          <Slices
-            files={group.files}
-            width={480}
-            grow={0.2}
-            className={PICTURE}
-          />
-        )}
+        {strip}
         <Who
           eyebrow={t`Jump · ${dateLabel(from)}`}
-          lower={fileCount === 0}
+          lower={!pictured}
           title={label}
-          sub={`${kindsSaid(group.files)} · ${t`starts ${starts}`}`}
+          sub={`${kindsSaid(files)} · ${t`starts ${starts}`}`}
         />
         {fileTo.places.length > 0 && (
           <Part heading={t`File it to`}>
@@ -441,64 +437,30 @@ const JumpPanel = ({
           </Part>
         )}
         <Part heading={t`Or make it a film`}>
-          <MontageNamer
-            key={group.id}
-            initial={group.name}
-            keeps={keeps}
-            primary
-            passengers={passengers}
-            onSave={onNameMontage}
-          />
+          {montage}
           <Hint>{t`Give it a name — a person or an event. The name becomes its folder and its film.`}</Hint>
         </Part>
-        {onShift && fileCount > 0 && (
-          <Part heading={t`Starts`}>
-            <JumpSpan
-              from={from}
-              to={to}
-              withDate
-              big
-              disabled={false}
-              onShift={onShift}
-            />
-          </Part>
-        )}
+        <Starts
+          files={files}
+          onShift={onShift}
+        />
         <div className='mt-auto flex items-center justify-between gap-2 px-6 pt-4 pb-6'>
           <div className='flex flex-wrap items-center gap-2'>
-            <Mini onClick={onSelectFiles}>
-              {t`Select its ${plural(fileCount, { one: '# file', other: '# files' })}`}
-            </Mini>
-            {onTrimToJump && (
-              <Mini
-                title={t`Each clip from its exit to a few seconds after its landing`}
-                onClick={onTrimToJump}>
-                <Icon name='scissors' />
-                {t`Trim every clip to the jump`}
-              </Mini>
-            )}
+            {select}
+            {trim}
           </div>
-          {onDelete && (
-            <Danger
-              size='mini'
-              onClick={onDelete}
-              title={t`The jump goes; its files are kept, loose in Fresh files, with their trims`}>
-              {t`Delete jump`}
-            </Danger>
-          )}
+          {remove}
         </div>
       </>
     )
   }
+  const tallied = tally(files, statusOf)
+    .filter(([, n]) => n > 0)
+    .map(([name, n]) => `${n} ${name.toLowerCase()}`)
+    .join(' · ')
   return (
     <>
-      {pictured && (
-        <Slices
-          files={group.files}
-          width={480}
-          grow={0.2}
-          className={PICTURE}
-        />
-      )}
+      {strip}
       {renaming && onRename ? (
         <div className='px-5 pt-5 pb-3'>
           <JumpForm
@@ -513,7 +475,7 @@ const JumpPanel = ({
         </div>
       ) : (
         <Who
-          eyebrow={montage ? t`Montage` : where ? t`A jump in ${where}` : t`A jump`}
+          eyebrow={where ? t`A jump in ${where}` : t`A jump`}
           lower={!pictured}
           title={
             <span className='inline-flex flex-wrap items-baseline gap-x-2'>
@@ -535,107 +497,32 @@ const JumpPanel = ({
           }
           sub={
             <>
-              {counts(group.files)}
+              {counts(files)}
               {tallied && <span className='block'>{tallied}</span>}
             </>
           }
         />
       )}
-      <Part heading={t`Starts`}>
-        {onShift && group.files.length > 0 ? (
-          <JumpSpan
-            from={from}
-            to={to}
-            withDate
-            big
-            disabled={false}
-            onShift={onShift}
-          />
-        ) : (
-          <span className='text-body tabular-nums'>{`${dateLabel(from)} ${hhmm(from)}`}</span>
-        )}
-      </Part>
-      {locked && locked !== UPLOADED_LOCKED && (
-        <Part>
-          <Lock>{locked}</Lock>
-        </Part>
-      )}
-      {montage ? (
-        <Part heading={t`Who it is for`}>
-          {locked ? (
-            <p className='m-0 text-body font-semibold'>{passengerName(group.passenger)}</p>
-          ) : (
-            <>
-              <PassengerName
-                key={group.id}
-                group={group}
-                passengers={passengers}
-                onSave={onName}
-              />
-              <Hint>
-                {named
-                  ? t`The name is the folder, the file names and the film.`
-                  : t`Give it a name — a person, an event. It becomes the montage’s folder.`}
-              </Hint>
-              {named && (group.processed || group.uploaded) && (
-                <p className='m-0 text-micro text-changed'>
-                  {edited
-                    ? t`Its film is edited here — a new name renames its folder, its copies, its edit and its film, with nothing to process again.`
-                    : group.uploaded
-                      ? t`Already uploaded — a new name means processing and uploading again, and the old folder stays on the storage under the old name.`
-                      : t`Already processed — a new name means processing it again, into the new folder.`}
-                </p>
-              )}
-            </>
-          )}
-        </Part>
-      ) : (
-        <Part heading={t`Montage`}>
-          <MontageNamer
-            key={group.id}
-            initial={group.name}
-            keeps={keeps}
-            passengers={passengers}
-            onSave={onNameMontage}
-          />
-        </Part>
-      )}
-      {!group.freed && group.files.length > 0 && (
-        <Part
-          heading={montage ? t`Its files` : t`The jump`}
-          folded={Boolean(montage)}>
+      <Starts
+        files={files}
+        onShift={onShift}
+      />
+      <Part heading={t`Montage`}>{montage}</Part>
+      {pictured && (
+        <Part heading={t`The jump`}>
           <Acts>
             <Pair>
               {move}
-              <Mini onClick={onSelectFiles}>
-                {t`Select its ${plural(fileCount, { one: '# file', other: '# files' })}`}
-              </Mini>
+              {select}
             </Pair>
-            {onTrimToJump && (
-              <Whole>
-                <Mini
-                  title={t`Each clip from its exit to a few seconds after its landing`}
-                  onClick={onTrimToJump}>
-                  <Icon name='scissors' />
-                  {t`Trim every clip to the jump`}
-                </Mini>
-              </Whole>
-            )}
+            {trim && <Whole>{trim}</Whole>}
           </Acts>
           <div className='flex items-center justify-between gap-2'>
             <Hint>{t`⌘ or ctrl-click another jump to open the two side by side.`}</Hint>
-            {onDelete && (
-              <Danger
-                size='mini'
-                onClick={onDelete}
-                title={t`The jump goes; its files are kept, loose in Fresh files, with their trims`}>
-                {t`Delete jump`}
-              </Danger>
-            )}
+            {remove}
           </div>
         </Part>
       )}
-      {end}
     </>
   )
 }
@@ -673,6 +560,16 @@ const StorageTwinPart = ({ name }: { name: string | null }) => {
   )
 }
 
+const changesOf = (file: ManifestFile) => {
+  const turned = file.rotation ?? 0
+  return [
+    (file.cropStart != null || file.cropEnd != null) && t`trimmed`,
+    isVideoFile(file.path) && file.frame && t`framed`,
+    turned > 0 && t`turned ${turned}°`,
+    file.reframe && t`360°`
+  ].filter(Boolean)
+}
+
 const FilePanel = ({
   file,
   name,
@@ -704,18 +601,19 @@ const FilePanel = ({
 }) => {
   const video = isVideoFile(file.path)
   const filename = file.filename
-  const turned = file.rotation ?? 0
   const reason = proxy?.reason ?? ''
   return (
     <>
-      <Hero>
+      <div
+        data-picture=''
+        className={`${PICTURE} overflow-hidden bg-(image:--gradient-picture) dark:bg-well`}>
         <button
           type='button'
           onClick={onOpen}
           title={t`Open it — trim, frame and turn`}
           className='h-full w-full border-0 bg-transparent p-0'>
           <img
-            src={getPictureUrl(file, undefined, 480)}
+            src={getPictureUrl(file, proxy, 480)}
             alt=''
             style={
               file.rotation
@@ -737,7 +635,7 @@ const FilePanel = ({
             </span>
           )}
         </button>
-      </Hero>
+      </div>
       <Who
         eyebrow={[
           video ? t`Video` : t`Photo`,
@@ -775,7 +673,6 @@ const FilePanel = ({
                   <JumpSpan
                     from={file.mtime}
                     to={file.mtime}
-                    disabled={false}
                     onShift={onRetime}
                     hint={t`only this file moves — the rest of the jump stays`}
                     tip={t`Wrong time on this one file? Set when it was really shot`}
@@ -786,16 +683,7 @@ const FilePanel = ({
               )
             ],
             [t`Size`, `${formatSize(file.size)}${afterNote(file)}`],
-            [
-              t`Picture`,
-              [
-                file.cropStart != null || file.cropEnd != null ? t`trimmed` : null,
-                video && file.frame ? t`framed` : null,
-                file.rotation ? t`turned ${turned}°` : null
-              ]
-                .filter(Boolean)
-                .join(' · ') || t`as shot`
-            ]
+            [t`Picture`, changesOf(file).join(' · ') || t`as shot`]
           ]}
         />
       </Part>
@@ -805,13 +693,12 @@ const FilePanel = ({
           <JumpMarks moments={file.moments} />
         </Part>
       )}
-      {locked ? (
-        locked !== UPLOADED_LOCKED && (
-          <Part>
-            <Lock>{locked}</Lock>
-          </Part>
-        )
-      ) : (
+      {file.freed && (
+        <Part>
+          <Lock>{locked}</Lock>
+        </Part>
+      )}
+      {!locked && (
         <Part>
           <Acts>
             <Pair>
@@ -835,7 +722,7 @@ const FilePanel = ({
           </Acts>
         </Part>
       )}
-      {(!locked || locked === UPLOADED_LOCKED) && (
+      {!file.freed && (
         <div className='mt-auto px-6 pt-4 pb-6'>
           <BinButton onClick={onSendBack}>{backLabel}</BinButton>
         </div>
@@ -875,12 +762,7 @@ const ManyPanel = ({
   const notYet = tallied[0]?.[1] ?? 0
   return (
     <>
-      <Slices
-        files={files}
-        width={480}
-        grow={0.2}
-        className={PICTURE}
-      />
+      <Strip files={files} />
       <Who
         eyebrow={where ? t`Picked in ${where}` : t`Picked`}
         title={plural(files.length, {
@@ -904,7 +786,6 @@ const ManyPanel = ({
                     from={Math.min(...times)}
                     to={Math.max(...times)}
                     withDate
-                    disabled={false}
                     onShift={onRetime}
                     hint={t`every picked file goes to this day, the first from this time and the others as far after it as they were in their own day`}
                     tip={t`Wrong clock? Set the day and the time of the first of these — the others come the same day, as far after it as they were`}
@@ -987,11 +868,15 @@ const ManyPanel = ({
 export {
   FilePanel,
   FolderPanel,
+  Hint,
   JumpPanel,
+  Lock,
   ManyPanel,
   Part,
   SettingRow,
   Shell,
+  Starts,
   StorageTwinPart,
+  Strip,
   Who
 }

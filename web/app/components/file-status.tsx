@@ -1,7 +1,9 @@
 import { i18n } from '@lingui/core'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
-import type { FileStatus } from '@skydock/scripts'
+import { fileChanged, fileStatus } from '@skydock/scripts/client'
+import type { FileStatus, ManifestFile, StatusContext } from '@skydock/scripts'
+import { whyUploaded } from '../helpers/closed'
 import { State } from './file-row'
 
 type ShownStatus = FileStatus | 'changed'
@@ -26,6 +28,14 @@ const TONE: Record<ShownStatus, string> = {
   processed: 'text-proc',
   uploaded: 'text-up'
 }
+
+const FREED = msg`Freed from this machine — it is on the storage only now.`
+
+const lockReason = (file: ManifestFile, context: StatusContext) =>
+  file.freed ? i18n._(FREED) : fileStatus(file, context) === 'uploaded' ? whyUploaded() : null
+
+const shownStatus = (file: ManifestFile, context: StatusContext): ShownStatus =>
+  fileChanged(file, context) ? 'changed' : fileStatus(file, context)
 
 const statusName = (status: ShownStatus) => i18n._(LABELS[status])
 
@@ -56,5 +66,5 @@ const StatusChip = ({
     </State>
   )
 
-export { StatusChip, statusName }
+export { lockReason, shownStatus, StatusChip, statusName }
 export type { ShownStatus }

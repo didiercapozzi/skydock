@@ -1,15 +1,15 @@
 import { createWriteStream } from 'node:fs'
 import { readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { isDeepStrictEqual } from 'node:util'
 import { ZipArchive } from 'archiver'
 import { z } from 'zod'
 import { jsonText } from './lib/json'
 import { statOrNull } from './lib/fs'
 import { mapWithLimit } from './utils'
-import { stopIfUploadCancelled, stopSignal, UploadCancelled } from './uploading'
+import { stopSignal } from './tools'
+import { stopIfUploadCancelled, UploadCancelled } from './uploading'
 
 type ArchiveEntry = { file: string; name: string }
-
-type ArchiveProgress = { entries: number; totalEntries: number; bytes: number; totalBytes: number }
 
 const VIDEO_LEVEL = 0
 
@@ -17,7 +17,7 @@ const PHOTO_LEVEL = 1
 
 const contentsOf = (zipPath: string) => `${zipPath}.contents`
 
-const namesOf = (entries: ArchiveEntry[]) => JSON.stringify(entries.map((entry) => entry.name))
+const namesOf = (entries: ArchiveEntry[]) => entries.map((entry) => entry.name)
 
 const readContents = (zipPath: string) =>
   readFile(contentsOf(zipPath), 'utf-8').then(
@@ -28,16 +28,13 @@ const readContents = (zipPath: string) =>
     () => null
   )
 
-const sameContents = async (zipPath: string, entries: ArchiveEntry[]) =>
-  JSON.stringify(await readContents(zipPath)) === namesOf(entries)
-
 const statsOf = (entries: ArchiveEntry[]) =>
   mapWithLimit(entries, 16, (entry) => statOrNull(entry.file))
 
 const isArchiveFresh = async (zipPath: string, entries: ArchiveEntry[]) => {
   if (entries.length === 0) return false
   const zip = await statOrNull(zipPath)
-  if (!zip || !(await sameContents(zipPath, entries))) return false
+  if (!zip || !isDeepStrictEqual(await readContents(zipPath), namesOf(entries))) return false
   const stats = await statsOf(entries)
   return stats.every((stat) => stat !== null && stat.mtimeMs <= zip.mtimeMs)
 }
@@ -45,7 +42,7 @@ const isArchiveFresh = async (zipPath: string, entries: ArchiveEntry[]) => {
 const writeArchive = async (
   zipPath: string,
   entries: ArchiveEntry[],
-  options?: { level?: number; onProgress?: (progress: ArchiveProgress) => void }
+  { level = PHOTO_LEVEL, onPart }: { level?: number; onPart?: (part: number) => void } = {}
 ) => {
   if (entries.length === 0) return null
   if (await isArchiveFresh(zipPath, entries)) return zipPath
@@ -54,7 +51,7 @@ const writeArchive = async (
   const part = `${zipPath}.part`
   const output = createWriteStream(part)
   const archive = new ZipArchive({
-    zlib: { level: options?.level ?? PHOTO_LEVEL },
+    zlib: { level },
     forceZip64: true
   })
   const signal = stopSignal()
@@ -72,13 +69,8 @@ const writeArchive = async (
       })
       output.on('error', reject)
       archive.on('error', reject)
-      archive.on('progress', (progress) =>
-        options?.onProgress?.({
-          entries: progress.entries.processed,
-          totalEntries: entries.length,
-          bytes: progress.fs.processedBytes,
-          totalBytes
-        })
+      archive.on('progress', ({ fs }) =>
+        onPart?.(totalBytes > 0 ? fs.processedBytes / totalBytes : 0)
       )
       archive.pipe(output)
       for (const entry of entries) archive.file(entry.file, { name: entry.name })
@@ -90,9 +82,9 @@ const writeArchive = async (
   }
   await rm(contentsOf(zipPath), { force: true })
   await rename(part, zipPath)
-  await writeFile(contentsOf(zipPath), namesOf(entries))
+  await writeFile(contentsOf(zipPath), JSON.stringify(namesOf(entries)))
   return zipPath
 }
 
-export { isArchiveFresh, PHOTO_LEVEL, readContents, sameContents, VIDEO_LEVEL, writeArchive }
-export type { ArchiveEntry, ArchiveProgress }
+export { PHOTO_LEVEL, readContents, VIDEO_LEVEL, writeArchive }
+export type { ArchiveEntry }

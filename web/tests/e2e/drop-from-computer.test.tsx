@@ -4,7 +4,14 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import { droppedFiles, droppedIn, fromComputer, pathOf, whatIsComing } from '../../app/helpers/import'
+import {
+  droppedFiles,
+  droppedIn,
+  fromComputer,
+  importFiles,
+  pathOf,
+  whatIsComing
+} from '../../app/helpers/import'
 import { boardRoute } from './board-route'
 
 const AT = Math.floor(new Date(2026, 7, 1, 10, 0, 0).getTime() / 1000)
@@ -142,6 +149,22 @@ describe('a clip dragged in from the computer', () => {
     await expect.poll(() => asked).toHaveLength(1)
     expect(asked[0]).toContain('target=dest%3AYverdon')
     expect(asked[0]).toContain('path=%2Fhome%2Fcapo%2FVideos%2Ffrom+phone.mp4')
+  })
+
+  test('is taken without a word on where it could have been let go', async () => {
+    machineTakes()
+    await openYverdon()
+    const shown: string[] = []
+    const watch = new MutationObserver(() => shown.push(document.body.textContent ?? ''))
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true })
+
+    letGoOn(page.getByRole('region', { name: /Yverdon/ }).element())
+    await expect.poll(() => asked).toHaveLength(1)
+    letGoOn(page.getByRole('link', { name: /Yverdon/ }).first().element())
+    await expect.poll(() => asked).toHaveLength(2)
+
+    watch.disconnect()
+    expect(shown.filter((text) => text.includes('Drop a clip on'))).toEqual([])
   })
 
   test('is kept, and not opened over the board, where nothing takes it', async () => {
@@ -326,7 +349,9 @@ describe('while a drop is being copied in', () => {
       'GX010001.MP4',
       'GX010002.MP4'
     ])
+    await expect.poll(() => asked).toHaveLength(1)
     finish()
+    await expect.poll(() => asked).toHaveLength(2)
   })
 })
 
@@ -465,5 +490,42 @@ describe('while one large file is being copied in', () => {
     await expect.poll(() => panel.element().textContent).not.toContain('50%')
 
     finish()
+  })
+})
+
+describe('a file this machine cannot read where it is', () => {
+  test('is handed over by its bytes instead, in whatever language the machine says so', async () => {
+    const handed: { by: string; body: unknown }[] = []
+    vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
+      const about = new URL(String(url), 'http://localhost').searchParams
+      if (about.has('begin') || about.has('end')) return Response.json({ ok: true })
+      if (about.has('asks')) return Response.json({ ok: true, go: true, stopped: false })
+      const at = about.get('path')
+      handed.push({ by: at ?? about.get('filename') ?? '', body: init?.body })
+      return at
+        ? Response.json(
+            {
+              ok: false,
+              outOfReach: true,
+              error: 'from-phone.mp4 n’est pas un fichier que cette machine peut lire.'
+            },
+            { status: 422 }
+          )
+        : Response.json({ ok: true, outcome: 'added', filename: 'from-phone.mp4' })
+    })
+    const clip = new File(['0'], 'from-phone.mp4', { type: 'video/mp4' })
+    const at = '/run/user/1000/doc/from-phone.mp4'
+
+    const tally = await importFiles(
+      [{ what: at, name: clip.name, size: clip.size, file: clip }],
+      'sort',
+      'Fresh files'
+    )
+
+    expect(tally).toMatchObject({ added: ['from-phone.mp4'], failed: [] })
+    expect(handed.filter(({ by }) => by.endsWith(clip.name))).toEqual([
+      { by: at, body: undefined },
+      { by: 'from-phone.mp4', body: clip }
+    ])
   })
 })

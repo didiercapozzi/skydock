@@ -1,6 +1,5 @@
-import type { ProxyFact } from '@skydock/scripts'
-import type { ManifestFile } from './types'
-import { getPictureUrl } from './utils'
+import type { ManifestFile, ProxyFact } from '@skydock/scripts'
+import { fileKey, getPictureUrl } from './utils'
 
 const MOST = 5
 
@@ -39,7 +38,7 @@ const Slices = ({
       )}
       {shown.map((file, n) => (
         <i
-          key={file.id ?? file.path}
+          key={fileKey(file)}
           style={{
             left:
               n === 0 ? '-30px' : `calc(${shares.slice(0, n).reduce((a, b) => a + b, 0)}% - 14px)`,

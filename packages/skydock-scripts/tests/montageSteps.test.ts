@@ -27,12 +27,12 @@ const UPLOADED = { at: 1 }
 
 const at = (group: ManifestGroup, fact?: MontageFact, emailed = false) => {
   const { steps, at: index, next } = montageSteps({ group, facts: fact, emailed })
-  return { step: steps[index]?.name ?? 'done', next: next?.todo ?? null }
+  return { step: steps[index]?.name ?? 'done', next }
 }
 
 describe('where a montage has got to', () => {
   it('is to be edited first, with nothing processed', () => {
-    expect(at(montage())).toEqual({ step: 'Edited', next: 'to edit' })
+    expect(at(montage())).toEqual({ step: 'Edited', next: 'Edited' })
   })
 
   it('has no step for the copies, which are made when something is handed over', () => {
@@ -45,29 +45,29 @@ describe('where a montage has got to', () => {
   })
 
   it('is to be rendered once there is an edit', () => {
-    expect(at(montage({ processed: true }), facts({ edit: true }))).toEqual({
+    expect(at(montage(), facts({ edit: true }))).toEqual({
       step: 'Rendered',
-      next: 'to render'
+      next: 'Rendered'
     })
   })
 
   it('is to be uploaded once the film is there', () => {
-    expect(at(montage({ processed: true }), facts({ edit: true, film: FILM }))).toEqual({
+    expect(at(montage(), facts({ edit: true, film: FILM }))).toEqual({
       step: 'Uploaded',
-      next: 'to upload'
+      next: 'Uploaded'
     })
   })
 
   it('is to be emailed once uploaded', () => {
-    const group = montage({ processed: true, uploaded: UPLOADED })
+    const group = montage({ uploaded: UPLOADED })
     expect(at(group, facts({ edit: true, film: FILM }))).toEqual({
       step: 'Emailed',
-      next: 'to email'
+      next: 'Emailed'
     })
   })
 
   it('has every step done once it was sent', () => {
-    const group = montage({ processed: true, uploaded: UPLOADED })
+    const group = montage({ uploaded: UPLOADED })
     expect(at(group, facts({ edit: true, film: FILM }), true)).toEqual({
       step: 'done',
       next: null
@@ -75,13 +75,13 @@ describe('where a montage has got to', () => {
   })
 
   it('counts a freed montage as having been through every step up to the upload', () => {
-    const group = montage({ processed: true, uploaded: UPLOADED, freed: { at: 1, bytes: 1 } })
-    expect(at(group)).toEqual({ step: 'Emailed', next: 'to email' })
+    const group = montage({ uploaded: UPLOADED, freed: { at: 1, bytes: 1 } })
+    expect(at(group)).toEqual({ step: 'Emailed', next: 'Emailed' })
   })
 })
 
 describe('a montage that is done', () => {
-  const kept = (over: Partial<ManifestGroup> = {}) => montage({ processed: true, done: 1, ...over })
+  const kept = (over: Partial<ManifestGroup> = {}) => montage({ done: 1, ...over })
 
   it('has no step to take next, whichever it has been through', () => {
     expect(at(kept())).toEqual({ step: 'done', next: null })
@@ -117,7 +117,7 @@ describe('where a passenger has got to', () => {
     })
     const behind = montageSteps({ group: montage({ id: 'g2' }), emailed: false })
 
-    expect(furthestBehind([ahead, behind])?.next?.todo).toBe('to edit')
+    expect(furthestBehind([ahead, behind])?.next).toBe('Edited')
   })
 
   it('has nowhere to be without a montage', () => {

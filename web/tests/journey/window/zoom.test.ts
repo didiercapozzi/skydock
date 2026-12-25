@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Page } from 'playwright'
+import { place } from '../steps'
 import { disabled, sees, useDesk, waitFor, windowDescribe } from './window-helpers'
 
 windowDescribe('how big the board is drawn in the window', () => {
@@ -47,6 +48,25 @@ windowDescribe('how big the board is drawn in the window', () => {
     const again = await desk.board()
     await sees(size(again), '70%')
     expect(desk.settings().zoom).toBe(70)
+    desk.silent()
+  })
+
+  test('says the size on the board too when it is changed in the window of a file', async () => {
+    const page = await desk.board()
+    desk.pointer('windowfocus', desk.windows().find((w) => w.width >= 1000)!.id)
+    desk.key('ctrl+0')
+    await sees(size(page), '100%')
+    await desk.click(page, place(page, /Sion/))
+    await desk.click(page, page.getByText(/DJI_20260905100000_0001_D\.MP4/).first(), 2)
+    await desk.preview()
+    const window = await waitFor('the window of the file', () =>
+      desk.windows().find((w) => Math.abs(w.width - 1360) <= 16)
+    )
+
+    desk.pointer('windowfocus', window.id)
+    desk.key('ctrl+equal')
+
+    await sees(size(page), '110%')
     desk.silent()
   })
 })

@@ -72,4 +72,13 @@ describe('where the work is kept', () => {
 
     expect(readSettings(configDir)).toEqual({})
   })
+
+  it('passes over a folder written wrong by hand, and keeps what else the settings hold', () => {
+    fs.writeFileSync(
+      path.join(configDir, 'settings.json'),
+      JSON.stringify({ outputDir: 12, zoom: 1.5 })
+    )
+
+    expect(readSettings(configDir)).toEqual({ zoom: 1.5 })
+  })
 })

@@ -1,7 +1,7 @@
 import { listNasFolder, listShareLinks, liveShareLinks, normalizeNasPath } from './nas'
 import type { NasSession } from './nas'
 import { lastSegment, parentOf } from './paths'
-import { findList, writeList } from './storageList'
+import { changeList, findList } from './storageList'
 import type { ListPlace } from './storageList'
 import {
   montageEntrySchema as entrySchema,
@@ -15,28 +15,26 @@ import { isVideoFile, mapWithLimit } from './utils'
 
 const INDEX_NAME = 'skydock-montages.json'
 
-const placesOf = (dir: string, earlier: string[]): ListPlace[] =>
-  [dir, ...earlier].map((at) => ({ dir: at, name: INDEX_NAME }))
+const placesOf = (dir: string, earlier: string[]): [ListPlace, ...ListPlace[]] => [
+  { dir, name: INDEX_NAME },
+  ...earlier.map((at) => ({ dir: at, name: INDEX_NAME }))
+]
 
 const empty = (): MontageIndex => ({ version: 1, montages: [] })
 
 const readMontageIndex = async (session: NasSession, dir: string, earlier: string[] = []) =>
   (await findList(session, placesOf(dir, earlier), indexSchema))?.list ?? empty()
 
-const updateMontageIndex = async (
+const updateMontageIndex = (
   session: NasSession,
   dir: string,
   change: (index: MontageIndex) => void,
   earlier: string[] = []
-) => {
-  const places = placesOf(dir, earlier)
-  const found = await findList(session, places, indexSchema)
-  const index = found?.list ?? empty()
-  change(index)
-  index.montages.sort((a, b) => b.uploadedAt - a.uploadedAt)
-  await writeList(session, places[0]!, index, indexSchema, found?.from)
-  return index
-}
+) =>
+  changeList(session, placesOf(dir, earlier), indexSchema, empty, (index) => {
+    change(index)
+    index.montages.sort((a, b) => b.uploadedAt - a.uploadedAt)
+  })
 
 const lostOnStorage = async (session: NasSession, montages: MontageEntry[]) => {
   const { hostname: host, sessionId: sid } = session
@@ -91,7 +89,7 @@ const entryOfMontage = (group: ManifestGroup, listDir?: string | null) => {
     videos: group.files.filter((f) => isVideoFile(f.path)).length,
     photos: group.files.filter((f) => !isVideoFile(f.path)).length,
     uploadedAt: record.at,
-    shareUrl: record.shareUrl ?? group.publish?.shareUrl,
+    shareUrl: record.shareUrl,
     film: record.film?.remotePath,
     photosZip: record.photos?.remotePath,
     backup:
@@ -110,9 +108,7 @@ const entryOfMontage = (group: ManifestGroup, listDir?: string | null) => {
         }
       : {}),
     ...(group.freed ? { freedAt: group.freed.at } : {}),
-    files: group.files.flatMap((f) =>
-      f.id ? [{ id: f.copyOf ?? f.id, filename: f.filename, mtime: f.mtime }] : []
-    )
+    files: group.files.map((f) => ({ id: f.copyOf ?? f.id, filename: f.filename, mtime: f.mtime }))
   }
   return { dir: listDir ?? parentOf(folder), entry }
 }

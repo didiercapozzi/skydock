@@ -1,6 +1,7 @@
-import { getOutputDir, loadManifestAsync, processingNow, messageOf } from '@skydock/scripts'
+import { t } from '@lingui/core/macro'
+import { getManifestPath, getOutputDir, jobsUnderWay, openBoard } from '@skydock/scripts'
 import { z } from 'zod'
-import { createValidatedFormAction } from '../../../packages/ui/forms/server'
+import { createValidatedFormAction, refuse } from '../../../packages/ui/forms/server'
 import {
   deleteFromCameras,
   listCameras,
@@ -26,81 +27,47 @@ const actionArgs = z.object({
   copyFiles: z.object({ mount: z.string(), paths: z.array(z.string()) }).optional()
 })
 
+const copyFrom = async (mount: string, only?: Set<string>) => {
+  if ((await copyAgain(getOutputDir(), mount, undefined, only)) === 0)
+    refuse(t`This camera is not plugged in any more.`)
+  return { copying: mount }
+}
+
 const action = createValidatedFormAction()({
   schema: actionArgs,
-  handler: async ({ data, errors }) => {
-    if (data.stop) {
-      if (!stopCameraCopy()) {
-        errors.addGlobalError('No camera is being copied.')
-        return errors.toResponse(422)
-      }
+  handler: async ({ data: { stop, remember, forget, auto, eject, copyFiles, copy, paths } }) => {
+    const outputDir = getOutputDir()
+    if (stop) {
+      if (!stopCameraCopy()) refuse(t`No camera is being copied.`)
       return { stopping: true }
     }
-    if (data.remember) {
-      await answerCamera(getOutputDir(), { remember: data.remember.key, ...data.remember })
-      return { remembered: data.remember.key }
+    if (remember) {
+      await answerCamera(outputDir, { remember: remember.key, ...remember })
+      return { remembered: remember.key }
     }
-    if (data.forget) {
-      await answerCamera(getOutputDir(), { forget: data.forget })
-      return { forgotten: data.forget }
+    if (forget) {
+      await answerCamera(outputDir, { forget })
+      return { forgotten: forget }
     }
-    if (data.auto) {
-      await answerCamera(getOutputDir(), { auto: data.auto })
-      return { auto: data.auto }
+    if (auto) {
+      await answerCamera(outputDir, { auto })
+      return { auto }
     }
-    if (data.eject) {
-      const done = await ejectCamera(data.eject)
-      if (!done.ok) {
-        errors.addGlobalError(done.reason)
-        return errors.toResponse(422)
-      }
-      return { ejected: data.eject }
+    if (eject) {
+      const done = await ejectCamera(eject)
+      if (!done.ok) refuse(done.reason)
+      return { ejected: eject }
     }
-    if (data.copyFiles) {
-      if (data.copyFiles.paths.length === 0) {
-        errors.addGlobalError('Nothing is picked to copy.')
-        return errors.toResponse(422)
-      }
-      if (
-        (await copyAgain(
-          getOutputDir(),
-          data.copyFiles.mount,
-          undefined,
-          new Set(data.copyFiles.paths)
-        )) === 0
-      ) {
-        errors.addGlobalError('This camera is not plugged in any more.')
-        return errors.toResponse(422)
-      }
-      return { copying: data.copyFiles.mount }
+    if (copyFiles) {
+      if (copyFiles.paths.length === 0) refuse(t`Nothing is picked to copy.`)
+      return copyFrom(copyFiles.mount, new Set(copyFiles.paths))
     }
-    if (data.copy) {
-      if ((await copyAgain(getOutputDir(), data.copy)) === 0) {
-        errors.addGlobalError('This camera is not plugged in any more.')
-        return errors.toResponse(422)
-      }
-      return { copying: data.copy }
-    }
-    if (processingNow()) {
-      errors.addGlobalError('Something is being processed — wait for it to finish.')
-      return errors.toResponse(422)
-    }
-    const manifest = await loadManifestAsync(`${getOutputDir()}/manifest.json`)
-    if (!manifest) {
-      errors.addGlobalError('Nothing has been scanned yet.')
-      return errors.toResponse(422)
-    }
-    try {
-      const deleted = await deleteFromCameras({
-        paths: data.paths ?? [],
-        manifest,
-        outputDir: getOutputDir()
-      })
-      return { deleted, cameras: await listCameras(getOutputDir()) }
-    } catch (e) {
-      errors.addGlobalError(messageOf(e))
-      return errors.toResponse(422)
-    }
+    if (copy) return copyFrom(copy)
+    if (jobsUnderWay('process').length > 0)
+      refuse(t`Something is being processed — wait for it to finish.`)
+    const manifest = await openBoard(getManifestPath(outputDir))
+    const deleted = await deleteFromCameras({ paths: paths ?? [], manifest, outputDir })
+    return { deleted, cameras: await listCameras(outputDir) }
   }
 })
 

@@ -4,6 +4,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { saveManifest } from '@skydock/scripts'
+import type { ManifestGroup } from '@skydock/scripts'
 import { loader } from '../../app/routes/api.edit'
 import { createTmpDir, routeArgs } from './fixtures'
 
@@ -30,13 +31,12 @@ const clip = () => {
   return file
 }
 
-const board = (over: Record<string, unknown> = {}) => {
-  const files = [
+const board = ({ files: given, ...over }: Partial<ManifestGroup> = {}) => {
+  const files = given ?? [
     { path: clip(), size: 1, mtime: 1_788_000_000, filename: 'GX010001.MP4', id: 'v1' }
   ]
   return saveManifest(path.join(dir, 'manifest.json'), {
     version: 1,
-    createdAt: '2026-09-06',
     files,
     groups: [
       {
@@ -110,7 +110,7 @@ describe('opening the film editor on a montage', () => {
     await board({
       files: [
         {
-          path: path.join(dir, 'original_files', 'GX010001.MP4'),
+          path: clip(),
           size: 1,
           mtime: 1_788_000_000,
           filename: 'GX010001.MP4',

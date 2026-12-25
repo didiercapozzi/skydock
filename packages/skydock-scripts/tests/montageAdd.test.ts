@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest'
+import { copiesOwed } from '../src/fileStatus'
 import { addToMontage, clipCandidates } from '../src/montageAdd'
 import type { Manifest, ManifestFile, ManifestGroup } from '../src/types'
 
@@ -35,12 +36,11 @@ const board = () => {
   const gone = file('gone', 1200, { freed: true })
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-01',
     files: [here, near, far, jumped, hers, dropped, gone],
     groups: [
-      group('luc', [here], { montageJump: true, passenger: luc, processed: true }),
+      group('luc', [here], { montageJump: true, passenger: luc }),
       group('yverdon', [jumped], { destination: 'Yverdon' }),
-      group('marie', [hers], { montageJump: true, passenger: marie, processed: true })
+      group('marie', [hers], { montageJump: true, passenger: marie })
     ],
     destinations: [{ name: 'Yverdon' }]
   }
@@ -101,7 +101,6 @@ describe('adding clips to a montage', () => {
     expect(keys.sort()).toEqual(['hers~1', 'jumped~1'])
     expect(manifest.groups[1]?.files.map((f) => f.id)).toEqual(['jumped'])
     expect(manifest.groups[2]?.files.map((f) => f.id)).toEqual(['hers'])
-    expect(manifest.groups[2]?.processed).toBe(true)
   })
 
   it('does not put the montage back to be processed', async () => {
@@ -109,7 +108,7 @@ describe('adding clips to a montage', () => {
 
     await addToMontage(manifest, 'luc', new Set(['near', 'jumped']))
 
-    expect(manifest.groups[0]?.processed).toBe(true)
+    expect(copiesOwed(manifest.groups[0]!.files)).toEqual([])
   })
 
   it('leaves a clip that is on the storage only, and says so', async () => {

@@ -1,148 +1,70 @@
-import { useCallback, useMemo } from 'react'
-import { useFetcher, useNavigation, useSearchParams, useSubmit } from 'react-router'
-import type z from 'zod'
+import { startTransition, useEffect, useRef, useState } from 'react'
+import { useFetcher, useNavigation, useSearchParams } from 'react-router'
+import type { SubmitTarget } from 'react-router'
+import type { z } from 'zod'
+import { paramsIn } from './create-safe-routing-engine'
 import type {
-  BaseRegister,
+  AnswerOf,
   PageOf,
+  Routes,
   SafeActionArgs,
   SafeHrefArgs
 } from './create-safe-routing-engine'
-import { useForm } from '../forms/context'
-import type { UseFormOptions } from '../forms/types'
 
-type EngineInstance<TRegister extends BaseRegister> = {
-  href: <const TPage extends PageOf<TRegister>>(args: SafeHrefArgs<TRegister, TPage>) => string
-}
+const createSafeRoutingHooks = <const TRoutes extends Routes>({
+  href
+}: {
+  href: <const TPage extends PageOf<TRoutes>>(args: SafeHrefArgs<TRoutes, TPage>) => string
+}) => {
+  const useSafeFetcher = <const TPage extends PageOf<TRoutes>>(url: TPage) => {
+    type Answer = AnswerOf<TRoutes, TPage>
+    const { data, state, submit } = useFetcher()
+    const [answered, setAnswered] = useState<{ tell: (answer: Answer) => void }>()
+    const turn = useRef<Promise<unknown>>(Promise.resolve())
+    const action = href({ url } as SafeHrefArgs<TRoutes, TPage>)
 
-type FetcherSubmitTarget = Parameters<ReturnType<typeof useFetcher>['submit']>[0]
+    useEffect(() => answered?.tell(data), [answered, data])
 
-type FetcherSubmitOptions = Parameters<ReturnType<typeof useFetcher>['submit']>[1]
-
-type SubmitTarget = Parameters<ReturnType<typeof useSubmit>>[0]
-type SubmitOptions = Parameters<ReturnType<typeof useSubmit>>[1]
-
-type SetSearchParamsOptions = Parameters<ReturnType<typeof useSearchParams>[1]>[1]
-
-const createSafeRoutingHooks = <const TRegister extends BaseRegister>(
-  engine: EngineInstance<TRegister>
-) => {
-  const useSafeFetcher = () => {
-    const fetcher = useFetcher()
-
-    const submit = <const TPage extends PageOf<TRegister>>(
-      args: SafeActionArgs<TRegister, TPage>,
-      options?: FetcherSubmitOptions
-    ) =>
-      fetcher.submit(args.actionArgs as FetcherSubmitTarget, {
-        method: 'post',
-        encType: 'application/json',
-        ...options,
-        action: engine.href(args)
+    const ask = (asked: SafeActionArgs<TRoutes, TPage>['actionArgs']) =>
+      new Promise<Answer>((tell) => {
+        void submit(asked as SubmitTarget, {
+          method: 'post',
+          encType: 'application/json',
+          action
+        }).then(() => startTransition(() => setAnswered({ tell })))
       })
 
-    const load = <const TPage extends PageOf<TRegister>>(args: SafeHrefArgs<TRegister, TPage>) =>
-      fetcher.load(engine.href(args))
-
     return {
-      ...fetcher,
-      load,
-      submit
+      busy: state !== 'idle',
+      submit: (asked: SafeActionArgs<TRoutes, TPage>['actionArgs']) => {
+        const answer = turn.current.then(() => ask(asked))
+        turn.current = answer
+        return answer
+      }
     }
   }
 
-  const useSafeSubmit = () => {
-    const submit = useSubmit()
+  const useSafeSearchParams = <TSchema extends z.ZodObject>(schema: TSchema) => {
+    const [current, setCurrent] = useSearchParams()
+    const { location } = useNavigation()
+    const searchParams = paramsIn(schema, location ? new URLSearchParams(location.search) : current)
 
-    return <const TPage extends PageOf<TRegister>>(
-      args: SafeActionArgs<TRegister, TPage>,
-      options?: SubmitOptions
+    const setSearchParams = (
+      values: Partial<z.input<TSchema>>,
+      options?: Parameters<typeof setCurrent>[1]
     ) =>
-      submit(args.actionArgs as SubmitTarget, {
-        method: 'post',
-        encType: 'application/json',
-        ...options,
-        action: engine.href(args)
-      })
+      setCurrent((before) => {
+        const next = new URLSearchParams(before)
+        const q = JSON.stringify({ ...searchParams, ...values })
+        if (q === '{}') next.delete('q')
+        else next.set('q', q)
+        return next
+      }, options)
+
+    return { searchParams, setSearchParams }
   }
 
-  const useSafeSearchParams = <Schema extends z.ZodObject<z.ZodRawShape>>(schema: Schema) => {
-    const [searchParams, setSearchParams] = useSearchParams()
-    const navigation = useNavigation()
-
-    const data = useMemo(() => {
-      const activeParams =
-        navigation.location !== undefined
-          ? new URLSearchParams(navigation.location.search)
-          : searchParams
-
-      const serialized = activeParams.get('q')
-
-      if (!serialized) {
-        return schema.parse({})
-      }
-
-      try {
-        return schema.parse(JSON.parse(serialized))
-      } catch {
-        return schema.parse({})
-      }
-    }, [navigation.location, schema, searchParams])
-
-    const setSafeParams = useCallback(
-      (
-        newValues:
-          | Partial<z.infer<Schema>>
-          | ((previous: z.infer<Schema>) => Partial<z.infer<Schema>>),
-        options?: SetSearchParamsOptions
-      ) => {
-        setSearchParams((previousParams) => {
-          const nextParams = new URLSearchParams(previousParams)
-          const resolvedValues = typeof newValues === 'function' ? newValues(data) : newValues
-          const mergedValues = {
-            ...data,
-            ...resolvedValues
-          }
-          const cleanValues = Object.fromEntries(
-            Object.entries(mergedValues).filter(
-              ([, value]) => value !== undefined && value !== null
-            )
-          )
-
-          if (Object.keys(cleanValues).length === 0) {
-            nextParams.delete('q')
-          } else {
-            nextParams.set('q', JSON.stringify(cleanValues))
-          }
-
-          return nextParams
-        }, options)
-      },
-      [data, setSearchParams]
-    )
-
-    return {
-      isPending: navigation.location !== undefined,
-      searchParams: data as z.infer<Schema>,
-      setSearchParams: setSafeParams
-    }
-  }
-
-  const useSafeForm = <
-    TSchema extends z.ZodObject<z.ZodRawShape>,
-    TPage extends PageOf<TRegister>
-  >({
-    page: _page,
-    ...options
-  }: UseFormOptions<TSchema> & {
-    readonly page: TPage
-  }) => useForm(options)
-
-  return {
-    useSafeFetcher,
-    useSafeForm,
-    useSafeSearchParams,
-    useSafeSubmit
-  }
+  return { useSafeFetcher, useSafeSearchParams }
 }
 
 export { createSafeRoutingHooks }

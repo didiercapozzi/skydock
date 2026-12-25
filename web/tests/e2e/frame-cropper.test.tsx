@@ -10,8 +10,10 @@ import type { FrameCrop } from '@skydock/scripts'
 
 const FRAME = { width: 1920, height: 1080 }
 
-const Harness = ({ ratio }: { ratio: number | null }) => {
-  const [crop, setCrop] = useState<FrameCrop>({ x: 0, y: 0, width: 1, height: 1 })
+const WHOLE = { x: 0, y: 0, width: 1, height: 1 }
+
+const Harness = ({ ratio, start = WHOLE }: { ratio: number | null; start?: FrameCrop }) => {
+  const [crop, setCrop] = useState<FrameCrop>(start)
   return createElement(
     'div',
     {
@@ -24,8 +26,31 @@ const Harness = ({ ratio }: { ratio: number | null }) => {
       { 'data-testid': 'shape' },
       ((crop.width * FRAME.width) / (crop.height * FRAME.height)).toFixed(3)
     ),
-    createElement('output', { 'data-testid': 'size' }, `${crop.width.toFixed(3)}`)
+    createElement('output', { 'data-testid': 'size' }, `${crop.width.toFixed(3)}`),
+    createElement(
+      'output',
+      { 'data-testid': 'kept' },
+      [crop.x, crop.y, crop.width, crop.height].map((n) => n.toFixed(2)).join(' ')
+    )
   )
+}
+
+const dragBy = async (what: string, from: { x: number; y: number }, steps: number[]) => {
+  const target = page.getByLabelText(what).element()
+  const box = target.getBoundingClientRect()
+  const at = (by: number) => ({
+    clientX: box.x + from.x + by * 640,
+    clientY: box.y + from.y + by * 360,
+    pointerId: 1,
+    bubbles: true
+  })
+  const tell = async (kind: string, by: number) => {
+    target.dispatchEvent(new PointerEvent(kind, at(by)))
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+  }
+  await tell('pointerdown', 0)
+  for (const by of steps) await tell('pointermove', by)
+  await tell('pointerup', steps.at(-1) ?? 0)
 }
 
 const dragCornerIn = async (corner: string, by: number) => {
@@ -68,6 +93,23 @@ describe('the rectangle that says what to keep', () => {
     ).toBeLessThan(1)
   })
 
+  test('moves by as much as it is dragged, wherever it was picked up', async () => {
+    const start = { x: 0.2, y: 0.2, width: 0.5, height: 0.5 }
+    await render(createElement(Harness, { ratio: null, start }))
+
+    await dragBy('Part of the picture to keep', { x: 12, y: 12 }, [0.05, 0.1])
+
+    await expect.element(page.getByTestId('kept')).toHaveTextContent('0.30 0.30 0.50 0.50')
+  })
+
+  test('keeps the opposite corner where it is when a corner is dragged past it', async () => {
+    const start = { x: 0.2, y: 0.2, width: 0.3, height: 0.3 }
+    await render(createElement(Harness, { ratio: null, start }))
+
+    await dragBy('Resize nw', { x: 3, y: 3 }, [0.2, 0.4, 0.5])
+
+    await expect.element(page.getByTestId('kept')).toHaveTextContent('0.50 0.50 0.20 0.20')
+  })
 })
 
 const CLIP = { path: '/o/GX01.MP4', size: 1, mtime: 1, filename: 'GX01.MP4', id: 'v1' }
@@ -86,15 +128,12 @@ const Drawer = ({ saved }: { saved?: FrameCrop | null }) => {
     onNext: () => {},
     cropStart: null,
     cropEnd: null,
-    zoom: 1,
     currentTime: 0,
     duration: 10,
     onSeek: () => {},
     onCropChange: () => {},
     onApply: () => {},
-    onZoomChange: () => {},
-    onDurationChange: () => {},
-    onVideoRef: () => {}
+    onDurationChange: () => {}
   })
 }
 

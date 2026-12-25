@@ -71,7 +71,7 @@ describe('a zip being made when the upload is cancelled', () => {
     fs.writeFileSync(clip, Buffer.alloc(64 * 1024 * 1024, 7))
     const zip = path.join(dir, 'rushes.zip')
 
-    const making = runUpload({ key: 'montage:g1', label: 'Luc Favre' }, () =>
+    const making = runUpload({ label: 'Luc Favre' }, () =>
       writeArchive(zip, [{ file: clip, name: 'GX01.MP4' }], { level: 9 })
     )
     await new Promise((resolve) => setTimeout(resolve, 20))

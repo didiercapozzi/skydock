@@ -1,8 +1,9 @@
 import {
+  cameraCopiedSchema,
   destinationSchema,
-  importOutcomeSchema,
   manifestFileSchema,
   manifestGroupSchema,
+  MOMENTS,
   sendPlanSchema
 } from '@skydock/scripts/client'
 import { z } from 'zod'
@@ -17,8 +18,6 @@ const actionArgs = z.object({
     /* the record changed outside this page: the board looks at it again, writing nothing */
     'look-at-board',
     'upload-group',
-    /* a page that came back while something was being uploaded waits here for it to finish */
-    'upload-wait',
     /* what is being uploaded, stopped */
     'cancel-upload',
     'cancel-render',
@@ -60,7 +59,7 @@ const actionArgs = z.object({
     'free-montage',
     /* what of a dropzone is proved on the storage, deleted from this machine */
     'free-dropzone',
-    /* files were just added from the computer: the board looks again, and says how it went */
+    /* files were just added, from the computer or off a camera: the board looks again */
     'imported',
     /* the passenger was emailed — or, taken back, was not — said on the storage's list */
     'mark-emailed',
@@ -99,27 +98,18 @@ const actionArgs = z.object({
   anchorEpoch: z.number().optional(),
   moment: z
     .object({
-      which: z.enum(['exit', 'opening', 'canopy', 'landing']),
+      which: z.enum(MOMENTS),
       seconds: z.number().min(0)
     })
     .optional(),
-  cameraCopied: z
-    .object({
-      camera: z.string(),
-      state: z.enum(['done', 'gone', 'failed', 'copying', 'stopped']),
-      copied: z.number(),
-      skipped: z.number(),
-      reason: z.string().optional()
-    })
-    .optional(),
+  cameraCopied: cameraCopiedSchema.optional(),
   resetWhat: z.enum(['times', 'everything']).optional(),
   name: z.string().optional(),
   plan: sendPlanSchema.optional(),
   emailed: z
     .object({ folder: z.string(), to: z.string().optional(), sent: z.boolean() })
     .optional(),
-  link: z.object({ folder: z.string(), make: z.boolean() }).optional(),
-  imported: importOutcomeSchema.optional()
+  link: z.object({ folder: z.string(), make: z.boolean() }).optional()
 })
 
 type ActionData = z.infer<typeof actionArgs>

@@ -1,46 +1,21 @@
-import * as path from 'node:path'
-import { fileStatus, outputKeyOf } from './fileStatus'
+import { fileStatus } from './fileStatus'
 import { freeablePlace } from './freeable'
-import { freedAmong, proofOf, removeFile, removeTree } from './freeMontage'
+import { markFreed, problemsOf, refuseUnproved, takeOffThisMachine } from './freeing'
+import { nowSeconds } from './lib/clock'
+import { idsOf } from './lib/words'
 import { inJob } from './live'
 import { statProcessedOutputs } from './manifest'
 import type { NasSession } from './nas'
-import { lastSegment } from './paths'
-import { getCutProxyDir } from './proxy'
 import { isNamedMontage } from './montageArtifacts'
-import type { Manifest, ManifestFile } from './types'
-
-type DropzoneFreeResult = {
-  groupIds: string[]
-  fileIds: string[]
-  bytes: number
-  at: number
-  kept: number
-}
+import type { Manifest } from './types'
 
 const freeableIn = async (manifest: Manifest, destination: string) => {
   const outputs = await statProcessedOutputs(manifest)
-  const inJumps = new Set(manifest.groups.flatMap((g) => g.files.map((f) => f.path)))
   return freeablePlace(
     manifest.groups.filter((g) => g.destination === destination && !isNamedMontage(g)),
-    manifest.files.filter((f) => f.destination === destination && !inJumps.has(f.path)),
-    (file) => fileStatus(file, { output: outputs[outputKeyOf(file)] }) === 'uploaded'
+    manifest.files.filter((f) => f.destination === destination),
+    (file) => fileStatus(file, { output: outputs[file.id] }) === 'uploaded'
   )
-}
-
-const proveOnStorage = async (
-  files: ManifestFile[],
-  session: NasSession,
-  step: (name: string) => void
-) => {
-  const problems: string[] = []
-  for (const file of files) {
-    const sent = file.uploaded!
-    step(lastSegment(sent.remotePath))
-    const problem = await proofOf(sent, session)
-    if (problem) problems.push(problem)
-  }
-  return problems
 }
 
 const freeDropzone = async ({
@@ -57,64 +32,16 @@ const freeDropzone = async ({
   const { jumps, files, kept } = await freeableIn(manifest, destination)
   if (files.length === 0)
     throw new Error(`Nothing of ${destination} is on the storage yet — upload it first.`)
-  return inJob(
-    { type: 'free-place', label: destination, total: files.length * 2 + 1 },
-    async (freeing) => {
-      const problems = await proveOnStorage(files, session, (name) => {
-        freeing.checking(name)
-        freeing.step()
-      })
-      if (problems.length > 0)
-        throw new Error(`Not freed, nothing was deleted: ${problems.join('; ')}.`)
-
-      const going = new Set(files.map((f) => f.id))
-      const originals = path.join(outputDir, 'original_files')
-      const proxies = path.join(outputDir, 'proxies')
-      const processed = path.join(outputDir, 'processed')
-      const heldElsewhere = (file: ManifestFile) =>
-        [...manifest.files, ...manifest.groups.flatMap((g) => g.files)].some(
-          (other) => other.path === file.path && !other.freed && !going.has(other.id)
-        )
-      let bytes = 0
-      const stayed = new Set<string>()
-      for (const file of files) {
-        freeing.working(file.filename)
-        bytes += await removeFile(processed, file.processed?.path)
-        if (heldElsewhere(file)) {
-          if (file.id) stayed.add(file.id)
-          freeing.step()
-          continue
-        }
-        bytes += await removeFile(originals, file.path)
-        if (file.proxy && file.proxy !== file.path) bytes += await removeFile(proxies, file.proxy)
-        freeing.step()
-      }
-      for (const jump of jumps)
-        bytes += await removeTree(proxies, getCutProxyDir(outputDir, jump.id))
-
-      const result = {
-        groupIds: jumps.map((g) => g.id),
-        fileIds: files.flatMap((f) => (f.id && !stayed.has(f.id) ? [f.id] : [])),
-        bytes,
-        at: Math.floor(Date.now() / 1000),
-        kept
-      }
-      markDropzoneFreed(manifest, result)
-      return result
-    }
-  )
+  const groupIds = idsOf(jumps)
+  const sent = files.flatMap(({ uploaded }) => uploaded ?? [])
+  const total = sent.length + files.length + 1
+  return inJob({ type: 'free-place', label: destination, total }, async (freeing) => {
+    refuseUnproved(await problemsOf(sent, session, freeing))
+    const gone = await takeOffThisMachine({ manifest, outputDir, files, groupIds, freeing })
+    const result = { ...gone, groupIds, kept, freed: { at: nowSeconds(), bytes: 0 } }
+    markFreed(manifest, result)
+    return result
+  })
 }
 
-const markDropzoneFreed = (manifest: Manifest, result: DropzoneFreeResult) => {
-  const ids = new Set(result.fileIds)
-  const jumps = new Set(result.groupIds)
-  const freed = freedAmong(ids)
-  manifest.files = manifest.files.map(freed)
-  manifest.groups = manifest.groups.map((g) =>
-    jumps.has(g.id)
-      ? { ...g, files: g.files.map(freed), freed: { at: result.at, bytes: 0 } }
-      : { ...g, files: g.files.map(freed) }
-  )
-}
-
-export { freeDropzone, markDropzoneFreed }
+export { freeDropzone }

@@ -1,6 +1,12 @@
 import { useSyncExternalStore } from 'react'
-import type { Job, LiveFile } from './useLiveProgress'
-import type { JobRow } from '@skydock/scripts'
+import { mergeRow } from '@skydock/scripts/client'
+import type { JobRow, LiveEvent } from '@skydock/scripts'
+
+type Heard<TKind extends LiveEvent['kind']> = Omit<Extract<LiveEvent, { kind: TKind }>, 'kind'>
+
+type Job = Omit<Heard<'job'>, 'row' | 'rows' | 'outcome'> & { rows: JobRow[] }
+type Cameras = Heard<'cameras'>
+type Disk = Heard<'disk'>
 
 type Slice<T> = {
   get: () => T
@@ -36,90 +42,95 @@ const slice = <T>(initial: T) => {
   return made
 }
 
-const NO_FILES: Record<string, LiveFile> = {}
-
-const liveFiles = slice(NO_FILES)
 const NO_JOBS: Record<string, Job> = {}
+const NO_ROWS: JobRow[] = []
+const NO_CAMERAS: Cameras = { mounted: [], known: [], prompts: [] }
+
 const liveJobs = slice(NO_JOBS)
+const liveCameras = slice(NO_CAMERAS)
+const liveDisk = slice<Disk | null>(null)
 
 const forgetLive = () => {
-  liveFiles.update(() => NO_FILES)
   liveJobs.update(() => NO_JOBS)
+  liveCameras.update(() => NO_CAMERAS)
+  liveDisk.update(() => null)
 }
 
-const liveKey = (work: LiveFile['work'], fileId: string) => `${work}:${fileId}`
-
-const SHOWN_FIRST: LiveFile['work'][] = ['process', 'moments', 'proxy']
-
-const useLiveFile = (id: string | undefined) =>
-  useSyncExternalStore(
-    liveFiles.subscribe,
-    () => {
-      if (!id) return undefined
-      const now = liveFiles.get()
-      for (const work of SHOWN_FIRST) {
-        const live = now[liveKey(work, id)]
-        if (live) return live
-      }
-      return undefined
-    },
-    () => undefined
+const forgetJobs = (those: (job: Job) => boolean) =>
+  liveJobs.update((jobs) =>
+    Object.fromEntries(Object.entries(jobs).filter(([, job]) => !those(job)))
   )
+const forgetJob = (id: string) => forgetJobs((job) => job.id === id)
+const forgetJobsOf = (type: Job['type']) => forgetJobs((job) => job.type === type)
 
-const useCameraLanded = () =>
-  useSyncExternalStore(
-    liveJobs.subscribe,
-    () => {
-      const copy = Object.values(liveJobs.get()).find((job) => job.type === 'camera-copy')
-      return copy ? `${copy.label}:${copy.done}` : ''
-    },
-    () => ''
-  )
+const takeLive = (event: LiveEvent) => {
+  if (event.kind === 'cameras') liveCameras.update(() => event)
+  if (event.kind === 'disk') liveDisk.update(() => event)
+  if (event.kind !== 'job') return
+  if (event.stage === 'done') return forgetJob(event.id)
+  const { kind: _kind, row, rows, outcome: _outcome, ...fields } = event
+  liveJobs.update((jobs) => {
+    const known = jobs[event.id]?.rows ?? NO_ROWS
+    return {
+      ...jobs,
+      [event.id]: { ...fields, rows: rows ?? (row ? mergeRow(known, row) : known) }
+    }
+  })
+}
 
-const useCameraCopying = () =>
-  useSyncExternalStore(
-    liveJobs.subscribe,
-    () => Object.values(liveJobs.get()).some((job) => job.type === 'camera-copy'),
-    () => false
-  )
+const useCameras = () =>
+  useSyncExternalStore(liveCameras.subscribe, liveCameras.get, () => NO_CAMERAS)
+
+const useDisk = () => useSyncExternalStore(liveDisk.subscribe, liveDisk.get, () => null)
 
 const useJobs = () =>
   Object.values(useSyncExternalStore(liveJobs.subscribe, liveJobs.get, () => NO_JOBS))
 
-const NO_ROWS: JobRow[] = []
+const useAmongJobs = <T>(find: (jobs: Job[]) => T) =>
+  useSyncExternalStore(
+    liveJobs.subscribe,
+    () => find(Object.values(liveJobs.get())),
+    () => find([])
+  )
+
+const useCameraCopying = () =>
+  useAmongJobs((jobs) => jobs.some(({ type }) => type === 'camera-copy'))
 
 const useJobRows = (type: Job['type']) =>
-  useSyncExternalStore(
-    liveJobs.subscribe,
-    () => Object.values(liveJobs.get()).find((job) => job.type === type)?.rows ?? NO_ROWS,
-    () => NO_ROWS
-  )
+  useAmongJobs((jobs) => jobs.find((job) => job.type === type)?.rows ?? NO_ROWS)
 
-const useJobRow = (type: Job['type'], key: string) =>
-  useSyncExternalStore(
-    liveJobs.subscribe,
-    () =>
-      Object.values(liveJobs.get())
-        .find((job) => job.type === type)
-        ?.rows.find((row) => row.key === key),
-    () => undefined
-  )
+const rowOf = (jobs: Job[], type?: Job['type'], key?: string) => {
+  const found = jobs
+    .filter((job) => job.type === type)
+    .flatMap(({ rows }) => rows.filter((row) => row.key === key))
+  return found.find(({ at }) => at === 'now') ?? found[0]
+}
 
-const forgetJobsOf = (type: Job['type']) =>
-  liveJobs.update((jobs) =>
-    Object.fromEntries(Object.entries(jobs).filter(([, job]) => job.type !== type))
+const useJobRow = (type?: Job['type'], key?: string) =>
+  useAmongJobs((jobs) => rowOf(jobs, type, key))
+
+const WORK_ON_A_FILE = ['process', 'moments', 'proxy'] as const
+
+const useWorkOn = (fileId?: string) => {
+  const work = useAmongJobs((jobs) =>
+    WORK_ON_A_FILE.find((type) => rowOf(jobs, type, fileId)?.at === 'now')
   )
+  const row = useJobRow(work, fileId)
+  return work && { work, part: row?.part ?? 0 }
+}
 
 export {
+  forgetJob,
   forgetJobsOf,
   forgetLive,
   liveJobs,
-  liveFiles,
-  liveKey,
+  takeLive,
   useCameraCopying,
-  useCameraLanded,
+  useCameras,
+  useDisk,
   useJobRow,
   useJobRows,
   useJobs,
-  useLiveFile
+  useWorkOn
 }
+export type { Cameras, Disk, Job }

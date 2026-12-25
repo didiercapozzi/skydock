@@ -1,60 +1,42 @@
-import { ensureNasSession, inJob, saveManifest, messageOf } from '@skydock/scripts'
-import { bringBack } from '../../../../packages/skydock-scripts/src/bringBack'
-import { boardAnswer } from '../../helpers/manifest'
-import { connectFirst } from './change'
+import { t } from '@lingui/core/macro'
+import { changeBoard, inJob } from '@skydock/scripts'
+import { bringBack, restored } from '../../../../packages/skydock-scripts/src/bringBack'
+import { catchUp } from '../../../../packages/skydock-scripts/src/catchUp'
+import { connectFirst, theFile } from './change'
 import type { Intent } from './change'
 
 /* One file fetched back off the storage, for footage this machine no longer holds: freeing deleted
    the original once the storage was proved to have it, and this is the way back (RULES, Freeing
    space). */
 
-const bringBackIntent: Intent = async ({
-  data,
-  manifest,
-  manifestPath,
-  outputDir,
-  refuse,
-  latest
-}) => {
-  const fileId = data.fileIds?.[0]
-  if (!fileId) return refuse('Nothing was asked for.')
-  const session = await ensureNasSession()
-  if (!session) return refuse(connectFirst())
-  try {
-    const { board, ...back } = await inJob(
-      {
-        type: 'bring',
-        label: '',
-        total: 1,
-        record: { kind: 'bring', outputDir, to: 'this machine' }
-      },
-      async (bringing) => {
-        const done = await bringBack({
-          manifest,
-          session,
-          fileId,
-          latest,
-          onStart: (name, size) => {
-            bringing.rows([{ key: fileId, name, size }])
-            bringing.row({ key: fileId, at: 'now', part: 0 })
-          },
-          onBytes: (landed, total) =>
-            bringing.row({
-              key: fileId,
-              at: 'now',
-              part: total > 0 ? Math.min(1, landed / total) : 0
-            })
-        })
-        bringing.row({ key: fileId, at: 'done', part: 1 })
-        bringing.step()
-        return done
-      }
-    )
-    await saveManifest(manifestPath, board)
-    return { ...(await boardAnswer(board)), broughtBack: back }
-  } catch (e) {
-    return refuse(messageOf(e))
-  }
+const bringBackIntent: Intent = async (asked) => {
+  const { manifest, manifestPath, outputDir } = asked
+  const { id: key } = theFile(asked, t`Nothing was asked for.`)
+  const session = await connectFirst()
+  const { found, ...back } = await inJob(
+    {
+      type: 'bring',
+      label: '',
+      record: { kind: 'bring', outputDir }
+    },
+    async (bringing) => {
+      const fetched = await bringBack({
+        manifest,
+        session,
+        fileId: key,
+        onStart: (name, size) => bringing.rows([{ key, name, size, at: 'now', part: 0 }]),
+        onBytes: (landed, total) =>
+          bringing.row({ key, at: 'now', part: total > 0 ? Math.min(1, landed / total) : 0 })
+      })
+      bringing.row({ key, at: 'done', part: 1 })
+      return fetched
+    }
+  )
+  await changeBoard(manifestPath, (saved) => {
+    restored(saved, key, found)
+  })
+  void catchUp(outputDir)
+  return { broughtBack: back }
 }
 
 export { bringBackIntent }

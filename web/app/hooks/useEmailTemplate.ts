@@ -19,8 +19,6 @@ const templateIn = (lang: EmailLanguage) =>
 
 const TEMPLATES = { fr: templateIn('fr'), en: templateIn('en'), de: templateIn('de') }
 
-const readEmailTemplate = (lang: EmailLanguage) => TEMPLATES[lang].read()
-
 const setEmailTemplate = (lang: EmailLanguage, written: EmailTemplate) =>
   TEMPLATES[lang].set(written)
 
@@ -29,4 +27,4 @@ const useEmailTemplate = (lang: EmailLanguage) => {
   return all[lang]
 }
 
-export { readEmailTemplate, setEmailTemplate, useEmailTemplate }
+export { setEmailTemplate, useEmailTemplate }

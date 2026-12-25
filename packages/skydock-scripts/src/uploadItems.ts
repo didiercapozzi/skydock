@@ -1,11 +1,8 @@
 import { link, mkdir, copyFile, rm } from 'node:fs/promises'
 import * as path from 'node:path'
 import { PHOTO_LEVEL, VIDEO_LEVEL, writeArchive } from './archive'
-import type { ArchiveProgress } from './archive'
-import type { CheckProgress, PlanProgress, UploadProgress } from './publish'
+import type { RunningJob } from './live'
 import type { NasSession } from './nas'
-import { originsOf } from './originEntry'
-import { placeFolders } from './originIndex'
 import { folderFor, stemFor } from './sendNames'
 import { sendFiles } from './sending'
 import type { SendItem } from './sending'
@@ -13,13 +10,6 @@ import type { Manifest, ManifestFile, SendPlan } from './types'
 import { destBaseOf, uploadTargets } from './upload'
 import type { UploadTarget } from './upload'
 import { stopIfUploadCancelled } from './uploading'
-
-type Reports = {
-  onArchive?: (progress: ArchiveProgress & { name: string }) => void
-  onProgress?: (progress: UploadProgress & { groupIds: string[] }) => void
-  onCheck?: (progress: CheckProgress) => void
-  onPlan?: (plan: PlanProgress) => void
-}
 
 const linkInto = async (file: string, to: string) => {
   await mkdir(path.dirname(to), { recursive: true })
@@ -39,10 +29,7 @@ const sendPlanned = async ({
   label,
   groupIds,
   shares,
-  onArchive,
-  onProgress,
-  onCheck,
-  onPlan
+  sending
 }: {
   items: SendItem[]
   plan: SendPlan
@@ -54,7 +41,8 @@ const sendPlanned = async ({
   label: string
   groupIds: string[]
   shares: (here: SendItem[]) => boolean
-} & Reports) => {
+  sending?: RunningJob
+}) => {
   const destinations = [...new Set(items.flatMap((item) => plan.placed[item.key] ?? []))]
   const remoteOf = new Map<string, string>()
   for (const destination of destinations) {
@@ -64,14 +52,22 @@ const sendPlanned = async ({
   }
 
   await mkdir(workDir, { recursive: true })
+  const zips = items.filter(({ zip }) => zip)
+  sending?.rows(zips.map(({ name, size }) => ({ key: name, name, size })))
   const built = new Map<string, string[]>()
   for (const item of items) {
     stopIfUploadCancelled()
     if (item.zip) {
-      const zip = await writeArchive(path.join(workDir, item.name), item.entries, {
+      const { name } = item
+      const zipping = (part: number) =>
+        sending?.row({ key: name, at: 'now', phase: 'zipping', part })
+      sending?.phase('archiving', name)
+      zipping(0)
+      const zip = await writeArchive(path.join(workDir, name), item.entries, {
         level: item.holds.every((part) => part === 'photos') ? PHOTO_LEVEL : VIDEO_LEVEL,
-        onProgress: (progress) => onArchive?.({ ...progress, name: item.name })
+        onPart: zipping
       })
+      sending?.row({ key: name, at: 'done', phase: 'zipped', part: undefined })
       built.set(item.key, zip ? [zip] : [])
     } else
       built.set(
@@ -104,15 +100,7 @@ const sendPlanned = async ({
     })
   })
 
-  const result = await uploadTargets({
-    session,
-    targets,
-    origins: originsOf(manifest),
-    folders: placeFolders(manifest),
-    onProgress,
-    onCheck,
-    onPlan
-  })
+  const result = await uploadTargets({ session, targets, manifest, sending })
   return { result, built, remoteOf }
 }
 
@@ -123,7 +111,7 @@ const uploadFiles = async ({
   name,
   session,
   plan,
-  ...reports
+  sending
 }: {
   outputDir: string
   manifest: Manifest
@@ -131,7 +119,8 @@ const uploadFiles = async ({
   name: string
   session: NasSession
   plan: SendPlan
-} & Reports) => {
+  sending?: RunningJob
+}) => {
   const all = await sendFiles(files, stemFor(name, files), plan.zips)
   if (all.length === 0) throw new Error('None of these files is on this machine any more.')
   const items = all.filter((item) => (plan.placed[item.key] ?? []).length > 0)
@@ -148,10 +137,9 @@ const uploadFiles = async ({
     label: name,
     groupIds: [],
     shares: () => false,
-    ...reports
+    sending
   })
   return result
 }
 
 export { sendPlanned, uploadFiles }
-export type { Reports }

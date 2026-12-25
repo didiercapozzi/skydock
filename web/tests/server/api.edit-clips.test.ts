@@ -2,7 +2,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadManifestAsync, saveManifest } from '@skydock/scripts'
+import { copiesOwed, loadManifestAsync, saveManifest } from '@skydock/scripts'
 import { action, loader } from '../../app/routes/api.edit-clips'
 import { createTmpDir, routeArgs } from './fixtures'
 
@@ -38,14 +38,12 @@ const montage = (over: Record<string, unknown> = {}) => ({
   files: [file('held')],
   montageJump: true,
   passenger: { firstname: 'Luc', lastname: 'Favre' },
-  processed: true,
   ...over
 })
 
 const board = (group = montage()) =>
   saveManifest(path.join(dir, 'manifest.json'), {
     version: 1,
-    createdAt: '2026-09-06',
     files: [file('held'), file('loose'), file('gone', { freed: true })],
     groups: [group],
     destinations: []
@@ -113,7 +111,7 @@ describe('putting clips in a film', () => {
     expect(said).toMatchObject({ ok: true, added: 1 })
     const after = (await loadManifestAsync(path.join(dir, 'manifest.json')))!
     expect(after.groups[0]?.files.map((f) => f.id)).toEqual(['held', 'loose'])
-    expect(after.groups[0]?.processed).toBe(true)
+    expect(copiesOwed(after.groups[0]!.files)).toEqual([])
     expect(processing).not.toHaveBeenCalled()
   })
 

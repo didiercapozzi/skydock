@@ -6,6 +6,9 @@ const covers: Record<string, string[]> = {
     'works from another folder chosen under Settings, leaves the folder behind as it was, and can go back to it',
     'asks before another folder, or the close button, cuts off processing writing into this one'
   ],
+  'A work folder that cannot be reached': [
+    'says so when it opens, and works in another folder chosen instead'
+  ],
   'A whole folder can be dropped': [
     'takes in every video and photo inside a folder let go over the board, however deep, and leaves the notes and bookkeeping where they are'
   ],

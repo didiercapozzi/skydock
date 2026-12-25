@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { Readable } from 'node:stream'
+import { copiesOwed } from '../src/fileStatus'
 import { importFile } from '../src/importFile'
 import { loadManifestAsync, saveManifest } from '../src/manifest'
 import type { ImportTarget } from '../src/importFile'
@@ -18,7 +19,6 @@ const manifestPath = () => path.join(outputDir, 'manifest.json')
 const setup = async (extra: Partial<Manifest> = {}) => {
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-01',
     files: [],
     groups: [
       {
@@ -27,7 +27,6 @@ const setup = async (extra: Partial<Manifest> = {}) => {
         day: '01.08.2026',
         montageJump: true,
         passenger: { firstname: 'Luc', lastname: 'Favre' },
-        processed: true,
         files: []
       }
     ],
@@ -85,8 +84,8 @@ describe('adding a file from the computer', () => {
     expect(fs.readFileSync(dest, 'utf-8')).toBe('photo')
     const after = (await loadManifestAsync(manifestPath()))!
     expect(after.groups[0]?.files.map((f) => f.filename)).toEqual(['IMG_0042.JPG'])
-    expect(after.groups[0]?.processed).toBeUndefined()
     expect(after.files[0]).toMatchObject({ path: dest, size: 5 })
+    expect(after.files[0]?.processed).toBeUndefined()
   })
 
   it('stops copying when told to, and leaves no file and no half of one behind', async () => {
@@ -192,7 +191,6 @@ describe('adding a file from the computer', () => {
     const after = (await loadManifestAsync(manifestPath()))!
     expect(fs.readFileSync(held.path, 'utf8')).toBe('same')
     expect(after.groups.find((g) => g.id === 'g1')?.freed).toEqual({ at: 1, bytes: 4 })
-    expect(after.groups.find((g) => g.id === 'g1')?.freedBefore).toBeUndefined()
   })
 
   it('says so, and changes nothing, when it is already exactly there', async () => {
@@ -273,11 +271,11 @@ describe('adding a file from the computer to a montage that is prepared', () => 
   it('joins it without putting the montage back to be processed', async () => {
     await setup()
 
-    const answer = await add('GX010003.MP4', 'video', { kind: 'montage', groupId: 'g1' })
+    const answer = await add('GX010003.MP4', 'video', { kind: 'group', groupId: 'g1' })
 
     const after = (await loadManifestAsync(manifestPath()))!
-    expect(after.groups[0]?.processed).toBe(true)
     expect(after.groups[0]?.files.map((f) => f.filename)).toEqual(['GX010003.MP4'])
+    expect(copiesOwed(after.files)).toEqual([])
     expect(answer).toMatchObject({ outcome: 'added' })
   })
 
@@ -286,7 +284,7 @@ describe('adding a file from the computer to a montage that is prepared', () => 
     const first = await add('GX010003.MP4', 'video', { kind: 'group', groupId: 'g2' })
     expect(first.outcome).toBe('added')
 
-    const answer = await add('GX010003.MP4', 'video', { kind: 'montage', groupId: 'g1' })
+    const answer = await add('GX010003.MP4', 'video', { kind: 'group', groupId: 'g1' })
 
     const after = (await loadManifestAsync(manifestPath()))!
     expect(answer.outcome).toBe('copied')

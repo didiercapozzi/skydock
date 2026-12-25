@@ -2,7 +2,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { reclusterGroups } from '../src/clustering'
+import { groupNewFiles } from '../src/clustering'
 import { loadManifestAsync, saveManifest } from '../src/manifest'
 import { moveFiles } from '../src/moveFiles'
 import type { Manifest, ManifestFile } from '../src/types'
@@ -20,7 +20,6 @@ const file = (id: string, mtime: number): ManifestFile => ({
 
 const unsorted = (): Manifest => ({
   version: 1,
-  createdAt: 'x',
   files: [file('a', AT), file('b', AT + 60), file('c', AT + 120)],
   groups: []
 })
@@ -99,32 +98,18 @@ describe('a jump keeps its name', () => {
     expect(loaded?.groups.map((g) => g.name)).toEqual(['Sunset load'])
   })
 
-  it('through a scan', async () => {
+  it('through a scan that brings more of it, and one that brings another jump', async () => {
     const manifest = unsorted()
     await moveFiles(manifest, new Set(['a', 'b', 'c']), { newGroup: true, name: 'Sunset load' })
+    const found = [file('d', AT + 180), file('e', AT + 7200), file('f', AT + 7260)]
+    manifest.files.push(...found)
 
-    reclusterGroups(manifest)
+    groupNewFiles(manifest, found)
 
-    expect(manifest.groups.map((g) => g.name)).toEqual(['Sunset load'])
-  })
-
-  it('on only one half when a scan splits it in two', async () => {
-    const manifest: Manifest = {
-      version: 1,
-      createdAt: 'x',
-      files: [file('a', AT), file('b', AT + 60), file('c', AT + 7200), file('d', AT + 7260)],
-      groups: []
-    }
-    await moveFiles(manifest, new Set(['a', 'b', 'c', 'd']), {
-      newGroup: true,
-      name: 'Sunset load'
-    })
-    const id = made(manifest).id
-
-    reclusterGroups(manifest)
-
-    expect(manifest.groups).toHaveLength(2)
-    expect(manifest.groups.find((g) => g.id === id)?.name).toBe('Sunset load')
-    expect(manifest.groups.find((g) => g.id !== id)?.name).toBeUndefined()
+    expect(manifest.groups.map((g) => g.files.map((f) => f.id))).toEqual([
+      ['a', 'b', 'c', 'd'],
+      ['e', 'f']
+    ])
+    expect(manifest.groups.map((g) => g.name)).toEqual(['Sunset load', undefined])
   })
 })

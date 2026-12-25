@@ -35,8 +35,7 @@ const board = (): Manifest => {
   const y2 = original('y2.MP4', 20_060)
   return {
     version: 1,
-    createdAt: 'x',
-    files: [a, b, far, y1, y2].map((f) => ({ ...f })),
+    files: [a, b, far, y1, y2],
     groups: [
       {
         id: 'group_1',

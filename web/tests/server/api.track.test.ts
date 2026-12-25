@@ -46,6 +46,16 @@ describe('a clip asked what it measured', () => {
     expect(body.track).toBeNull()
   })
 
+  test('is not found outside the work folder', async () => {
+    const outside = `${OUTPUT}-outside.mp4`
+    fs.copyFileSync(path.join(OUTPUT, PLAIN), outside)
+
+    const answer = await loader({ params: { '*': `../${path.basename(outside)}` } })
+
+    fs.rmSync(outside)
+    expect(answer.status).toBe(404)
+  })
+
   test('is not found when there is no such clip', async () => {
     const answer = await loader({ params: { '*': 'original_files/never-was.mp4' } })
     expect(answer.status).toBe(404)

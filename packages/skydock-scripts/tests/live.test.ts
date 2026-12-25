@@ -2,7 +2,7 @@
 import { describe, it, expect, afterAll, beforeEach } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { following, job, publish, subscribe } from '../src/live'
+import { job, publish, subscribe } from '../src/live'
 import type { LiveEvent } from '../src/live'
 import { runWatched } from '../src/tools'
 import { createTmpDir } from './fixtures'
@@ -58,29 +58,32 @@ describe('what is happening to the files, said as it happens', () => {
 
   it('says a file began, each step forward, and how it ended', () => {
     const stop = listen()
-    const live = following('process', 'a')
-    live.at(40)
-    live.at(40)
-    live.at(30)
-    live.at(75)
-    live.done(true)
+    const live = job({ type: 'process', label: '' })
+    for (const part of [0, 0.4, 0.4, 0.3, 0.75]) live.row({ key: 'a', at: 'now', part })
+    live.row({ key: 'a', at: 'done' })
     stop()
 
-    expect(heard).toEqual([
-      { kind: 'file', work: 'process', fileId: 'a', percent: 0 },
-      { kind: 'file', work: 'process', fileId: 'a', percent: 40 },
-      { kind: 'file', work: 'process', fileId: 'a', percent: 75 },
-      { kind: 'file-done', work: 'process', fileId: 'a', ok: true }
+    const said = heard.flatMap((event) => (event.kind === 'job' && event.row ? [event.row] : []))
+    expect(said).toEqual([
+      { key: 'a', at: 'now', part: 0 },
+      { key: 'a', at: 'now', part: 0.4 },
+      { key: 'a', at: 'now', part: 0.75 },
+      { key: 'a', at: 'done' }
     ])
   })
 
   it('tells whoever starts listening what is already under way, and nothing that has ended', () => {
-    following('process', 'ended').done(true)
-    following('proxy', 'running').at(60)
+    job({ type: 'process', label: 'ended' }).finish()
+    job({ type: 'proxy', label: '' }).row({ key: 'running', at: 'now', part: 0.6 })
 
     listen()
 
-    expect(heard).toEqual([{ kind: 'file', work: 'proxy', fileId: 'running', percent: 60 }])
+    expect(heard).toHaveLength(1)
+    expect(heard[0]).toMatchObject({
+      kind: 'job',
+      type: 'proxy',
+      rows: [{ key: 'running', at: 'now', part: 0.6 }]
+    })
   })
 
   it('tells a late listener the task under way, with how every row so far went', () => {
@@ -118,7 +121,7 @@ describe('what is happening to the files, said as it happens', () => {
   it('stops telling whoever stopped listening', () => {
     const stop = listen()
     stop()
-    publish({ kind: 'file', work: 'proxy', fileId: 'a', percent: 10 })
+    publish({ kind: 'moments', fileId: 'a', moments: null })
     expect(heard).toEqual([])
   })
 })

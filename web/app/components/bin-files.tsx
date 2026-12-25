@@ -1,16 +1,15 @@
 import { plural, t } from '@lingui/core/macro'
 import { useState } from 'react'
 import { binAnswerSchema } from '../../../packages/skydock-scripts/src/binEntry'
-import type { BinBatch } from '../../../packages/skydock-scripts/src/binEntry'
-import { isVideoFile } from '@skydock/scripts/client'
+import type { BinAnswer, BinBatch } from '../../../packages/skydock-scripts/src/binEntry'
+import { routingEngine } from '../helpers/routing'
 import { usePicked } from '../hooks/usePicked'
 import { useLoaded } from '../hooks/useLoaded'
 import { Go } from './buttons'
-import { Empty, Looking, Problem } from './blurbs'
-import { FileGroup, FileRow, Thumb } from './file-row'
-import { Icon } from './icons'
+import { Aside, Empty, Looking, Problem } from './blurbs'
+import { FileGroup, FileRow, FileThumb, pickLabel } from './file-row'
 import { Spacer } from './modal'
-import { dateLabel, formatSize, getThumbUrl, hhmm } from './utils'
+import { dateLabel, formatSize, hhmm } from './utils'
 
 const fromWhere = (batch: BinBatch) => {
   const camera = batch.camera
@@ -31,29 +30,35 @@ const fromWhere = (batch: BinBatch) => {
           : batch.folder
 }
 
-const pickLabel = (name: string) => t`Pick ${name}`
-
 const BinFiles = ({
   stamp,
+  query = '',
   bringing,
   onBringBack
 }: {
   stamp: unknown
+  query?: string
   bringing: boolean
   onBringBack: (paths: string[]) => void
 }) => {
   const { picked, setPicked, toggle } = usePicked()
-  const [asked, setAsked] = useState<Set<string>>(new Set())
-
-  const { data: answered, problem } = useLoaded('/api/bin', binAnswerSchema, {
+  const { data: answered, problem } = useLoaded({
+    load: () => routingEngine.loader({ url: '/api/bin' }),
+    schema: binAnswerSchema,
     failed: t`What is in the bin could not be read.`,
-    skip: bringing,
-    deps: [stamp],
-    onData: () => setAsked(new Set())
+    stamp,
+    paused: bringing
   })
-
+  const [asked, setAsked] = useState<{ among: BinAnswer; paths: string[] }>()
+  const leaving = asked && asked.among === answered ? asked.paths : []
+  const needle = query.trim().toLowerCase()
   const batches = (answered?.batches ?? [])
-    .map((batch) => ({ ...batch, files: batch.files.filter((f) => !asked.has(f.path)) }))
+    .map((batch) => ({
+      ...batch,
+      files: batch.files.filter(
+        ({ path, name }) => !leaving.includes(path) && name.toLowerCase().includes(needle)
+      )
+    }))
     .filter((batch) => batch.files.length > 0)
   const files = batches.flatMap((b) => b.files)
   const chosen = files.filter((f) => picked.has(f.path))
@@ -84,7 +89,7 @@ const BinFiles = ({
           onClick={() => {
             const paths = chosen.map((f) => f.path)
             onBringBack(paths)
-            setAsked(new Set([...asked, ...paths]))
+            if (answered) setAsked({ among: answered, paths: [...leaving, ...paths] })
             setPicked(new Set())
           }}>
           {bringing
@@ -95,23 +100,18 @@ const BinFiles = ({
         </Go>
       </div>
       {answered && (
-        <p className='m-0 flex items-center gap-2.5 rounded-corner bg-well px-3 py-2 text-body font-medium text-ink-2'>
-          <Icon
-            name='bin'
-            size={14}
-            className='text-ink-3'
-          />
+        <Aside icon='bin'>
           <span className='min-w-0'>
             {t`SkyDock never empties the bin. To delete these files for good, remove them yourself from`}{' '}
             <code className='font-mono text-small break-all text-ink'>{answered.dir}</code>
           </span>
-        </p>
+        </Aside>
       )}
       {problem && <Problem>{problem}</Problem>}
       {answered === null && !problem ? (
         <Looking>{t`Looking in the bin…`}</Looking>
       ) : answered && batches.length === 0 ? (
-        <Empty>{t`The bin is empty.`}</Empty>
+        <Empty>{needle ? t`Nothing here matches that.` : t`The bin is empty.`}</Empty>
       ) : (
         batches.map((batch) => (
           <FileGroup
@@ -124,7 +124,7 @@ const BinFiles = ({
                 onClick={() => toggle(file.path)}
                 picked={picked.has(file.path)}
                 pick={{ label: pickLabel(file.name), onPick: () => toggle(file.path) }}
-                picture={<Thumb src={getThumbUrl(file.path, isVideoFile(file.path) ? 1 : 0, 64)} />}
+                picture={<FileThumb path={file.path} />}
                 name={file.name}
                 meta={
                   <span className='tabular-nums'>

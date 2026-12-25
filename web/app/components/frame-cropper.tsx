@@ -1,7 +1,9 @@
 import { t } from '@lingui/core/macro'
-import { containCrop, fitRatio, withRatio } from '@skydock/scripts/client'
+import { containCrop, withRatio } from '@skydock/scripts/client'
 import type { FrameCrop } from '@skydock/scripts'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
+import { followPointer } from '../helpers/pointer'
+import { clamp } from '../helpers/zoomView'
 
 type Handle = 'nw' | 'ne' | 'sw' | 'se' | 'move'
 
@@ -38,12 +40,12 @@ const resized = (
   const width = Math.abs(at.x - anchor.x)
   const height = Math.abs(at.y - anchor.y)
   const shaped = ratio
-    ? withRatio({ ...crop, width, height }, ratio, frame.width, frame.height, 'width')
+    ? withRatio({ ...crop, width, height }, ratio, frame.width, frame.height)
     : { ...crop, width, height }
   return containCrop({
     ...shaped,
-    x: Math.min(anchor.x, at.x) === anchor.x ? anchor.x : anchor.x - shaped.width,
-    y: Math.min(anchor.y, at.y) === anchor.y ? anchor.y : anchor.y - shaped.height
+    x: at.x < anchor.x ? anchor.x - shaped.width : anchor.x,
+    y: at.y < anchor.y ? anchor.y - shaped.height : anchor.y
   })
 }
 
@@ -56,58 +58,36 @@ const FrameCropper = ({
   crop: FrameCrop
   ratio: number | null
   frame: { width: number; height: number }
-  onChange: (crop: FrameCrop) => void
+  onChange?: (crop: FrameCrop) => void
 }) => {
   const box = useRef<HTMLDivElement>(null)
-  const [dragging, setDragging] = useState<Handle | null>(null)
 
-  const at = (e: React.PointerEvent) => {
+  const grab = (handle: Handle) => (e: React.PointerEvent) => {
     const rect = box.current?.getBoundingClientRect()
-    if (!rect || rect.width === 0) return null
-    return {
-      x: Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)),
-      y: Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height))
-    }
-  }
-
-  const start = (handle: Handle) => (e: React.PointerEvent) => {
+    if (!onChange || !rect?.width) return
     e.preventDefault()
     e.stopPropagation()
-    e.currentTarget.setPointerCapture?.(e.pointerId)
-    setDragging(handle)
+    const placeOf = ({ clientX, clientY }: { clientX: number; clientY: number }) => ({
+      x: clamp((clientX - rect.left) / rect.width, 0, 1),
+      y: clamp((clientY - rect.top) / rect.height, 0, 1)
+    })
+    const from = placeOf(e)
+    followPointer(e, (event) => {
+      const at = placeOf(event)
+      const moved = { ...crop, x: crop.x + at.x - from.x, y: crop.y + at.y - from.y }
+      onChange(handle === 'move' ? containCrop(moved) : resized(crop, handle, at, ratio, frame))
+    })
   }
-
-  const move = (e: React.PointerEvent) => {
-    if (!dragging) return
-    const point = at(e)
-    if (!point) return
-    if (dragging === 'move') {
-      onChange(
-        containCrop({
-          ...crop,
-          x: point.x - crop.width / 2,
-          y: point.y - crop.height / 2
-        })
-      )
-      return
-    }
-    onChange(resized(crop, dragging, point, ratio, frame))
-  }
-
-  const end = () => setDragging(null)
 
   return (
     <div
       ref={box}
-      onPointerMove={move}
-      onPointerUp={end}
-      onPointerCancel={end}
-      className='absolute inset-0 touch-none select-none'>
+      className={`absolute inset-0 touch-none select-none ${onChange ? '' : 'pointer-events-none'}`}>
       <div className='pointer-events-none absolute inset-0 bg-veil/55' />
       <div
         role='presentation'
         aria-label={t`Part of the picture to keep`}
-        onPointerDown={start('move')}
+        onPointerDown={grab('move')}
         style={{
           left: `${crop.x * 100}%`,
           top: `${crop.y * 100}%`,
@@ -116,18 +96,19 @@ const FrameCropper = ({
         }}
         className='absolute cursor-move rounded-corner border-2 border-white'>
         <div className='absolute inset-0 rounded-corner bg-transparent backdrop-brightness-[1.8]' />
-        {HANDLES.map(({ corner, style }) => (
-          <span
-            key={corner}
-            role='presentation'
-            aria-label={t`Resize ${corner}`}
-            onPointerDown={start(corner)}
-            className={`absolute h-2.5 w-2.5 rounded-corner bg-white shadow-ring-stage ${style}`}
-          />
-        ))}
+        {onChange &&
+          HANDLES.map(({ corner, style }) => (
+            <span
+              key={corner}
+              role='presentation'
+              aria-label={t`Resize ${corner}`}
+              onPointerDown={grab(corner)}
+              className={`absolute h-2.5 w-2.5 rounded-corner bg-white shadow-ring-stage ${style}`}
+            />
+          ))}
       </div>
     </div>
   )
 }
 
-export { fitRatio, FrameCropper }
+export { FrameCropper }

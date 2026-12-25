@@ -5,7 +5,7 @@ import { identities } from './e-helpers'
 import { harness } from './harness'
 import { storageOf, uploadsAsked } from './f-helpers'
 import { recordedUploads } from './record'
-import { connectStorage, folders, openPlace, pickInDialog, uploadButton } from './steps'
+import { connectStorage, folders, openFresh, openPlace, pickInDialog, uploadButton } from './steps'
 
 const fake = storageOf()
 const j = harness({ name: 'e-again', state: 'processed' })
@@ -76,7 +76,7 @@ describe('a destination whose first day is on the storage and whose second day i
 
   test('files the second jump into it, and says plainly that two files need processing', async () => {
     const sion = folders(j.page).getByRole('link', { name: /Sion/ })
-    await openPlace(j.page, /Fresh files/)
+    await openFresh(j.page)
     await j.page.getByText('Jump 1', { exact: true }).dragTo(sion)
     await openPlace(j.page, 'Sion')
     await j.page.getByRole('heading', { name: '2 files need processing' }).waitFor()

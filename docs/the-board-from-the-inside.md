@@ -63,7 +63,7 @@ Everything goes back one step at a time, and only a loose file in Fresh files �
 
 ```mermaid
 flowchart LR
-  pax[a montage] -->|reset-montage| before[back to just named]
+  pax[a montage] -->|reset-montage| before[back to before processing]
   pax -->|delete-montage| loose[loose in Fresh files]
   jump[a jump] -->|delete-jump| loose
   filed[a filed file] -->|move-files| loose
@@ -72,8 +72,8 @@ flowchart LR
 
 ## Every way in, in detail
 
-The arrows above are the ones worth remembering. These are all of them — **38**,
-of which **24** write the board's own record — grouped by the rule each one serves, in its own
+The arrows above are the ones worth remembering. These are all of them — **40**,
+of which **28** write the board's own record — grouped by the rule each one serves, in its own
 words. Worth reading when you are in one of them, not before.
 
 ### Cropping and turning
@@ -86,9 +86,10 @@ The rule itself is in [RULES.md](../RULES.md), under _Cropping and turning_.
 
 <details><summary><code>play-file</code> refuses</summary>
 
-- That file is no longer on the board.
 - _whatever went wrong underneath, in its own words_
 - _a message naming the file or the jump_
+- That file is no longer on the board.
+- Open one clip at a time.
 
 </details>
 
@@ -101,11 +102,10 @@ The rule itself is in [RULES.md](../RULES.md), under _Freeing space_.
 | `free-montage` | Delete a montage from this machine, once the storage is proved to hold all of it (RULES, Freeing space). | writes the record, needs the storage, writes the storage’s list, works outside the record |
 | `free-dropzone` | Delete what of a dropzone is on the storage from this machine, once the storage is proved to hold it (RULES, Freeing space). | writes the record, needs the storage, works outside the record |
 | `copy-back` | Files this machine gave back, asked for again from the card they are still on. | works outside the record |
-| `bring-back` | One file fetched back off the storage, for footage this machine no longer holds: freeing deleted the original once the storage was proved to have it, and this is the way back (RULES, Freeing space). | writes the record, needs the storage, works outside the record |
+| `bring-back` | One file fetched back off the storage, for footage this machine no longer holds: freeing deleted the original once the storage was proved to have it, and this is the way back (RULES, Freeing space). | writes the record, needs the storage, says how far it has got, works outside the record |
 
 <details><summary><code>free-montage</code> refuses</summary>
 
-- _whatever went wrong underneath, in its own words_
 - Connect the storage first — freeing needs it to prove it holds the files.
 - It is being processed — wait for it to finish.
 - It is being uploaded — wait for the upload to finish.
@@ -115,7 +115,6 @@ The rule itself is in [RULES.md](../RULES.md), under _Freeing space_.
 
 <details><summary><code>free-dropzone</code> refuses</summary>
 
-- _whatever went wrong underneath, in its own words_
 - Connect the storage first — freeing needs it to prove it holds the files.
 - It is being processed — wait for it to finish.
 - It is being uploaded — wait for the upload to finish.
@@ -126,16 +125,14 @@ The rule itself is in [RULES.md](../RULES.md), under _Freeing space_.
 <details><summary><code>copy-back</code> refuses</summary>
 
 - Nothing was asked for.
-- The registry could not be read after copying.
-- _whatever went wrong underneath, in its own words_
 
 </details>
 
 <details><summary><code>bring-back</code> refuses</summary>
 
-- Nothing was asked for.
-- _whatever went wrong underneath, in its own words_
 - Connect the storage first.
+- That file is no longer on the board.
+- Nothing was asked for.
 
 </details>
 
@@ -152,20 +149,18 @@ The rule itself is in [RULES.md](../RULES.md), under _Jumps_.
 
 - Select at least one file to move.
 - On the NAS — cropping, re-timing and moving are closed. Take it off the NAS to change it.
-- _whatever went wrong underneath, in its own words_
 - This montage was freed from this machine — nothing of it is here to change.
 
 </details>
 
 <details><summary><code>delete-jump</code> refuses</summary>
 
-- That jump is no longer on the board.
-- This jump is on the storage only — there is nothing here to move.
-- This jump is on the storage — uploaded is the end of editing.
+- It is on the storage — uploaded is the end of editing.
 - It is being processed — wait for it to finish.
 - It is being uploaded — wait for the upload to finish.
 - Its film is being rendered — wait for the render to finish, or cancel it.
 - This montage was freed from this machine — nothing of it is here to change.
+- That jump is no longer on the board.
 
 </details>
 
@@ -181,9 +176,8 @@ The rule itself is in [RULES.md](../RULES.md), under _Making a montage_.
 
 - Pick the files the montage is made of.
 - Give the montage a name.
-- _whatever went wrong underneath, in its own words_
-- _a message naming the file or the jump_
-- This montage was freed from this machine — nothing of it is here to change.
+- Freed from this machine — on the storage only, with no file here to copy.
+- Those files are no longer on the board.
 
 </details>
 
@@ -193,15 +187,14 @@ The rule itself is in [RULES.md](../RULES.md), under _Network storage_.
 
 | asked for | what it does | what it reaches |
 | --- | --- | --- |
-| `upload-group` | A jump, several, or a whole place goes up to its folder on the storage, each file checked against what is already there before a byte moves (RULES, Network storage). | needs the storage |
+| `upload-group` | A jump, several, or a whole place goes up to its folder on the storage, each file checked against what is already there before a byte moves (RULES, Network storage). | writes the record, needs the storage, says how far it has got, works outside the record |
 
 <details><summary><code>upload-group</code> refuses</summary>
 
-- Upload needs a group or a destination.
+- Nothing was asked for.
 - Upload a montage from its own card: its film and photos go to its folder and its original videos to the backup, which an upload of the whole folder cannot do.
 - It is being processed — upload it once that is done.
 - A film there is being rendered — upload it once the render is done.
-- _whatever went wrong underneath, in its own words_
 - _a message naming the file or the jump_
 - Connect the storage first.
 
@@ -217,8 +210,7 @@ The rule itself is in [RULES.md](../RULES.md), under _Places_.
 
 <details><summary><code>remove-destination</code> refuses</summary>
 
-- Removing a place needs to know which one.
-- That place is no longer on the board.
+- That destination is no longer on the board.
 - Something there is on the storage — uploaded is the end of editing.
 - It is being processed — wait for it to finish.
 - It is being uploaded — wait for the upload to finish.
@@ -237,10 +229,8 @@ The rule itself is in [RULES.md](../RULES.md), under _Principles_.
 
 <details><summary><code>montage-link</code> refuses</summary>
 
+- Say which folder the link is for.
 - That folder is not one SkyDock delivers into.
-- The storage did not say which link that is.
-- The storage would not take that link away.
-- _whatever went wrong underneath, in its own words_
 - This montage is not on the storage’s list — upload it first.
 - Connect the storage first — the list of montages is kept there.
 
@@ -248,11 +238,9 @@ The rule itself is in [RULES.md](../RULES.md), under _Principles_.
 
 <details><summary><code>destination-link</code> refuses</summary>
 
-- That is not a destination of this board.
+- Say which folder the link is for.
+- That destination is no longer on the board.
 - That folder is not one SkyDock delivers into.
-- The storage did not say which link that is.
-- The storage would not take that link away.
-- _whatever went wrong underneath, in its own words_
 - Connect the storage first.
 
 </details>
@@ -269,7 +257,6 @@ The rule itself is in [RULES.md](../RULES.md), under _Putting files in the bin_.
 <details><summary><code>trash-unsorted</code> refuses</summary>
 
 - Select at least one file to put in the bin.
-- _whatever went wrong underneath, in its own words_
 - It is being processed — wait for it to finish.
 - It is being uploaded — wait for the upload to finish.
 - Its film is being rendered — wait for the render to finish, or cancel it.
@@ -280,8 +267,6 @@ The rule itself is in [RULES.md](../RULES.md), under _Putting files in the bin_.
 <details><summary><code>from-bin</code> refuses</summary>
 
 - Pick the files to bring back.
-- The registry could not be read after bringing them back.
-- _whatever went wrong underneath, in its own words_
 
 </details>
 
@@ -291,12 +276,12 @@ The rule itself is in [RULES.md](../RULES.md), under _Sending picked files_.
 
 | asked for | what it does | what it reaches |
 | --- | --- | --- |
-| `send-files` | Picked files go up as the plan says, the way a montage does, and leave nothing on the board but the transfers panel's line (RULES, Sending picked files). | needs the storage, works outside the record |
+| `send-files` | Picked files go up as the plan says, the way a montage does, and leave nothing on the board but the transfers panel's line (RULES, Sending picked files). | needs the storage, says how far it has got, works outside the record |
 
 <details><summary><code>send-files</code> refuses</summary>
 
 - Pick the files to send first.
-- Those files are not on the board any more.
+- Those files are no longer on the board.
 - Connect the storage first.
 
 </details>
@@ -313,7 +298,6 @@ The rule itself is in [RULES.md](../RULES.md), under _Taking a montage back_.
 
 <details><summary><code>reset-montage</code> refuses</summary>
 
-- _whatever went wrong underneath, in its own words_
 - It is being processed — wait for it to finish.
 - It is being uploaded — wait for the upload to finish.
 - Its film is being rendered — wait for the render to finish, or cancel it.
@@ -322,7 +306,6 @@ The rule itself is in [RULES.md](../RULES.md), under _Taking a montage back_.
 
 <details><summary><code>delete-montage</code> refuses</summary>
 
-- _whatever went wrong underneath, in its own words_
 - It is being processed — wait for it to finish.
 - It is being uploaded — wait for the upload to finish.
 - Its film is being rendered — wait for the render to finish, or cancel it.
@@ -331,7 +314,6 @@ The rule itself is in [RULES.md](../RULES.md), under _Taking a montage back_.
 
 <details><summary><code>start-edit-again</code> refuses</summary>
 
-- _whatever went wrong underneath, in its own words_
 - It is being processed — wait for it to finish.
 - It is being uploaded — wait for the upload to finish.
 - Its film is being rendered — wait for the render to finish, or cancel it.
@@ -344,12 +326,11 @@ The rule itself is in [RULES.md](../RULES.md), under _The board_.
 
 | asked for | what it does | what it reaches |
 | --- | --- | --- |
-| `save-groups` | The board's own picture of the jumps, the places and each file's crop, saved as sent — bar what a frozen montage forbids — and answered with what was saved, so the board redraws from the server rather than trusting its own optimistic copy (RULES, The board). | writes the record, works outside the record |
+| `save-groups` | What the board decided about its jumps, its places and the crop of each file, saved — bar what a frozen montage forbids — and answered with what was saved, so the board redraws from the server rather than trusting its own optimistic copy (RULES, The board). | writes the record, works outside the record |
 | `look-at-board` | The board looks at its record again, because the record changed under nobody's hand here — another tab, a script, a hand edit (RULES, The board). | answers, and changes nothing |
 
 <details><summary><code>save-groups</code> refuses</summary>
 
-- Save needs groups.
 - _whatever went wrong underneath, in its own words_
 - On the NAS — cropping, re-timing and moving are closed. Take it off the NAS to change it.
 - This montage was freed from this machine — nothing of it is here to change.
@@ -370,26 +351,52 @@ The rule itself is in [RULES.md](../RULES.md), under _Times and dates_.
 
 | asked for | what it does | what it reaches |
 | --- | --- | --- |
-| `shift-group-time` | A jump's files move in time together, so that its earliest file lands on the anchor (RULES, Times and dates). | writes the record |
-| `retime-file` | One file's time corrected on its own (RULES, Times and dates). | writes the record |
+| `shift-group-time` | A jump's files move in time together, so that its earliest file lands on the anchor (RULES, Times and dates). | writes the record, works outside the record |
+| `retime-file` | One file's time corrected on its own (RULES, Times and dates). | writes the record, works outside the record |
+| `gather-files-time` | Picked files all put on the anchor's day, the one with the lowest time of day at the anchor's time and each of the others as far after it as it was in its own day (RULES, Times and dates). | writes the record, works outside the record |
 
 <details><summary><code>shift-group-time</code> refuses</summary>
 
-- Shift needs a group id.
-- Shift needs a valid anchor time.
-- Group not found.
-- Group has no files.
+- That is not a time.
 - This montage was freed from this machine — nothing of it is here to change.
+- That jump is no longer on the board.
 
 </details>
 
 <details><summary><code>retime-file</code> refuses</summary>
 
-- Correct one file at a time.
 - That is not a time.
-- This file is on the storage — uploaded is the end of editing.
-- That file is no longer on the board.
+- It is on the storage — uploaded is the end of editing.
 - This montage was freed from this machine — nothing of it is here to change.
+- That file is no longer on the board.
+- Correct one file at a time.
+
+</details>
+
+<details><summary><code>gather-files-time</code> refuses</summary>
+
+- Pick the files to move in time.
+- That is not a time.
+- It is on the storage — uploaded is the end of editing.
+- Those files are no longer on the board.
+- This montage was freed from this machine — nothing of it is here to change.
+
+</details>
+
+### Uploading a montage
+
+The rule itself is in [RULES.md](../RULES.md), under _Uploading a montage_.
+
+| asked for | what it does | what it reaches |
+| --- | --- | --- |
+| `upload-montage` | A montage goes up as its plan says — each item built once and sent to every destination it was put in — and the storage's own list of montages follows (RULES, Uploading a montage). | writes the record, needs the storage, writes the storage’s list, says how far it has got, works outside the record |
+
+<details><summary><code>upload-montage</code> refuses</summary>
+
+- It is being processed — upload it once that is done.
+- Its film is being rendered — upload it once the render is done, or cancel the render to send the film as it was.
+- Connect the storage first.
+- That montage is no longer on the board.
 
 </details>
 
@@ -403,10 +410,10 @@ The rule itself is in [RULES.md](../RULES.md), under _Where the jump is in a cli
 
 <details><summary><code>set-moment</code> refuses</summary>
 
-- Move one mark at a time.
 - Say which moment it is.
-- That file is no longer on the board.
 - A jump goes door, opening, canopy, ground — the marks have to say the same.
+- That file is no longer on the board.
+- Move one mark at a time.
 
 </details>
 
@@ -414,25 +421,25 @@ The rule itself is in [RULES.md](../RULES.md), under _Where the jump is in a cli
 
 | asked for | what it does | what it reaches |
 | --- | --- | --- |
-| `merge-groups` | Two jumps become one, and the one may be re-timed in the same move so that it starts, by its own run, at the anchor. | writes the record |
+| `merge-groups` | Two jumps become one, and the one may be re-timed in the same move so that it starts, by its own run, at the anchor. | writes the record, works outside the record |
 | `process` |  | answers, and changes nothing |
 | `cancel-process` |  | answers, and changes nothing |
-| `upload-wait` | a page that came back while something was being uploaded waits here for it to finish, and gets the board as the upload left it | answers, and changes nothing |
 | `cancel-upload` | Stops what is being uploaded, at any moment, and answers once it has stopped: nothing of it is recorded, and what was already sent is found again by the next upload. | answers, and changes nothing |
 | `cancel-render` |  | works outside the record |
-| `upload-montage` |  | works outside the record |
 | `reset-moments` | The marks put back where the camera measured them, whatever was moved by hand since. | writes the record, works outside the record |
 | `redo-moments` | For development only: a clip forgets where its jump is, marks moved by hand and all, and the pass that finds it runs again at once, with its progress shown as ever — for trying the finding out on real footage. | writes the record, works outside the record |
 | `copy-files` | the same files into another jump as well, staying where they are | writes the record, works outside the record |
 | `regroup-loose` | the loose files of the sorting area are clustered into jumps again, by time | writes the record |
 | `reset-fresh` | everything still in Fresh files, back as a scan would first have left it | writes the record, works outside the record |
-| `imported` | files were just added — from the computer, one request each, or off a camera as each lands: the board looks again, and hears how a drop went when there is a drop to hear about | answers, and changes nothing |
+| `imported` | files were just added — from the computer, one request each, or off a camera as each lands: the board looks again | answers, and changes nothing |
 | `mark-emailed` | The passenger was emailed — or, taken back, was not. | writes the record, needs the storage, writes the storage’s list |
+| `mark-done` | A montage is done when the person says so — whatever else it has been through, and without being uploaded — or no longer done, taken back: all the jumps of the same montage together, since they are one to whoever it is for. | writes the record |
+| `open-folder` | The folder a montage's film and edit are in, shown in the machine's own file manager, so that they can be taken and used as they are. | works outside the record |
 
 <details><summary><code>merge-groups</code> refuses</summary>
 
-- Merge needs two group ids.
 - This montage was freed from this machine — nothing of it is here to change.
+- That jump is no longer on the board.
 
 </details>
 
@@ -463,24 +470,26 @@ The rule itself is in [RULES.md](../RULES.md), under _Where the jump is in a cli
 
 <details><summary><code>reset-moments</code> refuses</summary>
 
-- Put back one clip at a time.
-- That file is no longer on the board.
 - Its marks are where the camera put them.
+- That file is no longer on the board.
+- Put back one clip at a time.
 
 </details>
 
 <details><summary><code>redo-moments</code> refuses</summary>
 
 - This is only for development.
-- Redo one clip at a time.
 - That file is no longer on the board.
+- Redo one clip at a time.
 
 </details>
 
 <details><summary><code>copy-files</code> refuses</summary>
 
 - Pick files and a jump to copy them into.
-- _whatever went wrong underneath, in its own words_
+- That jump already holds those files.
+- Freed from this machine — on the storage only, with no file here to copy.
+- Those files are no longer on the board.
 - This montage was freed from this machine — nothing of it is here to change.
 
 </details>
@@ -501,7 +510,22 @@ The rule itself is in [RULES.md](../RULES.md), under _Where the jump is in a cli
 
 - Say which montage was emailed.
 - This montage is not on the board or on the storage’s list.
-- This montage is not on the board.
+
+</details>
+
+<details><summary><code>mark-done</code> refuses</summary>
+
+- This montage was freed from this machine — nothing of it is here to change.
+- That montage is no longer on the board.
+
+</details>
+
+<details><summary><code>open-folder</code> refuses</summary>
+
+- This montage is on the storage only — there is no folder of it here any more.
+- Its folder is not there yet — it is made with the first edit of the film.
+- _whatever went wrong underneath, in its own words_
+- That montage is no longer on the board.
 
 </details>
 
@@ -511,7 +535,7 @@ One rule enforced in one place is easy to see. These are enforced in several, wh
 is hard to hold in your head: the same sentence, said by everything that has to say it.
 
 **This montage was freed from this machine — nothing of it is here to change.**
-`save-groups` · `merge-groups` · `shift-group-time` · `retime-file` · `move-files` · `copy-files` · `make-montage` · `delete-jump` · `trash-unsorted`
+`save-groups` · `merge-groups` · `shift-group-time` · `retime-file` · `gather-files-time` · `move-files` · `copy-files` · `delete-jump` · `trash-unsorted` · `mark-done`
 
 **It is being processed — wait for it to finish.**
 `delete-jump` · `remove-destination` · `trash-unsorted` · `reset-montage` · `delete-montage` · `start-edit-again` · `free-montage` · `free-dropzone`
@@ -523,28 +547,49 @@ is hard to hold in your head: the same sentence, said by everything that has to 
 `delete-jump` · `remove-destination` · `trash-unsorted` · `reset-montage` · `delete-montage` · `start-edit-again` · `free-montage` · `free-dropzone`
 
 **That file is no longer on the board.**
-`retime-file` · `set-moment` · `reset-moments` · `redo-moments` · `play-file`
+`retime-file` · `set-moment` · `reset-moments` · `redo-moments` · `play-file` · `bring-back`
 
 **Connect the storage first.**
-`upload-group` · `send-files` · `destination-link` · `bring-back`
+`upload-group` · `upload-montage` · `send-files` · `destination-link` · `bring-back`
+
+**Those files are no longer on the board.**
+`send-files` · `gather-files-time` · `copy-files` · `make-montage`
+
+**That jump is no longer on the board.**
+`merge-groups` · `shift-group-time` · `delete-jump`
+
+**Nothing was asked for.**
+`upload-group` · `copy-back` · `bring-back`
+
+**That montage is no longer on the board.**
+`upload-montage` · `mark-done` · `open-folder`
+
+**That is not a time.**
+`shift-group-time` · `retime-file` · `gather-files-time`
+
+**It is on the storage — uploaded is the end of editing.**
+`retime-file` · `gather-files-time` · `delete-jump`
 
 **On the NAS — cropping, re-timing and moving are closed. Take it off the NAS to change it.**
 `save-groups` · `move-files`
 
+**It is being processed — upload it once that is done.**
+`upload-group` · `upload-montage`
+
+**Freed from this machine — on the storage only, with no file here to copy.**
+`copy-files` · `make-montage`
+
+**That destination is no longer on the board.**
+`remove-destination` · `destination-link`
+
 **Connect the storage first — freeing needs it to prove it holds the files.**
 `free-montage` · `free-dropzone`
 
+**Say which folder the link is for.**
+`montage-link` · `destination-link`
+
 **That folder is not one SkyDock delivers into.**
 `montage-link` · `destination-link`
-
-**The storage did not say which link that is.**
-`montage-link` · `destination-link`
-
-**The storage would not take that link away.**
-`montage-link` · `destination-link`
-
-**Nothing was asked for.**
-`copy-back` · `bring-back`
 
 ## The other ways in
 

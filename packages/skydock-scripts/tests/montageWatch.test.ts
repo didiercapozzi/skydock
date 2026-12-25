@@ -40,7 +40,6 @@ beforeEach(async () => {
   const files = [{ id: 'v1', path: '/o/GX01.MP4', filename: 'GX01.MP4', size: 1, mtime: at }]
   const manifest: Manifest = {
     version: 1,
-    createdAt: 'x',
     files,
     groups: [
       {
@@ -49,7 +48,6 @@ beforeEach(async () => {
         day: '01.08.2026',
         montageJump: true,
         passenger: { firstname: 'Luc', lastname: 'Favre' },
-        processed: true,
         files
       }
     ]

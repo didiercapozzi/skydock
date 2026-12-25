@@ -8,25 +8,19 @@ import type { RemoteListing } from './fileStatus'
 import { originsDirOf, placeFolders, readOriginIndex, recordOrigins } from './originIndex'
 import { originsOf } from './originEntry'
 import type { OriginIndex } from './originEntry'
-import { checkJump, publishJump, refuseTaken } from './publish'
-import type {
-  Checked,
-  CheckProgress,
-  PlanProgress,
-  Seen,
-  UploadProgress,
-  UploadVerdict
-} from './publish'
+import { publishJumps } from './publish'
+import type { Hears } from './publish'
 import { listNasFiles } from './nas'
 import { isNamedMontage } from './montageArtifacts'
 import type { NasSession } from './nas'
+import { nowSeconds } from './lib/clock'
 import { messageOf } from './lib/words'
+import type { RunningJob } from './live'
 import { mapWithLimit } from './utils'
 import type { Manifest, ManifestGroup } from './types'
 import { resolveDestinationPath } from './workspace'
-import { stopIfUploadCancelled } from './uploading'
 
-type UploadScope = { groupId?: string; groupIds?: string[]; destination?: string }
+type UploadScope = { groupIds?: string[]; destination?: string }
 
 type UploadTarget = {
   key: string
@@ -52,6 +46,7 @@ const listRemoteFiles = async (manifest: Manifest, session: NasSession) => {
       ...placeFolders(manifest)
     ])
   ]
+  const at = nowSeconds()
   const sizes: Record<string, number | null> = {}
   const dirs: string[] = []
   await mapWithLimit(wanted, LIST_CONCURRENCY, async (dir) => {
@@ -61,20 +56,11 @@ const listRemoteFiles = async (manifest: Manifest, session: NasSession) => {
       for (const entry of entries) sizes[`${dir}/${entry.name}`] = entry.size
     } catch {}
   })
-  return { dirs, sizes, at: Math.floor(Date.now() / 1000) }
+  return { dirs, sizes, at }
 }
 
-const scopeKey = (scope: UploadScope) => {
-  if (scope.destination) return `dest:${scope.destination}`
-  const ids = scope.groupIds ?? (scope.groupId ? [scope.groupId] : [])
-  return `group:${ids.join('+')}`
-}
-
-const groupsInScope = (manifest: Manifest, scope: UploadScope) => {
-  if (scope.destination) return manifest.groups.filter((g) => g.destination === scope.destination)
-  const ids = new Set(scope.groupIds ?? (scope.groupId ? [scope.groupId] : []))
-  return manifest.groups.filter((g) => ids.has(g.id))
-}
+const groupsInScope = ({ groups }: Manifest, { groupIds = [], destination }: UploadScope) =>
+  groups.filter((g) => (destination ? g.destination === destination : groupIds.includes(g.id)))
 
 const destBaseOf = (destination: string | undefined, manifest: Manifest) =>
   resolveDestinationPath(destination, manifest.destinations ?? [])
@@ -156,7 +142,7 @@ const resolveUploadTargets = async ({
     }
   }
   const sent = new Set(
-    [...manifest.files, ...manifest.groups.flatMap((g) => g.files)].flatMap((file) =>
+    manifest.files.flatMap((file) =>
       file.uploaded &&
       file.processed &&
       file.uploaded.localPath === file.processed.path &&
@@ -178,130 +164,104 @@ const resolveUploadTargets = async ({
   )
 }
 
+const PLACE_OF = {
+  waiting: 'later',
+  sending: 'now',
+  sent: 'done',
+  there: 'skipped',
+  taken: 'failed'
+} as const
+
+const saidOn = (sending: RunningJob): Hears => {
+  const rowOf = (
+    { name, size, to }: { name: string; size: number; to: string },
+    phase: keyof typeof PLACE_OF
+  ) => ({ key: `${to}/${name}`, name, size, to, at: PLACE_OF[phase], phase })
+  return {
+    onCheck: ({ checked, total, filename }) => {
+      sending.counted(checked, total)
+      sending.phase('checking', filename)
+    },
+    onPlan: ({ send, there, taken }) => {
+      sending.rows([
+        ...send.map((file) => rowOf(file, 'waiting')),
+        ...taken.map((file) => ({ ...rowOf(file, 'taken'), note: 'taken' })),
+        ...there.map((file) => rowOf(file, 'there'))
+      ])
+      sending.phase('uploading')
+    },
+    onProgress: ({ filename: name, bytesUploaded, totalBytes: size, to }) =>
+      sending.row({
+        ...rowOf({ name, size, to }, 'sending'),
+        part: size > 0 ? bytesUploaded / size : 0
+      }),
+    onLanded: (file, how) => sending.row({ ...rowOf(file, how), part: undefined })
+  }
+}
+
 const uploadTargets = async ({
   session,
   targets,
-  origins,
-  folders,
-  onProgress,
-  onCheck,
-  onPlan
+  manifest,
+  sending
 }: {
   session: NasSession
   targets: UploadTarget[]
-  origins?: Map<string, { from?: string; cut?: [number, number] }>
-  folders?: string[]
-  onProgress?: (progress: UploadProgress & { groupIds: string[] }) => void
-  onCheck?: (progress: CheckProgress) => void
-  onPlan?: (plan: PlanProgress) => void
+  manifest: Manifest
+  sending?: RunningJob
 }) => {
   if (targets.length === 0) throw new Error('Nothing to upload yet — process it first.')
-  const missing = targets.find((t) => t.remoteDir === null)
-  if (missing)
-    throw new Error(
-      missing.destination
-        ? `Choose a NAS folder for ${missing.destination}, or set a default upload folder.`
-        : 'Choose an upload folder first.'
-    )
-  const present = await Promise.all(targets.map((t) => pathExists(t.localDir)))
-  const absent = targets.find((_, index) => !present[index])
-  if (absent) throw new Error(`Processed files not found for ${absent.label}. Process it again.`)
-
-  const shareUrls: { target: UploadTarget; shareUrl: string }[] = []
-  const files: UploadVerdict[] = []
-  const seen: Seen[] = []
-  const listed: string[] = []
-  const held: string[] = []
-  let uploaded = 0
-  let skipped = 0
-  const where = folders ?? []
-  let known: OriginIndex | null = null
-  const theIndex = async () => {
-    known ??= await readOriginIndex(session, where).catch((): OriginIndex => ({
-      version: 1,
-      files: {}
-    }))
-    return known
-  }
-  const argsOf = async (target: UploadTarget) => ({
-    host: session.hostname,
-    user: session.username,
-    password: '',
-    localDir: target.localDir,
-    remoteDir: target.remoteDir as string,
-    files: target.files,
-    share: target.share,
-    ...(origins
-      ? {
-          origins: {
-            index: await theIndex(),
-            of: (localPath: string) => origins.get(localPath)
-          }
-        }
-      : {})
-  })
-  const looked: Checked[] = []
-  for (const target of targets) {
-    stopIfUploadCancelled()
-    looked.push(await checkJump(await argsOf(target), { onCheck }))
-  }
-  refuseTaken(
-    looked.flatMap((one) => one.taken),
-    onPlan
-  )
-  for (const [index, target] of targets.entries()) {
-    stopIfUploadCancelled()
-    const result = await publishJump(
-      await argsOf(target),
-      {
-        onProgress: (progress) => onProgress?.({ ...progress, groupIds: target.groupIds }),
-        onCheck,
-        onPlan
-      },
-      looked[index]
-    )
-    if (result.shareUrl) shareUrls.push({ target, shareUrl: result.shareUrl })
-    files.push(...result.files)
-    seen.push(...result.seen)
-    listed.push(...result.listed)
-    held.push(...result.held)
-    uploaded += result.uploaded
-    skipped += result.skipped
-  }
-  let originsProblem: string | undefined
-  if (origins) {
-    const at = Math.floor(Date.now() / 1000)
-    const ours = new Set(files.map((file) => file.remotePath))
-    await recordOrigins(
-      session,
-      where,
-      [
-        ...seen
-          .filter((file) => !ours.has(file.remotePath))
-          .map((file) => ({
-            remotePath: file.remotePath,
-            size: file.size,
-            at,
-            ...(file.md5 ? { md5: file.md5 } : {})
-          })),
-        ...files.map((file) => ({
-          remotePath: file.remotePath,
-          md5: file.md5,
-          size: file.size,
-          at: file.at,
-          ...origins.get(file.localPath)
-        }))
-      ],
-      { dirs: listed, paths: held }
-    ).catch((e: unknown) => {
-      originsProblem = `the storage’s list of what it holds was not updated: ${messageOf(e)}`
+  const jumps = await Promise.all(
+    targets.map(async ({ remoteDir, ...target }) => {
+      if (remoteDir === null)
+        throw new Error(
+          target.destination
+            ? `Choose a NAS folder for ${target.destination}, or set a default upload folder.`
+            : 'Choose an upload folder first.'
+        )
+      if (!(await pathExists(target.localDir)))
+        throw new Error(`Processed files not found for ${target.label}. Process it again.`)
+      return { ...target, remoteDir }
     })
-  }
+  )
+  const folders = placeFolders(manifest)
+  const origins = originsOf(manifest)
+  const index = await readOriginIndex(session, folders).catch((): OriginIndex => ({
+    version: 1,
+    files: {}
+  }))
+  sending?.rows([])
+  sending?.phase('checking')
+  const { published, storage } = await publishJumps(
+    {
+      host: session.hostname,
+      sid: session.sessionId,
+      jumps,
+      origins: { index, of: (localPath) => origins.get(localPath) }
+    },
+    sending && saidOn(sending)
+  )
+  const files = published.flatMap((one) => one.files)
+  const ours = new Set(files.map(({ remotePath }) => remotePath))
+  const at = nowSeconds()
+  const originsProblem = await recordOrigins(
+    session,
+    folders,
+    [
+      ...storage.seen
+        .filter(({ remotePath }) => !ours.has(remotePath))
+        .map((file) => ({ ...file, at })),
+      ...files.map(({ localPath, ...file }) => ({ ...file, ...origins.get(localPath) }))
+    ],
+    storage
+  ).then(
+    () => undefined,
+    (e: unknown) => `the storage’s list of what it holds was not updated: ${messageOf(e)}`
+  )
   return {
-    targets,
-    shareUrls,
-    uploaded,
-    skipped,
+    shareUrls: published.flatMap(({ shareUrl }) => shareUrl ?? []),
+    uploaded: published.reduce((sum, one) => sum + one.uploaded, 0),
+    skipped: published.reduce((sum, one) => sum + one.skipped, 0),
     files,
     ...(originsProblem ? { originsProblem } : {})
   }
@@ -312,28 +272,17 @@ const uploadScope = async ({
   manifest,
   session,
   scope,
-  onProgress,
-  onCheck,
-  onPlan
+  sending
 }: {
   outputDir: string
   manifest: Manifest
   session: NasSession
   scope: UploadScope
-  onProgress?: (progress: UploadProgress & { groupIds: string[] }) => void
-  onCheck?: (progress: CheckProgress) => void
-  onPlan?: (plan: PlanProgress) => void
+  sending?: RunningJob
 }) => {
   const remote = await listRemoteFiles(manifest, session)
-  return uploadTargets({
-    session,
-    targets: await resolveUploadTargets({ outputDir, manifest, scope, remote }),
-    origins: originsOf(manifest),
-    folders: placeFolders(manifest),
-    onProgress,
-    onCheck,
-    onPlan
-  })
+  const targets = await resolveUploadTargets({ outputDir, manifest, scope, remote })
+  return uploadTargets({ session, targets, manifest, sending })
 }
 
 export {
@@ -345,7 +294,6 @@ export {
   groupsInScope,
   listRemoteFiles,
   resolveUploadTargets,
-  scopeKey,
   earlierMontagesDirs,
   montagesRemoteDir,
   targetForGroup,

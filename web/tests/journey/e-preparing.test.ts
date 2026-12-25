@@ -1,10 +1,10 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { describe, expect, test } from 'vitest'
-import { z } from 'zod'
 import { identities, lookAtPages, seenSince } from './e-helpers'
 import { harness } from './harness'
 import { dayFolder, makeBigClip, probe } from './media'
+import { groupsOf } from './record'
 import { place, preview } from './steps'
 
 const CLIPS = [
@@ -26,16 +26,11 @@ const j = harness({
 })
 const { see, quiet, open } = j
 
-const turnedClips = (output: string) => {
-  const record = z
-    .object({
-      groups: z.array(z.object({ files: z.array(z.object({ rotation: z.number().nullish() })) }))
-    })
-    .safeParse(JSON.parse(fs.readFileSync(path.join(output, 'groups.json'), 'utf8')))
-  return record.success
-    ? record.data.groups.flatMap((g) => g.files).filter((f) => f.rotation === 180).length
-    : -1
-}
+const turnedClips = () =>
+  groupsOf(j.world)
+    .flatMap((g) => g.files)
+    .filter((f) => f.rotation === 180).length
+
 const copies = () => path.join(j.world.output, 'processed', 'Sion')
 const sion = () => place(j.page, /Sion/)
 const processButton = () => j.page.getByRole('button', { name: /^Process \d+ files?$/ })
@@ -45,6 +40,10 @@ describe('large footage, first looked at', () => {
     await lookAtPages(j.context)
     await open()
     await see(/3 files in 1 jump/, 60_000)
+    const window = j.page.getByRole('complementary', { name: 'Making small copies' })
+    await window.waitFor()
+    expect(await window.innerText()).toMatch(/\d of 3 clips made/)
+    await window.waitFor({ state: 'detached', timeout: 60_000 })
     await j.page.getByText(/Proxies ready/).waitFor({ state: 'detached', timeout: 60_000 })
     const proxies = path.join(j.world.output, 'proxies')
     const made = fs.readdirSync(proxies).filter((name) => name.endsWith('.mp4'))
@@ -89,8 +88,8 @@ describe('preparing a destination whose clips are large', () => {
     await j.page.getByRole('button', { name: 'Add', exact: true }).click()
     await sion().waitFor()
     await j.page.getByText('Jump 1', { exact: true }).first().dragTo(sion())
-    await see('3 files need processing')
     await sion().click()
+    await see('3 files need processing')
     await j.page.getByText(CLIPS[0][0]).first().dblclick()
     const dialog = preview(j.page)
     await dialog.waitFor()
@@ -100,7 +99,7 @@ describe('preparing a destination whose clips are large', () => {
       .click()
     await dialog.getByRole('button', { name: '↻ +180°' }).click()
     await dialog.getByRole('button', { name: 'Give to every clip in the jump' }).click()
-    await expect.poll(() => turnedClips(j.world.output), { timeout: 15_000 }).toBe(3)
+    await expect.poll(turnedClips, { timeout: 15_000 }).toBe(3)
     await j.page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'detached' })
     await see('3 files need processing')
@@ -120,7 +119,7 @@ describe('preparing a destination whose clips are large', () => {
     await expect
       .poll(() => fs.existsSync(copies()) && fs.readdirSync(copies()).length > 0)
       .toBe(true)
-    await j.page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await j.page.getByRole('button', { name: 'Cancel', exact: true }).first().click()
     await see('3 files need processing', 30_000)
     await expect.poll(() => processButton().isEnabled(), { timeout: 30_000 }).toBe(true)
     const left = fs.readdirSync(copies())
@@ -146,7 +145,10 @@ describe('preparing a destination whose clips are large', () => {
     await see('Processing…')
     await j.page.reload()
     await see('Processing…')
-    expect(await processButton().isDisabled(), 'no second processing is offered on top').toBe(true)
+    expect(
+      await j.page.getByRole('button', { name: 'Processing…' }).isDisabled(),
+      'no second processing is offered on top'
+    ).toBe(true)
     await see('3 files are ready to upload', 60_000)
     expect(fs.readdirSync(copies()).sort()).toEqual([
       'sion_20260905_100000.mp4',

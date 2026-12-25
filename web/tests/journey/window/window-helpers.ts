@@ -114,6 +114,7 @@ type Launch = {
   settings?: Record<string, unknown>
   state?: string
   prepare?: (world: World) => void
+  asksFirst?: boolean
 }
 
 const useDesk = (name: string) => {
@@ -280,6 +281,10 @@ const useDesk = (name: string) => {
       appExited = true
     })
     await waitFor('the window', () => windows().some((w) => /SkyDock/.test(w.name)), 90)
+    if (!options.asksFirst) await connect()
+  }
+
+  const connect = async () => {
     const browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`)
     connectedContext = await waitFor('the browser context', () => browser.contexts()[0], 30)
     connected = true
@@ -480,6 +485,9 @@ const useDesk = (name: string) => {
     }
   }
 
+  const killServer = () =>
+    execFileSync('pkill', ['-KILL', '-P', String(app?.pid), '-f', 'skydock-server'])
+
   const stop = async () => {
     film?.kill('SIGINT')
     await sleep(1500)
@@ -496,6 +504,7 @@ const useDesk = (name: string) => {
 
   return {
     launch,
+    connect,
     quit,
     run,
     pointer,
@@ -520,6 +529,7 @@ const useDesk = (name: string) => {
     answer,
     silent,
     settings,
+    killServer,
     get world() {
       return world
     },
@@ -546,11 +556,9 @@ const lengthenFootage = (world: World, seconds = 20) => {
     makeBigClip(file, mtime.toISOString().slice(0, 19), { seconds, size: '1920x1080', fast: true })
     fs.utimesSync(file, atime, mtime)
   }
-  const record = path.join(world.output, 'groups.json')
-  const kept = JSON.parse(fs.readFileSync(record, 'utf8')) as {
-    groups: { files: { rotation?: number | null }[] }[]
-  }
-  for (const group of kept.groups) for (const file of group.files) file.rotation = 180
+  const record = path.join(world.output, 'manifest.json')
+  const kept = JSON.parse(fs.readFileSync(record, 'utf8')) as { files: { rotation?: number }[] }
+  for (const file of kept.files) file.rotation = 180
   fs.writeFileSync(record, JSON.stringify(kept))
 }
 

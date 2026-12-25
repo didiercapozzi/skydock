@@ -1,10 +1,6 @@
 {
   "name": "@skydock/scripts",
   "private": true,
-  "bin": {
-    "skydock-copy": "./src/copy.ts",
-    "skydock-scan": "./src/scan.ts"
-  },
   "type": "module",
   "exports": {
     ".": {

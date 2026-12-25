@@ -71,12 +71,13 @@ const Modal = ({
       className='fixed inset-0 z-40 grid place-items-center bg-scrim p-4'>
       <div
         ref={box}
+        tabIndex={-1}
         role='dialog'
         aria-modal='true'
         aria-label={label}
         onKeyDown={keys}
         style={full ? { width: `min(${full === true ? 1360 : full}px, 94vw)` } : undefined}
-        className={`flex max-h-full flex-col overflow-hidden rounded-corner bg-pane text-ink shadow-float ${
+        className={`flex max-h-full flex-col overflow-hidden rounded-corner bg-pane text-ink shadow-float outline-none ${
           full
             ? typeof full === 'number'
               ? 'h-[min(800px,94vh)]'

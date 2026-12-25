@@ -27,16 +27,13 @@ const Watching = () => {
     onNext: () => {},
     cropStart: null,
     cropEnd: null,
-    zoom: 1,
     currentTime,
     duration: 191,
     onSeek: setCurrentTime,
     onTime: setCurrentTime,
     onCropChange: () => {},
     onApply: () => {},
-    onZoomChange: () => {},
-    onDurationChange: () => {},
-    onVideoRef: () => {}
+    onDurationChange: () => {}
   })
 }
 

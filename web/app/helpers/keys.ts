@@ -1,4 +1,6 @@
-const typingInField = (e: KeyboardEvent) =>
-  e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)
+const typingInField = ({ target }: KeyboardEvent) =>
+  target instanceof HTMLElement && target.matches('textarea, select, input:not([type=range])')
 
-export { typingInField }
+const withModifier = ({ ctrlKey, metaKey, altKey }: KeyboardEvent) => ctrlKey || metaKey || altKey
+
+export { typingInField, withModifier }

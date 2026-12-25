@@ -61,4 +61,20 @@ describe('work done a few at a time', () => {
     await expect(first).resolves.toBe('first')
     await expect(second).rejects.toThrow()
   })
+
+  it('is run for the one who still wants it when the first to ask has gone', async () => {
+    const run = limited<string>(1)
+    const gate = held()
+    const before = run('before', async () => {
+      await gate.until
+      return 'before'
+    })
+    const gone = new AbortController()
+    const left = run('same', async () => 'frame', gone.signal)
+    const still = run('same', async () => 'frame', new AbortController().signal)
+    gone.abort()
+    gate.letGo()
+
+    expect(await Promise.all([before, left, still])).toEqual(['before', 'frame', 'frame'])
+  })
 })

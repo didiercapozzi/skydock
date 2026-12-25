@@ -1,26 +1,20 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { gatherFilesAt, retimeFile } from '../src/clustering'
-import type { Manifest } from '../src/types'
+import type { Manifest, ManifestFile } from '../src/types'
 import { manifestFile } from './fixtures'
 
 const T = 1_789_300_000
 
+const jump = (files: ManifestFile[]): Manifest => ({
+  version: 1,
+  files: [...files],
+  groups: [{ id: 'g1', label: 'jump', day: '13.09.2026', files }]
+})
+
 describe('re-timing one file', () => {
   it('changes that file and no other', () => {
-    const manifest: Manifest = {
-      version: 1,
-      createdAt: 'x',
-      files: [manifestFile('a', T), manifestFile('b', T + 60)],
-      groups: [
-        {
-          id: 'g1',
-          label: 'jump',
-          day: '13.09.2026',
-          files: [manifestFile('a', T), manifestFile('b', T + 60)]
-        }
-      ]
-    }
+    const manifest = jump([manifestFile('a', T), manifestFile('b', T + 60)])
 
     retimeFile(manifest, 'a', T + 3600)
 
@@ -30,19 +24,7 @@ describe('re-timing one file', () => {
   })
 
   it('puts the jump back in time order', () => {
-    const manifest: Manifest = {
-      version: 1,
-      createdAt: 'x',
-      files: [manifestFile('a', T), manifestFile('b', T + 60)],
-      groups: [
-        {
-          id: 'g1',
-          label: 'jump',
-          day: '13.09.2026',
-          files: [manifestFile('a', T), manifestFile('b', T + 60)]
-        }
-      ]
-    }
+    const manifest = jump([manifestFile('a', T), manifestFile('b', T + 60)])
 
     retimeFile(manifest, 'a', T + 120)
 
@@ -50,19 +32,7 @@ describe('re-timing one file', () => {
   })
 
   it('leaves the jump on its day, even when the file moves to another', () => {
-    const manifest: Manifest = {
-      version: 1,
-      createdAt: 'x',
-      files: [manifestFile('a', T), manifestFile('b', T + 60)],
-      groups: [
-        {
-          id: 'g1',
-          label: 'jump',
-          day: '13.09.2026',
-          files: [manifestFile('a', T), manifestFile('b', T + 60)]
-        }
-      ]
-    }
+    const manifest = jump([manifestFile('a', T), manifestFile('b', T + 60)])
 
     retimeFile(manifest, 'a', T - 5 * 86400)
 
@@ -70,7 +40,7 @@ describe('re-timing one file', () => {
   })
 
   it('says so when the file is not on the board', () => {
-    const manifest: Manifest = { version: 1, createdAt: 'x', files: [], groups: [] }
+    const manifest: Manifest = { version: 1, files: [], groups: [] }
 
     expect(retimeFile(manifest, 'nope', T)).toBe(false)
   })
@@ -80,19 +50,12 @@ describe('putting several files on one day', () => {
   const at = (day: number, hour: number, minute: number, second = 0) =>
     Math.floor(new Date(2026, 8, day, hour, minute, second).getTime() / 1000)
 
-  const board = (): Manifest => {
-    const files = () => [
+  const board = () =>
+    jump([
       manifestFile('a', at(26, 13, 13, 27)),
       manifestFile('b', at(11, 14, 17, 12)),
       manifestFile('c', at(20, 9, 30))
-    ]
-    return {
-      version: 1,
-      createdAt: 'x',
-      files: files(),
-      groups: [{ id: 'g1', label: 'jump', day: '13.09.2026', files: files() }]
-    }
-  }
+    ])
 
   it('sets the lowest time of day to the time, on the day, and keeps the others’ distance from it', () => {
     const manifest = board()

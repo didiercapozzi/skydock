@@ -12,6 +12,7 @@ import {
   dialogNamed,
   fillConnection,
   folders,
+  openFresh,
   openPlace,
   PASSWORD,
   pickInDialog,
@@ -108,9 +109,8 @@ describe('staying connected', () => {
   test('forgets the trust of this machine when it is disconnected, so the code is asked for again', async () => {
     await j.page.getByRole('button', { name: 'Disconnect the storage' }).click()
     await j.page.getByRole('button', { name: 'Disconnect', exact: true }).click()
-    await j.page.getByRole('button', { name: 'Connect the storage' }).waitFor()
-
-    await j.page.getByRole('button', { name: 'Connect the storage' }).click()
+    const connect = j.page.getByRole('button', { name: 'Connect the storage', exact: true })
+    await connect.click()
     const dialog = await fillConnection(j.page, fake.get())
     await dialog.getByLabel('2-step verification code').waitFor()
     await dialog.getByLabel('2-step verification code').fill('123456')
@@ -137,10 +137,10 @@ describe('folders', () => {
 describe('uploading a dropzone', () => {
   test('files a second jump and a loose file into the destination, and prepares them', async () => {
     const sion = folders(j.page).getByRole('link', { name: /Sion/ })
-    await openPlace(j.page, /Fresh files/)
+    await openFresh(j.page)
     await j.page.getByText('Jump 1', { exact: true }).dragTo(sion)
     await see('2 to file')
-    await openPlace(j.page, /Fresh files/)
+    await openFresh(j.page)
     await j.page.getByRole('button', { name: 'Pick GX010001.MP4' }).click()
     await j.page.getByText('GX010001.MP4', { exact: true }).first().dragTo(sion)
     await see('1 to file')
@@ -319,11 +319,12 @@ describe('a second destination, with a folder of its own', () => {
       true
     )
 
-    await openPlace(j.page, /Fresh files/)
+    await openFresh(j.page)
     await p
       .getByText(/^Jump \d$/)
       .first()
       .dragTo(folders(j.page).getByRole('link', { name: /Yverdon/ }))
+    await openPlace(j.page, 'Yverdon')
     await see('3 files need processing')
     await p.getByRole('button', { name: 'Process 3 files' }).click()
     await see('3 files are ready to upload', 60_000)
@@ -412,7 +413,7 @@ describe('the same footage under another name', () => {
     await expect.poll(() => elsewhere.isDisabled()).toBe(true)
     expect(await elsewhere.getAttribute('title')).toContain('Uploading Yverdon')
 
-    await openPlace(j.page, /Fresh files/)
+    await openFresh(j.page)
     await corner.waitFor()
     await quiet()
   })

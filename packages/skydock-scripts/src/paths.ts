@@ -1,4 +1,4 @@
-const lastSegment = (p: string) => p.slice(p.lastIndexOf('/') + 1)
+const lastSegment = (p: string) => p.slice(Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')) + 1)
 
 const parentOf = (p: string) => {
   const cut = p.lastIndexOf('/')

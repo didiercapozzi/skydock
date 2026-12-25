@@ -1,35 +1,19 @@
-import { saveManifest, messageOf } from '@skydock/scripts'
+import { t } from '@lingui/core/macro'
 import { copyFiles } from '../../../../packages/skydock-scripts/src/moveFiles'
-import { boardAnswer } from '../../helpers/manifest'
+import { refuse, refuseFrozen } from './change'
 import type { Intent } from './change'
 
-const copyFilesIntent: Intent = async ({
-  data,
-  manifest,
-  manifestPath,
-  frozen,
-  refuse,
-  refuseFrozen
-}) => {
-  const ids = new Set(data.fileIds ?? [])
-  if (ids.size === 0 || !data.targetGroupId)
-    return refuse('Pick files and a jump to copy them into.')
-  if (frozen.has(data.targetGroupId)) return refuseFrozen()
-  try {
-    const { copied, passedOver, freed } = copyFiles(manifest, ids, data.targetGroupId)
-    if (copied === 0)
-      return refuse(
-        passedOver > 0
-          ? 'That jump already holds those files.'
-          : freed > 0
-            ? 'Freed from this machine — it is on the storage only, with no file here to copy.'
-            : 'Those files are no longer here.'
-      )
-    await saveManifest(manifestPath, manifest)
-    return { ...(await boardAnswer(manifest)), copied: { files: copied, passedOver } }
-  } catch (e) {
-    return refuse(messageOf(e))
-  }
+const copyFilesIntent: Intent = ({ data, manifest }) => {
+  const ids = new Set(data.fileIds)
+  const { targetGroupId } = data
+  if (ids.size === 0 || !targetGroupId) refuse(t`Pick files and a jump to copy them into.`)
+  refuseFrozen(manifest, [targetGroupId])
+  const { copied, passedOver, freed } = copyFiles(manifest, ids, targetGroupId)
+  if (copied > 0) return { copied: { files: copied, passedOver } }
+  if (passedOver > 0) refuse(t`That jump already holds those files.`)
+  if (freed > 0)
+    refuse(t`Freed from this machine — on the storage only, with no file here to copy.`)
+  refuse(t`Those files are no longer on the board.`)
 }
 
 export { copyFilesIntent }

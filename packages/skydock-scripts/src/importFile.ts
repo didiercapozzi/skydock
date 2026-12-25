@@ -15,11 +15,12 @@ import { gentleWriter } from './lib/gentle'
 import { landingFor } from './copy'
 import { dropRow } from './dropJobs'
 import { copyBegins } from './lib/quiet'
-import { loadManifestAsync, saveManifest } from './manifest'
+import { changeBoard, openBoard } from './manifest'
 import { shotTimes } from './scan'
-import { copyFiles, moveFiles, shotTimesFor } from './moveFiles'
+import { copyFiles, moveFiles } from './moveFiles'
 import { isNamedMontage } from './montageArtifacts'
-import type { Manifest, ManifestFile } from './types'
+import type { Manifest, ManifestFile, ManifestGroup } from './types'
+import { getManifestPath, sortFilesByMtime } from './utils'
 import { isMontage } from './filed'
 import { passengerOf } from './workspace'
 
@@ -27,8 +28,6 @@ type ImportDrop = { batch: string; key: string }
 
 type ImportTarget =
   | { kind: 'group'; groupId: string }
-  /* a montage that is prepared already: the clip joins it, its copies and its edit stay as they are */
-  | { kind: 'montage'; groupId: string }
   | { kind: 'destination'; name: string }
   | { kind: 'sort' }
 
@@ -39,22 +38,6 @@ type ImportResult =
   | { filename: string; outcome: 'there' }
   | { filename: string; outcome: 'kept'; reason: string }
 
-const joiningOf = (target: ImportTarget) =>
-  target.kind === 'group' || target.kind === 'montage' ? target.groupId : undefined
-
-/* what a montage that is prepared keeps while a clip joins it */
-const joinedMontage = (manifest: Manifest, target: ImportTarget) => {
-  const groupId = target.kind === 'montage' ? target.groupId : undefined
-  const find = () => manifest.groups.find((g) => g.id === groupId)
-  const was = find()?.processed
-  return {
-    keep: () => {
-      const group = find()
-      if (group) group.processed = was
-    }
-  }
-}
-
 const placeOf = (manifest: Manifest, id: string) => {
   const group = manifest.groups.find((g) => g.files.some((f) => f.id === id))
   if (group) {
@@ -64,46 +47,40 @@ const placeOf = (manifest: Manifest, id: string) => {
   return manifest.files.find((f) => f.id === id)?.destination ?? 'Fresh files'
 }
 
+const jumpToJoin = (manifest: Manifest, target: ImportTarget) => {
+  if (target.kind !== 'group') return undefined
+  const jump = manifest.groups.find((g) => g.id === target.groupId)
+  if (!jump) throw new Error('That jump is no longer there.')
+  if (jump.freed) throw new Error('This montage lives on the storage only — nothing can join it.')
+  return jump
+}
+
 const placeExisting = async (
   manifest: Manifest,
-  outputDir: string,
   file: ManifestFile,
-  target: ImportTarget
+  joining: ManifestGroup | undefined,
+  destination: string | undefined
 ): Promise<ImportResult> => {
-  const id = file.id!
-  const inGroup = manifest.groups.find((g) => g.files.some((f) => f.id === id))
-  const holds = (group: { files: { path: string }[] }) =>
-    group.files.some((f) => f.path === file.path)
-  const joining = manifest.groups.find((g) => g.id === joiningOf(target))
-  const there = joiningOf(target)
-    ? joining !== undefined && holds(joining)
-    : !inGroup &&
-      (target.kind === 'sort'
-        ? !file.destination
-        : target.kind === 'destination' && file.destination === target.name.trim())
-  if (there) return { filename: file.filename, outcome: 'there' }
-  if (file.freed)
-    return { filename: file.filename, outcome: 'kept', reason: 'it lives on the storage only' }
+  const { id, filename } = file
+  const inGroup = manifest.groups.find((g) => g.files.includes(file))
+  const there = joining
+    ? joining.files.some((f) => f.path === file.path)
+    : !inGroup && file.destination === destination
+  if (there) return { filename, outcome: 'there' }
+  if (file.freed) return { filename, outcome: 'kept', reason: 'it lives on the storage only' }
+  const from = placeOf(manifest, id)
   if (joining && inGroup) {
-    const stays = placeOf(manifest, id)
     copyFiles(manifest, new Set([id]), joining.id)
-    return { filename: file.filename, outcome: 'copied', stays }
+    return { filename, outcome: 'copied', stays: from }
   }
   if (inGroup?.freed)
     return {
-      filename: file.filename,
+      filename,
       outcome: 'kept',
-      reason: `${placeOf(manifest, id)}’s montage lives on the storage only, so nothing leaves it — drop it on a jump to put it in that jump as well`
+      reason: `${from}’s montage lives on the storage only, so nothing leaves it — drop it on a jump to put it in that jump as well`
     }
-  const from = placeOf(manifest, id)
-  const to = joining
-    ? { targetGroupId: joining.id }
-    : { destination: target.kind === 'destination' ? target.name.trim() : null }
-  await moveFiles(manifest, new Set([id]), {
-    ...to,
-    shot: await shotTimesFor(manifest, new Set([id]), to)
-  })
-  return { filename: file.filename, outcome: 'moved', from }
+  await moveFiles(manifest, new Set([id]), { targetGroupId: joining?.id, destination })
+  return { filename, outcome: 'moved', from }
 }
 
 const counting = (drop: ImportDrop | undefined, total: number) => {
@@ -149,23 +126,11 @@ const importFile = async ({
   const named = path.basename(asked.replace(/\\/g, '/')).trim()
   if (!named || named.startsWith('.') || !isDroppable(named))
     throw new Error(`${asked} is not a video or a photo SkyDock knows.`)
-  if (target.kind === 'destination' && !target.name.trim())
-    throw new Error('Drop it on a dropzone, a montage or the sorting area.')
+  const destination = target.kind === 'destination' ? target.name.trim() : undefined
+  if (destination === '') throw new Error('Drop it on a dropzone, a montage or the sorting area.')
 
-  const manifestPath = path.join(outputDir, 'manifest.json')
-  const checkTarget = async () => {
-    const manifest = await loadManifestAsync(manifestPath)
-    if (!manifest) throw new Error('No manifest found. Run a scan first.')
-    const joining = joiningOf(target)
-    if (joining) {
-      const group = manifest.groups.find((g) => g.id === joining)
-      if (!group) throw new Error('That jump is no longer there.')
-      if (group.freed)
-        throw new Error('This montage lives on the storage only — nothing can join it.')
-    }
-    return manifest
-  }
-  await checkTarget()
+  const manifestPath = getManifestPath(outputDir)
+  jumpToJoin(await openBoard(manifestPath), target)
 
   const stitching = isRaw360(named)
   const filename = stitching ? `${path.parse(named).name}.mp4` : named
@@ -211,49 +176,27 @@ const importFile = async ({
     await utimes(partial, when, when)
 
     const id = stitching ? await computeFileId(partial) : counted.id()
-    const manifest = await checkTarget()
-    const existing = manifest.files.find((f) => f.id === id)
-    if (existing) {
-      if (existing.freed) {
-        await mkdir(path.dirname(existing.path), { recursive: true })
-        await rename(partial, existing.path)
-        restored(manifest, id, id, (await stat(existing.path)).size, true, false)
-        await saveManifest(manifestPath, manifest)
-      }
-      await rm(partial, { force: true })
-      const joined = joinedMontage(manifest, target)
-      const result = await placeExisting(
-        manifest,
-        outputDir,
-        manifest.files.find((f) => f.id === id)!,
-        target
-      )
-      if (result.outcome === 'moved' || result.outcome === 'copied') {
-        joined.keep()
-        await saveManifest(manifestPath, manifest)
-      }
-      return result
-    }
-
-    const mtime = (await shotTimes([partial])).get(partial) ?? Math.floor(when.getTime() / 1000)
-    const dest = await landingFor(outputDir, filename, mtime)
+    const mtime = (await shotTimes([partial])).get(partial)!
     const { size } = await stat(partial)
-    await rename(partial, dest)
-
-    const file: ManifestFile = {
-      ...originalEntry({ path: dest, id, mtime, size }),
-      ...(target.kind === 'destination' ? { destination: target.name.trim() } : {})
-    }
-    manifest.files.push(file)
-    const group = manifest.groups.find((g) => g.id === joiningOf(target))
-    if (group) {
-      group.files = [...group.files, { ...file, destination: undefined }].sort(
-        (a, b) => a.mtime - b.mtime
-      )
-      if (target.kind === 'group') group.processed = undefined
-    }
-    await saveManifest(manifestPath, manifest)
-    return { filename: file.filename, outcome: 'added' }
+    const { answer } = await changeBoard(manifestPath, async (board): Promise<ImportResult> => {
+      const joining = jumpToJoin(board, target)
+      const existing = board.files.find((f) => f.id === id)
+      if (existing) {
+        if (existing.freed) {
+          await mkdir(path.dirname(existing.path), { recursive: true })
+          await rename(partial, existing.path)
+          restored(board, id, { id, size }, false)
+        }
+        return placeExisting(board, existing, joining, destination)
+      }
+      const landing = await landingFor(outputDir, filename, mtime)
+      await rename(partial, landing)
+      const file = { ...originalEntry({ path: landing, id, mtime, size }), destination }
+      board.files.push(file)
+      if (joining) joining.files = sortFilesByMtime([...joining.files, file])
+      return { filename: file.filename, outcome: 'added' }
+    })
+    return answer
   } finally {
     copyEnds()
     await Promise.all([partial, second, flat].map((left) => rm(left, { force: true })))

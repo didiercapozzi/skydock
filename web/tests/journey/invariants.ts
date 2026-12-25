@@ -1,7 +1,16 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { groupsFileSchema, manifestSchema } from '../../../packages/skydock-scripts/src/types'
+import { z } from 'zod'
+import {
+  groupsFileSchema,
+  manifestFileSchema,
+  manifestSchema
+} from '../../../packages/skydock-scripts/src/types'
 import type { World } from './app'
+
+const recordSchema = manifestSchema
+  .omit({ groups: true })
+  .extend({ files: z.array(manifestFileSchema.omit({ filename: true })) })
 
 const recordProblems = (world: World) => {
   const problems: string[] = []
@@ -17,7 +26,7 @@ const recordProblems = (world: World) => {
   }
   const manifest = read('manifest.json')
   if (manifest !== null) {
-    const parsed = manifestSchema.omit({ groups: true }).safeParse(manifest)
+    const parsed = recordSchema.safeParse(manifest)
     if (!parsed.success) problems.push(`manifest.json: ${parsed.error.message.slice(0, 300)}`)
   }
   const groups = read('groups.json')

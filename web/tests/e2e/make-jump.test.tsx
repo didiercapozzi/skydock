@@ -50,14 +50,18 @@ const renderBoard = async (answer: unknown) => {
   await userEvent.click(page.getByRole('group', { name: 'Group' }).getByRole('button', { name: 'By jump' }))
 }
 
-const makeJumpOfPicked = async () => {
-await userEvent.click(page.getByRole('button', { name: /^Loose files/ }))
-for (const name of [/plane\.MP4/, /exit\.MP4/])
+const pickThenMakeJump = async () => {
+  for (const name of [/plane\.MP4/, /exit\.MP4/])
     await userEvent.click(page.getByRole('button', { name }).last(), {
       modifiers: ['ControlOrMeta']
     })
   await userEvent.click(page.getByRole('button', { name: /Make a jump of these/ }))
   await userEvent.click(page.getByRole('button', { name: 'Make the jump' }))
+}
+
+const makeJumpOfPicked = async () => {
+  await userEvent.click(page.getByRole('button', { name: /^Loose files/ }))
+  await pickThenMakeJump()
 }
 
 const card = (name: RegExp) => page.getByRole('button', { name })
@@ -76,6 +80,18 @@ describe('making a jump of files picked in Fresh files', () => {
     await makeJumpOfPicked()
 
     await expect.element(card(/^Jump 2, /)).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(details().getByRole('heading', { name: /^Jump 2/ })).toBeVisible()
+  })
+
+  test('shows the new jump beside the files when they are listed by day', async () => {
+    await renderBoard({
+      groups: [EARLIER, { id: 'g-new', label: 'g-new', day: '01.08.2026', files: PICKED }],
+      looseFiles: [LEFT]
+    })
+    await userEvent.click(page.getByRole('button', { name: 'By day' }))
+
+    await pickThenMakeJump()
+
     await expect.element(details().getByRole('heading', { name: /^Jump 2/ })).toBeVisible()
   })
 

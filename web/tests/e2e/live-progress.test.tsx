@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
-import type { LiveEvent, ProxyFact } from '@skydock/scripts'
+import type { LiveEvent, ManifestFile } from '@skydock/scripts'
 import { FileList } from '../../app/components/file-list'
-import type { ManifestFile } from '../../app/components/types'
+import { NOTHING, withEvent } from '../../app/helpers/board'
+import type { Board } from '../../app/helpers/board'
 import { useLiveProgress } from '../../app/hooks/useLiveProgress'
 
 
@@ -19,6 +20,12 @@ const clip = (id: string): ManifestFile => ({
 
 let stream: { onmessage: ((message: { data: string }) => void) | null } | null
 const says = (event: LiveEvent) => stream?.onmessage?.({ data: JSON.stringify(event) })
+
+type Work = 'process' | 'proxy' | 'moments'
+const working = { kind: 'job', label: '', stage: 'working', done: 0, total: 1 } as const
+const saysOf = (type: Work, key: string, part: number) =>
+  says({ ...working, id: type, type, row: { key, at: 'now', part } })
+const saysDone = (type: Work, key: string) => says({ ...working, id: type, type, row: { key, at: 'done' } })
 
 beforeEach(() => {
   stream = null
@@ -37,17 +44,14 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 const Files = ({ shape }: { shape: 'rows' | 'grid' }) => {
-  const [proxies, setProxies] = useState<Record<string, ProxyFact>>({
-    '/o/a.MP4': { state: 'none', play: '/o/a.MP4' }
+  const [{ looseFiles, proxies }, setBoard] = useState<Board>({
+    ...NOTHING,
+    looseFiles: [clip('a'), clip('b')],
+    proxies: { '/o/a.MP4': { state: 'none', play: '/o/a.MP4' } }
   })
-  const [, setMontages] = useState({})
-  const [, setNote] = useState<{ text: string; problem: boolean } | null>(null)
-  const [files, setFiles] = useState([clip('a'), clip('b')])
-  useLiveProgress(setProxies, setMontages, setNote, (id, moments) =>
-    setFiles((now) => now.map((f) => (f.id === id ? { ...f, moments } : f)))
-  )
+  useLiveProgress((event) => setBoard((now) => withEvent(now, event)))
   return createElement(FileList, {
-    files,
+    files: looseFiles,
     kind: 'all',
     shape,
     picked: [],
@@ -71,20 +75,20 @@ describe('a file being processed', () => {
     await render(createElement(Files, { shape: 'rows' }))
     await expect.element(page.getByRole('progressbar')).not.toBeInTheDocument()
 
-    says({ kind: 'file', work: 'process', fileId: 'a', percent: 40 })
+    saysOf('process', 'a', 0.4)
     await expect.element(bar('Processing a.MP4')).toHaveAttribute('aria-valuenow', '40')
 
-    says({ kind: 'file', work: 'process', fileId: 'a', percent: 85 })
+    saysOf('process', 'a', 0.85)
     await expect.element(bar('Processing a.MP4')).toHaveAttribute('aria-valuenow', '85')
     expect(page.getByRole('progressbar').elements()).toHaveLength(1)
   })
 
   test('goes back to saying what the file is once the work ends', async () => {
     await render(createElement(Files, { shape: 'rows' }))
-    says({ kind: 'file', work: 'process', fileId: 'a', percent: 40 })
+    saysOf('process', 'a', 0.4)
     await expect.element(bar('Processing a.MP4')).toBeInTheDocument()
 
-    says({ kind: 'file-done', work: 'process', fileId: 'a', ok: true })
+    saysDone('process', 'a')
 
     await expect.element(page.getByRole('progressbar')).not.toBeInTheDocument()
   })
@@ -92,7 +96,7 @@ describe('a file being processed', () => {
   test('shows on a thumbnail too', async () => {
     await render(createElement(Files, { shape: 'grid' }))
 
-    says({ kind: 'file', work: 'process', fileId: 'b', percent: 12 })
+    saysOf('process', 'b', 0.12)
 
     await expect.element(bar('Processing b.MP4')).toHaveAttribute('aria-valuenow', '12')
   })
@@ -103,16 +107,11 @@ describe('a proxy being made', () => {
     await render(createElement(Files, { shape: 'rows' }))
     await expect.element(page.getByText('no proxy')).toBeInTheDocument()
 
-    says({ kind: 'file', work: 'proxy', fileId: 'a', percent: 55 })
+    saysOf('proxy', 'a', 0.55)
     await expect.element(bar('Proxy a.MP4')).toHaveAttribute('aria-valuenow', '55')
 
-    says({
-      kind: 'file-done',
-      work: 'proxy',
-      fileId: 'a',
-      ok: true,
-      proxy: { path: '/o/a.MP4', fact: { state: 'ready', play: '/p/a.mp4' } }
-    })
+    saysDone('proxy', 'a')
+    says({ kind: 'proxy', path: '/o/a.MP4', fact: { state: 'ready', play: '/p/a.mp4' } })
 
     await expect.element(page.getByRole('progressbar')).not.toBeInTheDocument()
     await expect.element(page.getByText('no proxy')).not.toBeInTheDocument()
@@ -123,17 +122,17 @@ describe('the jump in a clip being found', () => {
   test('shows on the file, and moves as it goes', async () => {
     await render(createElement(Files, { shape: 'rows' }))
 
-    says({ kind: 'file', work: 'moments', fileId: 'a', percent: 30 })
+    saysOf('moments', 'a', 0.3)
     await expect.element(bar('Finding the jump a.MP4')).toHaveAttribute('aria-valuenow', '30')
 
-    says({ kind: 'file', work: 'moments', fileId: 'a', percent: 80 })
+    saysOf('moments', 'a', 0.8)
     await expect.element(bar('Finding the jump a.MP4')).toHaveAttribute('aria-valuenow', '80')
   })
 
   test('shows on a thumbnail too', async () => {
     await render(createElement(Files, { shape: 'grid' }))
 
-    says({ kind: 'file', work: 'moments', fileId: 'b', percent: 45 })
+    saysOf('moments', 'b', 0.45)
 
     await expect.element(bar('Finding the jump b.MP4')).toHaveAttribute('aria-valuenow', '45')
   })
@@ -142,8 +141,8 @@ describe('the jump in a clip being found', () => {
     await render(createElement(Files, { shape: 'rows' }))
     await expect.element(page.getByText(/↓ exit/)).not.toBeInTheDocument()
 
-    says({ kind: 'file-done', work: 'moments', fileId: 'a', ok: true, moments: { exit: 38 } })
-    says({ kind: 'file-done', work: 'moments', fileId: 'b', ok: true, moments: null })
+    says({ kind: 'moments', fileId: 'a', moments: { exit: 38 } })
+    says({ kind: 'moments', fileId: 'b', moments: null })
 
     await expect.element(page.getByText(/↓ exit/)).toBeVisible()
     expect(page.getByText(/↓ exit/).elements()).toHaveLength(1)
@@ -151,22 +150,22 @@ describe('the jump in a clip being found', () => {
 
   test('leaves the proxy’s bar alone when the jump is found while it is still being made', async () => {
     await render(createElement(Files, { shape: 'rows' }))
-    says({ kind: 'file', work: 'proxy', fileId: 'a', percent: 20 })
-    says({ kind: 'file', work: 'moments', fileId: 'a', percent: 60 })
+    saysOf('proxy', 'a', 0.2)
+    saysOf('moments', 'a', 0.6)
     await expect.element(bar('Finding the jump a.MP4')).toBeInTheDocument()
 
-    says({ kind: 'file-done', work: 'moments', fileId: 'a', ok: true, moments: null })
+    saysDone('moments', 'a')
 
     await expect.element(bar('Proxy a.MP4')).toHaveAttribute('aria-valuenow', '20')
   })
 
   test('gives way to the proxy once the jump is found', async () => {
     await render(createElement(Files, { shape: 'rows' }))
-    says({ kind: 'file', work: 'moments', fileId: 'a', percent: 50 })
+    saysOf('moments', 'a', 0.5)
     await expect.element(bar('Finding the jump a.MP4')).toBeInTheDocument()
 
-    says({ kind: 'file-done', work: 'moments', fileId: 'a', ok: true })
-    says({ kind: 'file', work: 'proxy', fileId: 'a', percent: 5 })
+    saysDone('moments', 'a')
+    saysOf('proxy', 'a', 0.05)
 
     await expect.element(bar('Proxy a.MP4')).toHaveAttribute('aria-valuenow', '5')
     await expect.element(bar('Finding the jump a.MP4')).not.toBeInTheDocument()

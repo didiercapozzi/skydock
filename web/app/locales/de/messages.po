@@ -11,16 +11,16 @@ msgstr ""
 msgid " — copied, {keeps} keeps its own"
 msgstr " — kopiert, {keeps} behält die eigenen"
 
-#. placeholder {0}: sources.filter((one) => one.still).length
-#: app/components/film-editor.tsx
+#. placeholder {0}: photos.length
+#: app/components/film-library.tsx
 msgid " · {0, plural, one {# photo} other {# photos}}"
 msgstr " · {0, plural, one {# Foto} other {# Fotos}}"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid " · empty here"
 msgstr " · hier leer"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid " · here “{here}”"
 msgstr " · hier „{here}“"
 
@@ -71,6 +71,10 @@ msgstr "„{trimmed}“ kann nicht der Name einer Dropzone sein — es ist kein 
 msgid "“{trimmed}” is where the montages are kept — give the dropzone another name."
 msgstr "„{trimmed}“ ist der Ort, an dem die Montagen liegen — gib der Dropzone einen anderen Namen."
 
+#: app/components/email-preview.tsx
+msgid "“est prête” or “sont prêtes”, agreeing with it"
+msgstr "„est prête“ oder „sont prêtes“, passend dazu"
+
 #. placeholder {0}: gone.length
 #: app/components/montage-card.tsx
 msgid "{0, plural, one {— upload again to put it back.} other {— upload again to put them back.}}"
@@ -82,16 +86,30 @@ msgid "{0, plural, one {{names} is on the board already, and stayed in the bin.}
 msgstr "{0, plural, one {{names} ist schon in der Übersicht und bleibt im Papierkorb.} other {{names} sind schon in der Übersicht und bleiben im Papierkorb.}}"
 
 #. placeholder {0}: files.length
-#. placeholder {0}: parts.videos.length
-#: app/components/upload-dialog.tsx
+#: app/components/upload-parts.tsx
 msgid "{0, plural, one {# clip} other {# clips}}"
 msgstr "{0, plural, one {# Clip} other {# Clips}}"
 
 #. placeholder {0}: edit.clips.length
 #. placeholder {1}: clockOf(filmLength(edit))
-#: app/components/film-editor.tsx
+#: app/components/film-render.tsx
 msgid "{0, plural, one {# clip} other {# clips}} · {1}"
 msgstr "{0, plural, one {# Clip} other {# Clips}} · {1}"
+
+#. placeholder {0}: edit.clips.length
+#: app/components/film-inspector.tsx
+msgid "{0, plural, one {# clip} other {# clips}} · {length}"
+msgstr "{0, plural, one {# Clip} other {# Clips}} · {length}"
+
+#. placeholder {0}: trimmed.length
+#: app/hooks/useBoardModel.ts
+msgid "{0, plural, one {# clip} other {# clips}} trimmed to the jump — {left, plural, one {# clip has} other {# clips have}} no exit found, and kept its trim."
+msgstr "{0, plural, one {# Clip} other {# Clips}} auf den Sprung gekürzt — bei {left, plural, one {# Clip wurde} other {# Clips wurde}} kein Absprung gefunden, die Kürzung bleibt."
+
+#. placeholder {0}: trimmed.length
+#: app/hooks/useBoardModel.ts
+msgid "{0, plural, one {# clip} other {# clips}} trimmed to the jump."
+msgstr "{0, plural, one {# Clip} other {# Clips}} auf den Sprung gekürzt."
 
 #. placeholder {0}: used.length
 #: app/components/upload-dialog.tsx
@@ -99,28 +117,32 @@ msgid "{0, plural, one {# destination} other {# destinations}}"
 msgstr "{0, plural, one {# Ziel} other {# Ziele}}"
 
 #. placeholder {0}: files.length
+#: app/components/comparison-dialog.tsx
+msgid "{0, plural, one {# file • {run}} other {# files • {run}}}"
+msgstr "{0, plural, one {# Datei • {run}} other {# Dateien • {run}}}"
+
+#. placeholder {0}: files.length
 #: app/components/file-browser.tsx
 msgid "{0, plural, one {# file, on the storage} other {# files, on the storage}}"
 msgstr "{0, plural, one {# Datei, auf dem Speicher} other {# Dateien, auf dem Speicher}}"
 
 #. placeholder {0}: batch.files.length
-#. placeholder {0}: dialog.files.length
 #. placeholder {0}: files.length
 #: app/components/bin-files.tsx
 #: app/components/delivered-list.tsx
 #: app/components/dialog-host.tsx
 #: app/components/file-browser.tsx
-#: app/components/file-list.tsx
 #: app/components/inspector.tsx
+#: app/components/place-head.tsx
 #: app/helpers/parcels.ts
-#: app/routes/place.tsx
+#: app/hooks/useFolder.ts
 msgid "{0, plural, one {# file} other {# files}}"
 msgstr "{0, plural, one {# Datei} other {# Dateien}}"
 
-#. placeholder {0}: stack.ids.length
-#: app/components/film-timeline.tsx
-msgid "{0, plural, one {# image} other {# images}}"
-msgstr "{0, plural, one {# Bild} other {# Bilder}}"
+#. placeholder {0}: staying.length
+#: app/components/upload-dialog.tsx
+msgid "{0, plural, one {# item stays on this machine} other {# items stay on this machine}}"
+msgstr "{0, plural, one {# Element bleibt auf diesem Rechner} other {# Elemente bleiben auf diesem Rechner}}"
 
 #. placeholder {0}: here.length
 #. placeholder {0}: items.length
@@ -135,33 +157,18 @@ msgid "{0, plural, one {# jump} other {# jumps}}"
 msgstr "{0, plural, one {# Sprung} other {# Sprünge}}"
 
 #. placeholder {0}: source.marks.length
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "{0, plural, one {# mark} other {# marks}}"
 msgstr "{0, plural, one {# Marke} other {# Marken}}"
-
-#. placeholder {0}: model.delivered
-#: app/routes/place.tsx
-msgid "{0, plural, one {# montage} other {# montages}} · freed from this machine — everything is on the storage"
-msgstr "{0, plural, one {# Montage} other {# Montagen}} · von diesem Rechner freigegeben — alles liegt auf dem Speicher"
 
 #. placeholder {0}: about.photos
 #. placeholder {0}: files.length
 #. placeholder {0}: lane.length
 #: app/components/email-dialog.tsx
 #: app/components/file-list.tsx
-#: app/components/upload-dialog.tsx
+#: app/components/upload-parts.tsx
 msgid "{0, plural, one {# photo} other {# photos}}"
 msgstr "{0, plural, one {# Foto} other {# Fotos}}"
-
-#. placeholder {0}: stack.ids.length
-#: app/components/film-timeline.tsx
-msgid "{0, plural, one {# piece} other {# pieces}}"
-msgstr "{0, plural, one {# Stück} other {# Stücke}}"
-
-#. placeholder {0}: stack.ids.length
-#: app/components/film-timeline.tsx
-msgid "{0, plural, one {# text} other {# texts}}"
-msgstr "{0, plural, one {# Text} other {# Texte}}"
 
 #. placeholder {0}: template.texts.length
 #. placeholder {1}: template.music.length
@@ -175,6 +182,11 @@ msgstr "{0, plural, one {# Text} other {# Texte}} · {1, plural, one {# Musikst�
 msgid "{0, plural, one {# video} other {# videos}}"
 msgstr "{0, plural, one {# Video} other {# Videos}}"
 
+#. placeholder {0}: zips.length
+#: app/components/upload-dialog.tsx
+msgid "{0, plural, one {# zip to make} other {# zips to make}}"
+msgstr "{0, plural, one {# ZIP zu erstellen} other {# ZIPs zu erstellen}}"
+
 #. placeholder {0}: chosen.length
 #: app/components/film-clip-picker.tsx
 msgid "{0, plural, one {Add # clip} other {Add # clips}}"
@@ -185,15 +197,15 @@ msgstr "{0, plural, one {# Clip hinzufügen} other {# Clips hinzufügen}}"
 msgid "{0, plural, one {each of the # copy that went up is hashed here and by the storage, and both must match what was sent} other {each of the # copies that went up is hashed here and by the storage, and both must match what was sent}}"
 msgstr "{0, plural, one {die # hochgeladene Kopie wird hier und vom Speicher gehasht, und beide Werte müssen zum Gesendeten passen} other {jede der # hochgeladenen Kopien wird hier und vom Speicher gehasht, und beide Werte müssen zum Gesendeten passen}}"
 
-#. placeholder {0}: zipsIn(part)
-#: app/components/upload-dialog.tsx
-msgid "{0, plural, one {in # zip} other {in # zips}}"
-msgstr "{0, plural, one {in # ZIP} other {in # ZIPs}}"
-
 #. placeholder {0}: transfer.passedOver ?? 0
 #: app/components/transfers-panel.tsx
 msgid "{0, plural, one {Nothing was done: # was there already.} other {Nothing was done: # were there already.}}"
 msgstr "{0, plural, one {Nichts wurde getan: # war schon da.} other {Nichts wurde getan: # waren schon da.}}"
+
+#. placeholder {0}: linked.length
+#: app/components/upload-dialog.tsx
+msgid "{0, plural, one {one share link} other {# share links}}"
+msgstr "{0, plural, one {ein Freigabelink} other {# Freigabelinks}}"
 
 #. placeholder {0}: count ?? 0
 #: app/components/name-montage-dialog.tsx
@@ -206,7 +218,7 @@ msgid "{0, plural, one {this is no longer on the storage:} other {these are no l
 msgstr "{0, plural, one {das ist nicht mehr auf dem Speicher:} other {diese sind nicht mehr auf dem Speicher:}}"
 
 #. placeholder {0}: picks.length
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "{0, plural, other {# items picked}}"
 msgstr "{0, plural, one {# Element gewählt} other {# Elemente gewählt}}"
 
@@ -227,17 +239,16 @@ msgstr "{0} · Doppelklick, um den Ausschnitt zu wählen"
 msgid "{0} new"
 msgstr "{0} neu"
 
-#. placeholder {0}: index + 1
-#. placeholder {1}: files.length
-#: app/components/preview-drawer.tsx
-msgid "{0} of {1}"
-msgstr "{0} von {1}"
-
 #. placeholder {0}: job.done
 #. placeholder {1}: job.total
 #: app/components/jobs-panel.tsx
 msgid "{0} of {1} steps"
 msgstr "{0} von {1} Schritten"
+
+#. placeholder {0}: index + 1
+#: app/components/preview-drawer.tsx
+msgid "{0} of {count}"
+msgstr "{0} von {count}"
 
 #. placeholder {0}: formatSize(stored)
 #: app/components/montage-view.tsx
@@ -300,7 +311,6 @@ msgstr "{count, plural, one {# Clip} other {# Clips}}"
 #: app/components/camera-files.tsx
 #: app/components/montage-card.tsx
 #: app/components/remove-files-dialog.tsx
-#: app/components/storage-folder.tsx
 msgid "{count, plural, one {# file} other {# files}}"
 msgstr "{count, plural, one {# Datei} other {# Dateien}}"
 
@@ -324,14 +334,6 @@ msgstr "{count} Dateien"
 msgid "{count} to do"
 msgstr "{count} offen"
 
-#: app/components/places-tree.tsx
-msgid "{count} to file"
-msgstr "{count} einzuordnen"
-
-#: app/components/places-tree.tsx
-msgid "{count} to name"
-msgstr "{count} zu benennen"
-
 #: app/components/reset-fresh-dialog.tsx
 msgid "{decided, plural, one { — # file has one set} other { — # files have one set}}"
 msgstr "{decided, plural, one { — bei # Datei ist davon etwas gesetzt} other { — bei # Dateien ist davon etwas gesetzt}}"
@@ -343,6 +345,10 @@ msgstr "{deleted, plural, one {# Datei} other {# Dateien}} von der Kamera gelös
 #: app/components/free-place-dialog.tsx
 msgid "{deleted}: the originals, the copies and the working copies"
 msgstr "{deleted}: die Originale, die Kopien und die Arbeitskopien"
+
+#: app/components/place-head.tsx
+msgid "{delivered, plural, one {# montage} other {# montages}} · freed from this machine — everything is on the storage"
+msgstr "{delivered, plural, one {# Montage} other {# Montagen}} · von diesem Rechner freigegeben — alles liegt auf dem Speicher"
 
 #: app/components/progress-panel.tsx
 msgid "{doing} {name}"
@@ -380,14 +386,6 @@ msgstr "{done} von {total} in die Originale kopiert"
 msgid "{file} has been added to {where}"
 msgstr "{file} wurde zu {where} hinzugefügt"
 
-#: app/components/comparison-dialog.tsx
-msgid "{fileCount, plural, one {# file • {run}} other {# files • {run}}}"
-msgstr "{fileCount, plural, one {# Datei • {run}} other {# Dateien • {run}}}"
-
-#: app/routes/place.tsx
-msgid "{fileCount, plural, one {# file} other {# files}}"
-msgstr "{fileCount, plural, one {# Datei} other {# Dateien}}"
-
 #: app/components/take-back-dialog.tsx
 msgid "{fileCount, plural, one {# file} other {# files}}, loose, to be sorted again"
 msgstr "{fileCount, plural, one {# Datei} other {# Dateien}}, lose, neu zu sortieren"
@@ -399,6 +397,14 @@ msgstr "{filename} ist zurück — die ausgelieferte Kopie, schon geschnitten, d
 #: app/helpers/notes.ts
 msgid "{filename} is back on this machine, as it was shot."
 msgstr "{filename} ist wieder auf diesem Rechner, so wie es aufgenommen wurde."
+
+#: app/routes/manifest/play-file.ts
+msgid "{filename} is not on this machine any more — it is on the storage, and plays from the storage's own list."
+msgstr "{filename} ist nicht mehr auf diesem Rechner — die Datei liegt auf dem Speicher und lässt sich in dessen eigener Liste abspielen."
+
+#: app/helpers/notes.ts
+msgid "{filename} is playing in this machine’s own player"
+msgstr "{filename} läuft im eigenen Player dieses Rechners"
 
 #: app/helpers/notes.ts
 msgid "{files, plural, one {Copied # file into the jump — it stays where it was as well} other {Copied # files into the jump — they stay where they were as well}}"
@@ -412,7 +418,7 @@ msgstr "{finished} von {count, plural, one {# Element} other {# Elementen}} auf 
 msgid "{firstname} can take the link with a phone, before the email has even gone."
 msgstr "{firstname} kann den Link mit dem Handy mitnehmen, noch bevor die E-Mail raus ist."
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "{groupable, plural, one {Group # loose file} other {Group # loose files}}"
 msgstr "{groupable, plural, one {# lose Datei gruppieren} other {# lose Dateien gruppieren}}"
 
@@ -424,18 +430,14 @@ msgstr "{jumpCount, plural, one {# Sprung} other {# Sprünge}}, {fileCount, plur
 msgid "{jumpCount, plural, one {the jump itself — regrouping the loose files puts them back into jumps} other {the # jumps themselves — regrouping the loose files puts them back into jumps}}"
 msgstr "{jumpCount, plural, one {den Sprung selbst — die losen Dateien neu zu gruppieren, fasst sie wieder zu Sprüngen zusammen} other {die # Sprünge selbst — die losen Dateien neu zu gruppieren, fasst sie wieder zu Sprüngen zusammen}}"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "{jumps, plural, one {# jump is waiting for a home} other {# jumps are waiting for a home}}"
 msgstr "{jumps, plural, one {# Sprung wartet auf sein Ziel} other {# Sprünge warten auf ihr Ziel}}"
 
 #: app/components/remove-place-dialog.tsx
-#: app/routes/place.tsx
+#: app/hooks/useFolder.ts
 msgid "{jumps, plural, one {# jump} other {# jumps}}"
 msgstr "{jumps, plural, one {# Sprung} other {# Sprünge}}"
-
-#: app/components/folder-owed.tsx
-msgid "{jumps, plural, one {# jump} other {# jumps}} to file"
-msgstr "{jumps, plural, one {# Sprung} other {# Sprünge}} einzuordnen"
 
 #: app/components/free-place-dialog.tsx
 msgid "{kept, plural, one {# jump or loose file not all uploaded yet, left here as they are} other {# jump or loose files not all uploaded yet, left here as they are}}"
@@ -461,27 +463,35 @@ msgstr "{label} — {seconds} s"
 msgid "{label} — {seconds}s, drag to correct"
 msgstr "{label} — {seconds} s, zum Korrigieren ziehen"
 
+#: app/routes/api.busy.ts
+msgid "{label} is being copied"
+msgstr "{label} wird kopiert"
+
+#: app/routes/api.busy.ts
+msgid "{label} is being copied in"
+msgstr "{label} wird hereinkopiert"
+
+#: app/routes/api.busy.ts
+msgid "{label} is being freed"
+msgstr "{label} wird freigegeben"
+
 #: app/components/film-shortcuts.tsx
 msgid "{label}, change the key of {tool}"
 msgstr "{label}, Taste von {tool} ändern"
+
+#: app/routes/api.busy.ts
+msgid "{label}’s film is being rendered"
+msgstr "Der Film von {label} wird gerendert"
 
 #: app/components/remove-place-dialog.tsx
 msgid "{linked} and everything in it stays on the storage, and so does any link handed out of it"
 msgstr "{linked} und alles darin bleibt auf dem Speicher, ebenso jeder daraus vergebene Link"
 
-#: app/components/upload-dialog.tsx
-msgid "{links, plural, one {one share link} other {# share links}}"
-msgstr "{links, plural, one {ein Freigabelink} other {# Freigabelinks}}"
-
-#: app/routes/place.tsx
-msgid "{local, plural, one {# file needs processing} other {# files need processing}}"
-msgstr "{local, plural, one {# Datei muss verarbeitet werden} other {# Dateien müssen verarbeitet werden}}"
-
 #: app/components/file-browser.tsx
 msgid "{local} to process"
 msgstr "{local} aufzubereiten"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "{loose, plural, one {# loose file is waiting for a home} other {# loose files are waiting for a home}}"
 msgstr "{loose, plural, one {# lose Datei wartet auf ihr Ziel} other {# lose Dateien warten auf ihr Ziel}}"
 
@@ -490,9 +500,17 @@ msgstr "{loose, plural, one {# lose Datei wartet auf ihr Ziel} other {# lose Dat
 msgid "{loose, plural, one {# loose file} other {# loose files}}"
 msgstr "{loose, plural, one {# lose Datei} other {# lose Dateien}}"
 
-#: app/components/folder-owed.tsx
-msgid "{looseCount, plural, one {# loose file} other {# loose files}}"
-msgstr "{looseCount, plural, one {# lose Datei} other {# lose Dateien}}"
+#: app/components/film-timeline.tsx
+msgid "{many, plural, one {# image} other {# images}}"
+msgstr "{many, plural, one {# Bild} other {# Bilder}}"
+
+#: app/components/film-timeline.tsx
+msgid "{many, plural, one {# piece} other {# pieces}}"
+msgstr "{many, plural, one {# Stück} other {# Stücke}}"
+
+#: app/components/film-timeline.tsx
+msgid "{many, plural, one {# text} other {# texts}}"
+msgstr "{many, plural, one {# Text} other {# Texte}}"
 
 #: app/hooks/useTimeLeft.ts
 msgid "{minutes} min left"
@@ -506,11 +524,11 @@ msgstr "{more, plural, one {… und # weitere, hier nicht aufgelistet.} other {�
 msgid "{name}  ·  from {filename}"
 msgstr "{name}  ·  aus {filename}"
 
-#: app/routes/place.tsx
+#: app/hooks/useCamera.ts
 msgid "{name} can be unplugged now."
 msgstr "{name} kann jetzt abgezogen werden."
 
-#: app/routes/place.tsx
+#: app/hooks/useCamera.ts
 msgid "{name} could not be ejected."
 msgstr "{name} konnte nicht ausgeworfen werden."
 
@@ -522,19 +540,35 @@ msgstr "{name} wird gelöscht. Filme, die schon damit gemacht wurden, bleiben, w
 msgid "{name} hands its files over rather than showing them as a drive, so reading it is slower than the same card in a reader."
 msgstr "{name} übergibt seine Dateien, statt sich als Laufwerk zu zeigen; das Lesen ist daher langsamer als mit derselben Karte im Kartenleser."
 
+#: app/routes/api.import.ts
+msgid "{name} is not a file this machine can read."
+msgstr "{name} ist keine Datei, die dieser Rechner lesen kann."
+
 #: app/components/places-tree.tsx
 msgid "{name} is not connected — it is remembered, and checked for new files when it is plugged in."
 msgstr "{name} ist nicht verbunden — es ist gemerkt und wird beim Einstecken auf neue Dateien geprüft."
+
+#: app/helpers/import.ts
+msgid "{name} stays where it is — {why}"
+msgstr "{name} bleibt, wo es ist — {why}"
 
 #: app/routes/place.tsx
 msgid "{name} was not sent from this machine, so it cannot come back."
 msgstr "{name} wurde nicht von dieser Maschine gesendet und kann deshalb nicht zurückkommen."
 
+#: app/helpers/import.ts
+msgid "{name}: the copy was cut off"
+msgstr "{name}: Das Kopieren wurde abgebrochen"
+
 #: app/components/move-to.tsx
 msgid "{name}’s montage"
 msgstr "Montage von {name}"
 
-#: app/components/storage-folder.tsx
+#: app/routes/manifest/upload-group.ts
+msgid "{needProcessing, plural, one {# file needs processing — process before uploading.} other {# files need processing — process before uploading.}}"
+msgstr "{needProcessing, plural, one {# Datei muss aufbereitet werden — vor dem Hochladen aufbereiten.} other {# Dateien müssen aufbereitet werden — vor dem Hochladen aufbereiten.}}"
+
+#: app/helpers/parcels.ts
 msgid "{only} only there"
 msgstr "{only} nur dort"
 
@@ -542,9 +576,13 @@ msgstr "{only} nur dort"
 msgid "{onStorage, plural, one {# of these is on the storage as well, which keeps its own copy — the bin takes only the one here.} other {# of these are on the storage as well, which keeps its own copy — the bin takes only the ones here.}}"
 msgstr "{onStorage, plural, one {# dieser Dateien liegt auch auf dem Speicher, der seine eigene Kopie behält — der Papierkorb nimmt nur die hier.} other {# dieser Dateien liegen auch auf dem Speicher, der seine eigene Kopie behält — der Papierkorb nimmt nur die hier.}}"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "{onStorage} of {total} on the storage"
 msgstr "{onStorage} von {total} auf dem Speicher"
+
+#: app/components/places-tree.tsx
+msgid "{openMontages} to do"
+msgstr "{openMontages} offen"
 
 #: app/helpers/notes.ts
 msgid "{passedOver} already there"
@@ -571,14 +609,6 @@ msgstr "{place} ist kein Ziel mehr, unter dem Dateien abgelegt werden können"
 #: app/helpers/notes.ts
 msgid "{place}: {files, plural, one {# file} other {# files}} freed from this machine — {size} given back. They are on the storage only now, listed below."
 msgstr "{place}: {files, plural, one {# Datei} other {# Dateien}} auf diesem Rechner freigegeben — {size} zurückgewonnen. Sie sind jetzt nur noch auf dem Speicher, unten aufgelistet."
-
-#: app/hooks/useBoardState.ts
-msgid "{playing} is playing in this machine’s own player"
-msgstr "{playing} läuft im eigenen Player dieses Rechners"
-
-#: app/routes/place.tsx
-msgid "{processed, plural, one {# file is ready to upload} other {# files are ready to upload}}"
-msgstr "{processed, plural, one {# Datei ist bereit zum Hochladen} other {# Dateien sind bereit zum Hochladen}}"
 
 #: app/components/file-browser.tsx
 msgid "{processed} to upload"
@@ -620,10 +650,6 @@ msgstr "{skipped} schon hier"
 msgid "{skipped} already on the storage"
 msgstr "{skipped} schon auf dem Speicher"
 
-#: app/components/upload-dialog.tsx
-msgid "{staying, plural, one {# item stays on this machine} other {# items stay on this machine}}"
-msgstr "{staying, plural, one {# Element bleibt auf diesem Rechner} other {# Elemente bleiben auf diesem Rechner}}"
-
 #: app/components/disconnect-dialog.tsx
 msgid "{storage} is connected."
 msgstr "{storage} ist verbunden."
@@ -644,44 +670,44 @@ msgstr "{there} schon in {where}"
 msgid "{there} already there"
 msgstr "{there} schon da"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "{times}× upscale, will look soft"
 msgstr "{times}× hochskaliert, wirkt unscharf"
 
-#. placeholder {0}: sources.filter((one) => !one.still).length
-#: app/components/film-editor.tsx
-msgid "{title} · {0, plural, one {# video} other {# videos}}"
-msgstr "{title} · {0, plural, one {# Video} other {# Videos}}"
+#: app/components/film-library.tsx
+msgid "{title} · {videos, plural, one {# video} other {# videos}}"
+msgstr "{title} · {videos, plural, one {# Video} other {# Videos}}"
 
-#: app/components/folder-owed.tsx
+#: app/components/place-head.tsx
 msgid "{toEdit} to edit"
 msgstr "{toEdit} zu schneiden"
 
-#: app/components/upload-dialog.tsx
-msgid "{toMake, plural, one {# zip to make} other {# zips to make}}"
-msgstr "{toMake, plural, one {# ZIP zu erstellen} other {# ZIPs zu erstellen}}"
+#: app/components/places-tree.tsx
+msgid "{toFile} to file"
+msgstr "{toFile} einzuordnen"
 
-#: app/components/folder-owed.tsx
+#: app/components/place-head.tsx
+msgid "{toProcess, plural, one {# file needs processing} other {# files need processing}}"
+msgstr "{toProcess, plural, one {# Datei muss verarbeitet werden} other {# Dateien müssen verarbeitet werden}}"
+
+#: app/components/place-head.tsx
 msgid "{toRender} to render"
 msgstr "{toRender} zu rendern"
 
-#: app/components/folder-owed.tsx
+#: app/components/place-head.tsx
+msgid "{toUpload, plural, one {# file is ready to upload} other {# files are ready to upload}}"
+msgstr "{toUpload, plural, one {# Datei ist bereit zum Hochladen} other {# Dateien sind bereit zum Hochladen}}"
+
+#: app/components/place-head.tsx
 msgid "{toUpload} to upload"
 msgstr "{toUpload} hochzuladen"
 
-#: app/hooks/useBoardModel.ts
-msgid "{trimmed, plural, one {# clip} other {# clips}} trimmed to the jump — {left, plural, one {# clip has} other {# clips have}} no exit found, and kept its trim."
-msgstr "{trimmed, plural, one {# Clip} other {# Clips}} auf den Sprung gekürzt — bei {left, plural, one {# Clip wurde} other {# Clips wurde}} kein Absprung gefunden, die Kürzung bleibt."
-
-#: app/hooks/useBoardModel.ts
-msgid "{trimmed, plural, one {# clip} other {# clips}} trimmed to the jump."
-msgstr "{trimmed, plural, one {# Clip} other {# Clips}} auf den Sprung gekürzt."
-
-#: app/components/folder-owed.tsx
+#: app/components/place-head.tsx
+#: app/components/places-tree.tsx
 msgid "{unnamed} to name"
 msgstr "{unnamed} zu benennen"
 
-#: app/components/folder-owed.tsx
+#: app/components/place-head.tsx
 msgid "{uploaded} uploaded"
 msgstr "{uploaded} hochgeladen"
 
@@ -706,15 +732,12 @@ msgstr "{videos, plural, one {# Video} other {# Videos}} · {photos, plural, one
 msgid "{what} filed there come back to Fresh files, whole — every jump keeps its files, its name and its trims, and can be filed somewhere else"
 msgstr "{what}, dort eingeordnet, kommen vollständig zurück in Neue Dateien — jeder Sprung behält seine Dateien, seinen Namen und seine Kürzungen und kann woanders eingeordnet werden"
 
-#: app/helpers/notes.ts
-msgid "{who}: {files} of {of} files found here"
-msgstr "{who}: {files} von {of} Dateien hier gefunden"
-
-#: app/hooks/useLiveProgress.ts
+#: app/hooks/useBoardState.ts
 msgid "{who}’s film is rendered — ready to upload"
 msgstr "Der Film von {who} ist gerendert — bereit zum Hochladen"
 
 #: app/hooks/useBoardModel.ts
+#: app/routes/manifest/change.ts
 msgid "{who}’s montage was freed from this machine — give this one another name, such as “{who} 2”."
 msgstr "{who}s Montage wurde von diesem Rechner freigegeben — gib dieser einen anderen Namen, etwa „{who} 2“."
 
@@ -730,14 +753,17 @@ msgstr "{working} — ein anderer Ordner stoppt es jetzt, deshalb fragt SkyDock 
 msgid "{wrong} not done"
 msgstr "{wrong} nicht erledigt"
 
+#: app/components/upload-zips.tsx
+msgid "{zips, plural, one {in # zip} other {in # zips}}"
+msgstr "{zips, plural, one {in # ZIP} other {in # ZIPs}}"
+
 #: app/components/shortcuts-dialog.tsx
 msgid "↑ ↓"
 msgstr "↑ ↓"
 
-#. placeholder {0}: files.length - SHOWN
-#: app/components/upload-dialog.tsx
-msgid "+ {0} more"
-msgstr "+ {0} weitere"
+#: app/components/upload-parts.tsx
+msgid "+ {more} more"
+msgstr "+ {more} weitere"
 
 #: app/components/montage-card.tsx
 msgid "+ {more} more — show all"
@@ -804,24 +830,21 @@ msgstr "✓ Gemailt · erneut…"
 msgid "✓ uploaded {0}"
 msgstr "✓ hochgeladen {0}"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "✕ Leave full screen"
 msgstr "✕ Vollbild beenden"
-
-#: app/components/file-browser.tsx
-msgid "🔒 edit"
-msgstr "🔒 Schnitt"
 
 #: app/components/connection-dialog.tsx
 msgid "2-step verification code"
 msgstr "Code der 2-Schritt-Verifizierung"
 
 #: app/components/film-part.tsx
+#: app/components/inspector.tsx
 #: app/components/preview-drawer.tsx
 msgid "360°"
 msgstr "360°"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "360° view"
 msgstr "360°-Ansicht"
 
@@ -833,7 +856,7 @@ msgstr "Eine angeklickte Schaltfläche reagiert nicht auf Enter oder Leertaste: 
 msgid "A camera SkyDock has not seen before"
 msgstr "Eine Kamera, die SkyDock noch nicht kennt"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "A clip shorter than 0.4 seconds cannot crossfade"
 msgstr "Ein Clip unter 0,4 Sekunden kann nicht übergeblendet werden"
 
@@ -861,19 +884,23 @@ msgstr "Eine Tottaste kann nicht festgelegt werden"
 msgid "A dropzone needs a name."
 msgstr "Eine Dropzone braucht einen Namen."
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "A fade in or out goes from and to black, and the sound from and to silence. Between two clips, use the crossfade below."
 msgstr "Ein Ein- oder Ausblenden geht von und nach Schwarz, der Ton von und nach Stille. Zwischen zwei Clips nimm die Überblendung unten."
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "A fade in or out goes from and to silence. Between two pieces, use the crossfade below."
 msgstr "Ein Ein- oder Ausblenden geht von und nach Stille. Zwischen zwei Stücken nimm die Überblendung unten."
+
+#: app/routes/api.busy.ts
+msgid "A file is being brought back"
+msgstr "Eine Datei wird zurückgeholt"
 
 #: app/components/film-template-modals.tsx
 msgid "A film template called {name} is already there."
 msgstr "Eine Filmvorlage namens {name} gibt es schon."
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "A film template has no clips. Your clips take the place of the grey bar when it is used."
 msgstr "Eine Filmvorlage hat keine Clips. Ihre Clips treten an die Stelle des grauen Balkens, wenn sie verwendet wird."
 
@@ -881,7 +908,11 @@ msgstr "Eine Filmvorlage hat keine Clips. Ihre Clips treten an die Stelle des gr
 msgid "A film template of that name was already here, so it is kept as {name}."
 msgstr "Eine Filmvorlage dieses Namens war schon da, sie heißt daher {name}."
 
-#: app/components/film-editor.tsx
+#: app/routes/manifest/upload-group.ts
+msgid "A film there is being rendered — upload it once the render is done."
+msgstr "Dort wird gerade ein Film gerendert — nach dem Rendern hochladen."
+
+#: app/components/film-inspector.tsx
 msgid "A gap separates the two clips: close it first"
 msgstr "Eine Lücke trennt die beiden Clips: Schließ sie zuerst"
 
@@ -892,6 +923,10 @@ msgstr "ein Sprung"
 #: app/components/inspector.tsx
 msgid "A jump"
 msgstr "Ein Sprung"
+
+#: app/routes/manifest/set-moment.ts
+msgid "A jump goes door, opening, canopy, ground — the marks have to say the same."
+msgstr "Ein Sprung geht Tür, Öffnung, Schirm, Boden — die Marken müssen dieselbe Reihenfolge haben."
 
 #: app/components/inspector.tsx
 msgid "A jump in {where}"
@@ -925,19 +960,20 @@ msgstr "Eine neue Montage…"
 msgid "A new montage{copied}"
 msgstr "Eine neue Montage{copied}"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "A picture or a background goes in at the playhead, over the video and under the texts: drag it in the picture to place it. Full frame puts the picture on the video track instead, as a clip of five seconds."
 msgstr "Ein Bild oder ein Hintergrund kommt an die Abspielposition, über das Video und unter die Texte: Zieh es im Bild an die richtige Stelle. Vollbild legt das Bild stattdessen als Clip von fünf Sekunden auf die Videospur."
 
-#: app/components/film-editor.tsx
+#: app/components/film-render.tsx
 msgid "A render is running"
 msgstr "Ein Rendern läuft"
 
+#: app/routes/api.busy.ts
 #: app/routes/board.tsx
 msgid "A scan is running"
 msgstr "Ein Einlesen läuft"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "A text goes in at the playhead. Drag it in the picture to place it."
 msgstr "Ein Text kommt an die Abspielposition. Zieh ihn im Bild an seinen Platz."
 
@@ -945,8 +981,8 @@ msgstr "Ein Text kommt an die Abspielposition. Zieh ihn im Bild an seinen Platz.
 msgid "A zip of {name} with the pictures and the music it uses, to keep or to bring to another machine"
 msgstr "Eine Zip-Datei von {name} mit den Bildern und der Musik, die sie verwendet, zum Aufbewahren oder für einen anderen Rechner"
 
-#. placeholder {0}: sizeWords(estimatedBytes(size.points, crf, timelineEnd(edit), heard))
-#: app/components/film-editor.tsx
+#. placeholder {0}: sizeWords(size)
+#: app/components/film-render.tsx
 msgid "About {0}"
 msgstr "Etwa {0}"
 
@@ -958,11 +994,11 @@ msgstr "Über SkyDock"
 msgid "About SkyDock…"
 msgstr "Über SkyDock…"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "across"
 msgstr "in der Breite"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Across"
 msgstr "Waagerecht"
 
@@ -972,7 +1008,7 @@ msgid "active"
 msgstr "aktiv"
 
 #: app/components/film-clip-picker.tsx
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 #: app/components/places-tree.tsx
 msgid "Add"
 msgstr "Hinzufügen"
@@ -981,7 +1017,7 @@ msgstr "Hinzufügen"
 msgid "Add a clip"
 msgstr "Clip hinzufügen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Add a clip…"
 msgstr "Clip hinzufügen …"
 
@@ -991,11 +1027,11 @@ msgstr "Clip hinzufügen …"
 msgid "Add a crossfade from {0} into {1}"
 msgstr "Überblendung von {0} zu {1} hinzufügen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "Add a destination"
 msgstr "Ziel hinzufügen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "Add a destination, then drag what should go there onto it."
 msgstr "Ein Ziel hinzufügen und dann hineinziehen, was dorthin soll."
 
@@ -1015,7 +1051,7 @@ msgstr "Taste für {tool} hinzufügen"
 msgid "add a marker at the playhead, on the picked clip or piece of music"
 msgstr "eine Markierung an der Abspielposition auf dem gewählten Clip oder Musikstück setzen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 msgid "Add a marker at the playhead, on the picked clip or piece of music"
 msgstr "Eine Markierung an der Abspielposition auf dem gewählten Clip oder Musikstück setzen"
 
@@ -1031,11 +1067,11 @@ msgstr "Schnappschuss hinzufügen (S)"
 msgid "add a text at the playhead"
 msgstr "einen Text am Abspielkopf hinzufügen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Add all photos"
 msgstr "Alle Fotos hinzufügen"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Add link"
 msgstr "Link hinzufügen"
 
@@ -1051,7 +1087,7 @@ msgstr "Danach liegt die Montage nur noch auf dem Speicher: Sie kann von hier au
 msgid "After this those files live on the storage only: they cannot be processed, moved or uploaded again from here, and a rescan leaves them as they are. If any check fails, nothing at all is deleted, and it says which."
 msgstr "Danach liegen diese Dateien nur noch auf dem Speicher: Sie können von hier aus nicht mehr aufbereitet, verschoben oder erneut hochgeladen werden, und ein neues Einlesen lässt sie, wie sie sind. Schlägt eine Prüfung fehl, wird gar nichts gelöscht, und es wird gesagt, welche."
 
-#: app/components/place-pane.tsx
+#: app/components/place-head.tsx
 msgid "All"
 msgstr "Alle"
 
@@ -1073,7 +1109,7 @@ msgstr "schon hier"
 msgid "already on the storage"
 msgstr "bereits auf dem Speicher"
 
-#: app/components/inspector.tsx
+#: app/components/montage-panel.tsx
 msgid "Already processed — a new name means processing it again, into the new folder."
 msgstr "Schon aufbereitet — ein neuer Name bedeutet, es erneut aufzubereiten, in den neuen Ordner."
 
@@ -1081,9 +1117,9 @@ msgstr "Schon aufbereitet — ein neuer Name bedeutet, es erneut aufzubereiten, 
 msgid "already there"
 msgstr "schon dort"
 
-#: app/components/inspector.tsx
-msgid "Already uploaded — a new name means processing and uploading again, and the old folder stays on the storage under the old name."
-msgstr "Schon hochgeladen — ein neuer Name bedeutet erneutes Aufbereiten und Hochladen, und der alte Ordner bleibt unter dem alten Namen auf dem Speicher."
+#: app/components/montage-panel.tsx
+msgid "Already uploaded — it must be uploaded again, and the old folder stays on the storage under the old name."
+msgstr "Schon hochgeladen — muss erneut hochgeladen werden, und der alte Ordner bleibt unter dem alten Namen auf dem Speicher."
 
 #: app/components/jobs-panel.tsx
 #: app/components/transfers-panel.tsx
@@ -1098,7 +1134,11 @@ msgstr "Alt oder Strg beim Ablegen"
 msgid "An open clip"
 msgstr "Ein geöffneter Clip"
 
-#: app/components/preview-drawer.tsx
+#: app/routes/api.busy.ts
+msgid "An upload is running ({label})"
+msgstr "Ein Upload läuft ({label})"
+
+#: app/components/preview-panels.tsx
 msgid "Applied the next time this file is processed."
 msgstr "Wird beim nächsten Aufbereiten dieser Datei angewendet."
 
@@ -1115,7 +1155,7 @@ msgstr "Originalgröße"
 msgid "as shot"
 msgstr "wie aufgenommen"
 
-#: app/components/preview-drawer.tsx
+#: app/components/framing-choices.tsx
 msgid "As shot"
 msgstr "Wie aufgenommen"
 
@@ -1132,7 +1172,6 @@ msgid "Asking the storage…"
 msgstr "Speicher wird gefragt…"
 
 #: app/components/camera-files.tsx
-#: app/components/storage-folder.tsx
 msgid "Asking…"
 msgstr "Wird gefragt…"
 
@@ -1152,7 +1191,7 @@ msgstr "Automatisch"
 msgid "Back into the originals, under the day each was shot, and into Fresh files"
 msgstr "Zurück in die Originale, unter den Tag, an dem jede aufgenommen wurde, und in Neue Dateien"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 msgid "Back ten seconds"
 msgstr "Zehn Sekunden zurück"
 
@@ -1160,8 +1199,7 @@ msgstr "Zehn Sekunden zurück"
 msgid "Back to as drawn"
 msgstr "Zurück zur Originalgröße"
 
-#: app/components/film-part.tsx
-#: app/components/preview-drawer.tsx
+#: app/components/framing-choices.tsx
 msgid "Back to as shot"
 msgstr "Zurück wie aufgenommen"
 
@@ -1169,12 +1207,11 @@ msgstr "Zurück wie aufgenommen"
 msgid "Back to Fresh files, loose"
 msgstr "Zurück in Neue Dateien, lose"
 
-#: app/components/montage-panel.tsx
 #: app/components/montage-view.tsx
 msgid "Back to just named — keeps the name, the trims, the frames and the times"
 msgstr "Zurück zum bloßen Namen — behält den Namen, die Schnitte, die Ausschnitte und die Zeiten"
 
-#: app/components/film-editor.tsx
+#: app/components/film-render.tsx
 msgid "Back to the film"
 msgstr "Zurück zum Film"
 
@@ -1186,25 +1223,25 @@ msgstr "Zurück zur ersten Vorlage"
 msgid "Back to the flat picture"
 msgstr "Zurück zum flachen Bild"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Back to the measured marks"
 msgstr "Zurück zu den gemessenen Marken"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Background"
 msgstr "Hintergrund"
 
-#: app/components/film-editor.tsx
+#: app/components/film-render.tsx
 msgid "Best quality"
 msgstr "Beste Qualität"
 
 #. placeholder {0}: LENGTH.min
 #. placeholder {1}: LENGTH.max
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 msgid "Between {0} and {1} seconds"
 msgstr "Zwischen {0} und {1} Sekunden"
 
-#: app/components/film-editor.tsx
+#: app/helpers/filmItems.ts
 msgid "Big moment"
 msgstr "Großer Moment"
 
@@ -1220,12 +1257,12 @@ msgstr "größere oder kleinere Miniaturen"
 msgid "Bin"
 msgstr "Papierkorb"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Black background"
 msgstr "Schwarzer Hintergrund"
 
-#: app/components/email-dialog.tsx
-#: app/components/film-editor.tsx
+#: app/components/email-preview.tsx
+#: app/components/film-fields.tsx
 msgid "Bold"
 msgstr "Fett"
 
@@ -1249,11 +1286,11 @@ msgstr "Zurück in Neue Dateien holen"
 msgid "Bring in a film template exported from SkyDock, with its pictures and music"
 msgstr "Eine aus SkyDock exportierte Filmvorlage mit ihren Bildern und ihrer Musik hereinholen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Bring in music…"
 msgstr "Musik hinzufügen…"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Bring in pictures…"
 msgstr "Bilder importieren…"
 
@@ -1273,11 +1310,11 @@ msgstr "Dateien werden aus dem Papierkorb geholt"
 msgid "Bringing files back…"
 msgstr "Dateien werden zurückgeholt…"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Bringing the music in…"
 msgstr "Die Musik wird hinzugefügt…"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Bringing the pictures in…"
 msgstr "Bilder werden importiert…"
 
@@ -1294,11 +1331,11 @@ msgstr "Aus dem Papierkorb geholt"
 msgid "Build each item once, then send it to every destination it is in"
 msgstr "Jedes Element einmal erstellen und dann an jedes Ziel senden, in dem es liegt"
 
-#: app/components/place-pane.tsx
+#: app/components/place-head.tsx
 msgid "By day"
 msgstr "Nach Tag"
 
-#: app/components/place-pane.tsx
+#: app/components/place-head.tsx
 msgid "By jump"
 msgstr "Nach Sprung"
 
@@ -1314,19 +1351,18 @@ msgstr "Kamera {camera}: nichts Neues"
 msgid "Camera {camera}: nothing new — all {skipped} files already here"
 msgstr "Kamera {camera}: nichts Neues — alle {skipped} Dateien schon hier"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Camera snapshots kept."
 msgstr "Kameraschnappschüsse gespeichert."
 
-#: app/components/film-editor.tsx
+#: app/components/film-preview.tsx
 #: app/components/film-timeline.tsx
 msgid "Camera sound"
 msgstr "Kameraton"
 
-#. placeholder {0}: Math.round(loudest * 100)
-#: app/components/film-editor.tsx
-msgid "Camera sound · music {0}%"
-msgstr "Kameraton · Musik {0} %"
+#: app/components/film-preview.tsx
+msgid "Camera sound · music {percent}%"
+msgstr "Kameraton · Musik {percent} %"
 
 #: app/components/film-timeline.tsx
 msgid "Camera sound heard, the music dips under it"
@@ -1349,13 +1385,13 @@ msgstr "abbrechen"
 #: app/components/jump-name.tsx
 #: app/components/montage-card.tsx
 #: app/components/nas-folder-browser.tsx
+#: app/components/place-head.tsx
 #: app/components/preview-drawer.tsx
 #: app/components/remove-files-dialog.tsx
 #: app/components/remove-place-dialog.tsx
 #: app/components/start-again-dialog.tsx
 #: app/components/take-back-dialog.tsx
 #: app/components/upload-dialog.tsx
-#: app/routes/place.tsx
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -1380,7 +1416,11 @@ msgstr "Abgebrochen"
 msgid "Cancelling…"
 msgstr "Wird abgebrochen…"
 
-#: app/components/film-timeline.tsx
+#: app/helpers/moments.ts
+msgid "canopy"
+msgstr "Schirm"
+
+#: app/helpers/moments.ts
 msgid "Canopy"
 msgstr "Schirm"
 
@@ -1388,11 +1428,11 @@ msgstr "Schirm"
 msgid "Carry on following"
 msgstr "Verfolgung fortsetzen"
 
-#: app/routes/place.tsx
+#: app/components/place-panel.tsx
 msgid "Change"
 msgstr "Ändern"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Change folder…"
 msgstr "Ordner ändern…"
 
@@ -1412,7 +1452,7 @@ msgstr "Diese Taste ändern"
 msgid "changed"
 msgstr "geändert"
 
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 msgid "Changing the video pulls the text and the music after it along"
 msgstr "Eine Änderung am Video zieht den Text und die Musik danach mit"
 
@@ -1451,8 +1491,8 @@ msgid "Checking the storage"
 msgstr "Speicher wird geprüft"
 
 #: app/components/montage-card.tsx
+#: app/components/place-head.tsx
 #: app/routes/board.tsx
-#: app/routes/place.tsx
 msgid "Checking the storage…"
 msgstr "Speicher wird geprüft…"
 
@@ -1460,23 +1500,19 @@ msgstr "Speicher wird geprüft…"
 msgid "Choose a folder on the storage for every destination used"
 msgstr "Wähle für jedes verwendete Ziel einen Ordner auf dem Speicher"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Choose a folder on the storage. Files dropped here are sent there."
 msgstr "Wähle einen Ordner auf dem Speicher. Hier abgelegte Dateien werden dorthin gesendet."
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Choose a folder…"
 msgstr "Einen Ordner wählen…"
-
-#: app/components/nas-folder-browser.tsx
-msgid "Choose a storage folder"
-msgstr "Ordner auf dem Speicher wählen"
 
 #: app/components/work-folder-dialog.tsx
 msgid "Choose another folder…"
 msgstr "Anderen Ordner wählen…"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "choose its folder on the storage"
 msgstr "Ordner auf dem Speicher wählen"
 
@@ -1493,15 +1529,19 @@ msgstr "Ausschnitt wählen"
 msgid "Choose the part of {0}"
 msgstr "Ausschnitt von {0} wählen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Choose the part…"
 msgstr "Ausschnitt wählen…"
+
+#: app/routes/api.film-template-import.ts
+msgid "Choose the zip of a film template."
+msgstr "Wählen Sie die Zip-Datei einer Filmvorlage."
 
 #: app/components/camera-dialogs.tsx
 msgid "Choose which files…"
 msgstr "Dateien auswählen…"
 
-#: app/routes/place.tsx
+#: app/components/place-panel.tsx
 msgid "Choose…"
 msgstr "Wählen…"
 
@@ -1509,7 +1549,7 @@ msgstr "Wählen…"
 msgid "Choosing another folder"
 msgstr "Anderen Ordner wählen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-fields.tsx
 msgid "Clean"
 msgstr "Schlicht"
 
@@ -1538,7 +1578,7 @@ msgstr "Klicken, um die Dateien anzuzeigen"
 msgid "Click to list its files · ⌘/ctrl-click a second jump to compare the two · drop files here to move them into it, holding alt to copy them instead · drag onto a folder to file the whole jump"
 msgstr "Klicken, um die Dateien anzuzeigen · ⌘/Strg-Klick auf einen zweiten Sprung, um beide zu vergleichen · Dateien hier ablegen, um sie hineinzuverschieben, mit gedrückter Alt-Taste stattdessen kopieren · auf einen Ordner ziehen, um den ganzen Sprung abzulegen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Clips"
 msgstr "Clips"
 
@@ -1578,7 +1618,7 @@ msgstr "diese Liste schließen"
 msgid "Close what is inside"
 msgstr "Den Inhalt schließen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-fields.tsx
 msgid "Colour"
 msgstr "Farbe"
 
@@ -1601,6 +1641,14 @@ msgstr "Verbinden"
 #: app/routes/board.tsx
 msgid "Connect the storage"
 msgstr "Speicher verbinden"
+
+#: app/routes/manifest/change.ts
+msgid "Connect the storage first — {because}."
+msgstr "Verbinden Sie zuerst den Speicher — {because}."
+
+#: app/routes/manifest/change.ts
+msgid "Connect the storage first."
+msgstr "Verbinden Sie zuerst den Speicher."
 
 #: app/components/connection-dialog.tsx
 msgid "Connect to the storage"
@@ -1662,10 +1710,6 @@ msgstr "kopiert und hier aufgeführt — auf der Kamera selbst löschen"
 msgid "copied, not uploaded"
 msgstr "kopiert, nicht hochgeladen"
 
-#: app/hooks/useBoardModel.ts
-msgid "copied, the destination keeps its own"
-msgstr "kopiert, das Ziel behält die eigenen"
-
 #: app/components/email-dialog.tsx
 msgid "Copies the email and opens a new message, addressed and titled — paste it in, then press Send"
 msgstr "Kopiert die E-Mail und öffnet eine neue Nachricht mit Empfänger und Betreff — einfügen und dann auf Senden drücken"
@@ -1674,7 +1718,7 @@ msgstr "Kopiert die E-Mail und öffnet eine neue Nachricht mit Empfänger und Be
 msgid "copy"
 msgstr "Kopie"
 
-#: app/routes/place.tsx
+#: app/components/place-panel.tsx
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -1724,12 +1768,11 @@ msgid "Copy into montage"
 msgstr "In Montage kopieren"
 
 #: app/components/email-dialog.tsx
-#: app/components/montage-card.tsx
-#: app/components/montage-panel.tsx
+#: app/components/share-link.tsx
 msgid "Copy link"
 msgstr "Link kopieren"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Copy more cameras off and rescan to see their jumps here."
 msgstr "Kopiere weitere Kameras und scanne neu, um ihre Sprünge hier zu sehen."
 
@@ -1749,10 +1792,8 @@ msgstr "Nur die gewählten Dateien kopieren — der Rest des Neuen bleibt auf de
 msgid "Copy subject"
 msgstr "Betreff kopieren"
 
-#: app/components/montage-card.tsx
-#: app/components/montage-panel.tsx
+#: app/components/share-link.tsx
 #: app/components/storage-folder.tsx
-#: app/routes/place.tsx
 msgid "Copy the link"
 msgstr "Link kopieren"
 
@@ -1824,6 +1865,10 @@ msgstr "Kamera {label} wird kopiert"
 msgid "Copying the files back off the card"
 msgstr "Dateien werden von der Karte zurückkopiert"
 
+#: app/routes/manifest/retime-file.ts
+msgid "Correct one file at a time."
+msgstr "Korrigieren Sie eine Datei nach der anderen."
+
 #: app/components/pending.tsx
 msgid "Correcting the time…"
 msgstr "Uhrzeit wird korrigiert…"
@@ -1848,14 +1893,13 @@ msgstr "Link erstellen"
 msgid "Create and open"
 msgstr "Anlegen und öffnen"
 
-#: app/components/montage-card.tsx
-#: app/components/montage-panel.tsx
-#: app/routes/place.tsx
+#: app/components/share-link.tsx
 msgid "Create link"
 msgstr "Link erstellen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 #: app/components/film-shortcuts.tsx
+#: app/components/film-toolbar.tsx
 msgid "Crossfade"
 msgstr "Überblendung"
 
@@ -1864,25 +1908,23 @@ msgstr "Überblendung"
 msgid "Crossfade into {0}"
 msgstr "Überblendung zu {0}"
 
-#. placeholder {0}: names.before
-#. placeholder {1}: names.after
-#: app/components/film-timeline.tsx
-msgid "Crossfade of {length} seconds, from {0} into {1}"
-msgstr "Überblendung von {length} Sekunden, von {0} zu {1}"
+#: app/components/timeline-parts.tsx
+msgid "Crossfade of {length} seconds, from {before} into {after}"
+msgstr "Überblendung von {length} Sekunden, von {before} zu {after}"
 
 #: app/components/film-shortcuts.tsx
 msgid "crossfade the picked clip or piece of music with the one before it, or take the crossfade off"
 msgstr "den gewählten Clip oder das gewählte Musikstück mit dem vorherigen überblenden oder die Überblendung entfernen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Crossfade the picked clip with the clip before it"
 msgstr "Den gewählten Clip mit dem vorherigen Clip überblenden"
 
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 msgid "Crossfade the picked piece with the piece before it"
 msgstr "Das gewählte Stück mit dem vorherigen Stück überblenden"
 
-#: app/components/film-timeline.tsx
+#: app/components/timeline-parts.tsx
 msgid "Crossfade them"
 msgstr "Überblenden"
 
@@ -1900,11 +1942,11 @@ msgstr "Eigene"
 msgid "Cut"
 msgstr "Schnitt"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Cut a mount or a finger out of the corner. Same keeps the shape the clip already has."
 msgstr "Schneide eine Halterung oder einen Finger aus der Ecke. Gleich behält die Form, die der Clip schon hat."
 
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 msgid "Cut at playhead"
 msgstr "Am Abspielkopf schneiden"
 
@@ -1920,14 +1962,15 @@ msgstr "am Abspielkopf schneiden; Schnitt ist hier aus, diese Taste bewirkt nich
 msgid "Dark"
 msgstr "Dunkel"
 
+#: app/components/comparison-dialog.tsx
 #: app/components/delivered-list.tsx
 #: app/components/jump-time.tsx
 msgid "Day"
 msgstr "Tag"
 
-#: app/components/film-editor.tsx
 #: app/components/film-shortcuts.tsx
 #: app/components/film-templates-dialog.tsx
+#: app/components/film-toolbar.tsx
 #: app/components/take-back-dialog.tsx
 msgid "Delete"
 msgstr "Löschen"
@@ -1960,7 +2003,7 @@ msgstr "Von der Kamera löschen"
 msgid "Delete from the camera…"
 msgstr "Von der Kamera löschen…"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Delete from this machine what {name} has on the storage, once the storage is proved to hold it. Asks first."
 msgstr "Löscht von diesem Rechner, was {name} auf dem Speicher hat, sobald nachgewiesen ist, dass der Speicher es enthält. Fragt vorher nach."
 
@@ -1982,7 +2025,6 @@ msgstr "Sprung löschen"
 msgid "Delete montage"
 msgstr "Montage löschen"
 
-#: app/components/montage-panel.tsx
 #: app/components/montage-view.tsx
 msgid "Delete montage…"
 msgstr "Montage löschen…"
@@ -1999,7 +2041,7 @@ msgstr "Verfolgung löschen"
 msgid "delete the picked item"
 msgstr "das gewählte Element löschen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 msgid "Delete the picked item"
 msgstr "Das gewählte Element löschen"
 
@@ -2053,7 +2095,7 @@ msgstr "Löscht, was hier liegt, samt dem ganzen Ordner"
 msgid "Deleting what is here, file by file"
 msgstr "Löscht, was hier liegt, Datei für Datei"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Delivered as a landscape clip: the picture in the middle, the sides filled with it blurred — nothing cut away"
 msgstr "Als Querformat-Clip ausgeliefert: das Bild in der Mitte, die Seiten mit ihm unscharf gefüllt — nichts wird weggeschnitten"
 
@@ -2061,8 +2103,8 @@ msgstr "Als Querformat-Clip ausgeliefert: das Bild in der Mitte, die Seiten mit 
 msgid "Delivery"
 msgstr "Lieferung"
 
-#: app/hooks/useBoardModel.ts
-#: app/routes/place.tsx
+#: app/components/place-panel.tsx
+#: app/helpers/boardFacts.ts
 msgid "Destination"
 msgstr "Ziel"
 
@@ -2075,7 +2117,7 @@ msgstr "Ziele"
 msgid "Details"
 msgstr "Details"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Development only: forget the marks, moved ones too, and find them again from the footage"
 msgstr "Nur Entwicklung: die Marken vergessen, auch verschobene, und aus dem Filmmaterial neu finden"
 
@@ -2126,7 +2168,7 @@ msgstr "Fertig — auf diesem Rechner behalten"
 msgid "Done — kept on this machine as it is."
 msgstr "Fertig — unverändert auf diesem Rechner behalten."
 
-#: app/routes/place.tsx
+#: app/components/place-panel.tsx
 msgid "Done — only the storage holds them now"
 msgstr "Fertig — nur der Speicher hält sie jetzt"
 
@@ -2134,11 +2176,11 @@ msgstr "Fertig — nur der Speicher hält sie jetzt"
 msgid "Done editing"
 msgstr "Fertig"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "down"
 msgstr "hoch"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Down"
 msgstr "Senkrecht"
 
@@ -2146,13 +2188,9 @@ msgstr "Senkrecht"
 msgid "Drag a box around the part to follow, in the picture."
 msgstr "Ziehen Sie im Bild einen Rahmen um das Teil, das verfolgt werden soll."
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Drag a clip onto the video track, between two clips or at either end."
 msgstr "Zieh einen Clip auf die Videospur, zwischen zwei Clips oder an ein Ende."
-
-#: app/components/folder-owed.tsx
-msgid "Drag a jump onto a destination on the left, or use Move to… on it"
-msgstr "Zieh einen Sprung auf ein Ziel links oder nutze darauf Verschieben nach…"
 
 #: app/components/shortcuts-dialog.tsx
 msgid "Drag a jump or files onto a dropzone"
@@ -2162,15 +2200,15 @@ msgstr "Einen Sprung oder Dateien auf eine Dropzone ziehen"
 msgid "Drag clips from the left onto the timeline to start the film."
 msgstr "Zieh Clips von links auf die Zeitleiste, um den Film zu beginnen."
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Drag one onto a destination in the sidebar — or open it and press Move to…"
 msgstr "Ziehe einen auf ein Ziel in der Seitenleiste — oder öffne ihn und wähle Verschieben nach…"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Drag onto a zip, or press one to make a new zip."
 msgstr "Auf ein Zip ziehen oder eines drücken, um ein neues Zip zu machen."
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Drag the corners to any shape"
 msgstr "Zieh die Ecken in jede beliebige Form"
 
@@ -2182,7 +2220,7 @@ msgstr "Ziehen Sie die Enden des Teils über das, was der Film zeigt, oder drüc
 msgid "Drag the picture to look around and use the wheel to zoom, then press Add a snapshot to keep this view at this moment. Between two snapshots the camera glides from one to the other. Q and E tilt the view."
 msgstr "Ziehen Sie das Bild, um sich umzusehen, und zoomen Sie mit dem Rad. Drücken Sie dann Schnappschuss hinzufügen, um diese Ansicht an diesem Moment festzuhalten. Zwischen zwei Schnappschüssen gleitet die Kamera von einem zum anderen. Q und E neigen die Ansicht."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Drag the rectangle to move it, a corner to resize. What is dimmed is cut away."
 msgstr "Zieh das Rechteck, um es zu verschieben, eine Ecke, um die Größe zu ändern. Was abgedunkelt ist, wird weggeschnitten."
 
@@ -2206,19 +2244,19 @@ msgstr "Leg einen Clip auf einem Ziel, einer Montage oder einem Sprung ab, um ih
 msgid "Drop a jump or files here to make a montage — its name is asked for first"
 msgstr "Leg hier einen Sprung oder Dateien ab, um eine Montage zu erstellen — zuerst wird nach ihrem Namen gefragt"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Drop files here"
 msgstr "Dateien hier ablegen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "drop here"
 msgstr "hier ablegen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Drop here to make another zip"
 msgstr "Hier ablegen für ein weiteres ZIP"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Drop here: it makes a zip"
 msgstr "Hier ablegen: daraus wird ein ZIP"
 
@@ -2250,10 +2288,6 @@ msgstr "Bearbeiten"
 msgid "Edit {name}"
 msgstr "{name} bearbeiten"
 
-#: app/components/montage-card.tsx
-msgid "edit and render it"
-msgstr "schneiden und rendern"
-
 #: app/components/film-shortcuts.tsx
 msgid "Edit shortcuts"
 msgstr "Tastenkürzel bearbeiten"
@@ -2272,7 +2306,7 @@ msgstr "Vorlage bearbeiten…"
 msgid "Edited"
 msgstr "Bearbeitet"
 
-#: app/components/film-editor.tsx
+#: app/components/film-bench.tsx
 msgid "Edited on the small copies, rendered from the clips themselves"
 msgstr "Auf den kleinen Kopien geschnitten, aus den Clips selbst gerendert"
 
@@ -2280,7 +2314,7 @@ msgstr "Auf den kleinen Kopien geschnitten, aus den Clips selbst gerendert"
 msgid "Editing"
 msgstr "Bearbeiten"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Effect"
 msgstr "Effekt"
 
@@ -2288,13 +2322,17 @@ msgstr "Effekt"
 msgid "Either way, nothing filed to a destination or a montage is touched, and no original file is."
 msgstr "So oder so wird nichts angefasst, was in einem Ziel oder einer Montage abgelegt ist, und auch keine Originaldatei."
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Eject"
 msgstr "Auswerfen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-fields.tsx
 msgid "Elegant"
 msgstr "Elegant"
+
+#: app/helpers/import.ts
+msgid "elsewhere"
+msgstr "woanders"
 
 #: app/components/places-tree.tsx
 msgid "Elsewhere"
@@ -2309,7 +2347,7 @@ msgstr "{0} mailen…"
 msgid "Email {firstname}…"
 msgstr "{firstname} mailen…"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Email preview"
 msgstr "E-Mail-Vorschau"
 
@@ -2317,10 +2355,6 @@ msgstr "E-Mail-Vorschau"
 #: app/components/montage-steps.tsx
 msgid "Email the link"
 msgstr "Link per E-Mail senden"
-
-#: app/components/montage-steps.tsx
-msgid "Email the link…"
-msgstr "Link per E-Mail senden…"
 
 #: app/components/delivered-list.tsx
 #: app/components/montage-panel.tsx
@@ -2337,16 +2371,16 @@ msgstr "gesendet am {0}"
 msgid "Empty"
 msgstr "Leer"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "End"
 msgstr "Ende"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 #: app/components/video-cropper.tsx
 msgid "End here"
 msgstr "Hier enden"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 msgid "End the clip at the playhead"
 msgstr "Clip an der Abspielposition beenden"
 
@@ -2354,7 +2388,7 @@ msgstr "Clip an der Abspielposition beenden"
 msgid "End the follow here"
 msgstr "Verfolgung hier beenden"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Ends with"
 msgstr "Endet auf"
 
@@ -2374,7 +2408,7 @@ msgstr "Esc"
 msgid "Esc closes the dialogs"
 msgstr "Esc schließt die Dialoge"
 
-#: app/components/film-editor.tsx
+#: app/components/film-render.tsx
 msgid "Estimating the size…"
 msgstr "Größe wird geschätzt …"
 
@@ -2422,7 +2456,7 @@ msgstr "jede Kürzung und jeder Bildausschnitt sowie jede korrigierte Zeit"
 msgid "Everything here is also on the storage."
 msgstr "Alles hier ist auch auf dem Speicher."
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Everything is on the storage"
 msgstr "Alles ist auf dem Speicher"
 
@@ -2443,11 +2477,12 @@ msgid "Everything, as just scanned"
 msgstr "Alles, wie gerade eingelesen"
 
 #: app/components/file-list.tsx
+#: app/helpers/moments.ts
 msgid "exit"
 msgstr "Ausstieg"
 
-#: app/components/film-timeline.tsx
 #: app/components/inspector.tsx
+#: app/helpers/moments.ts
 msgid "Exit"
 msgstr "Absprung"
 
@@ -2463,24 +2498,24 @@ msgstr "{name} mit Bildern und Musik exportieren"
 msgid "F"
 msgstr "F"
 
-#: app/components/film-editor.tsx
+#: app/components/film-fields.tsx
 msgid "Fade"
 msgstr "Einblenden"
 
-#: app/components/film-editor.tsx
+#: app/components/film-fields.tsx
 msgctxt "a fade from black, not a crossfade"
 msgid "Fade in"
 msgstr "Einblenden"
 
-#: app/components/film-timeline.tsx
+#: app/components/timeline-parts.tsx
 msgid "Fade in of {name}"
 msgstr "Einblenden von {name}"
 
-#: app/components/film-editor.tsx
+#: app/components/film-fields.tsx
 msgid "Fade out"
 msgstr "Ausblenden"
 
-#: app/components/film-timeline.tsx
+#: app/components/timeline-parts.tsx
 msgid "Fade out of {name}"
 msgstr "Ausblenden von {name}"
 
@@ -2489,11 +2524,11 @@ msgstr "Ausblenden von {name}"
 msgid "failed"
 msgstr "fehlgeschlagen"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Felt, least"
 msgstr "Gespürt, am wenigsten"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Felt, most"
 msgstr "Gespürt, am meisten"
 
@@ -2505,14 +2540,14 @@ msgstr "Auf diese Maschine zurückholen"
 msgid "Fetching"
 msgstr "Wird geholt"
 
-#: app/components/storage-folder.tsx
 #: app/helpers/parcels.ts
 msgid "file"
 msgstr "Datei"
 
+#. placeholder {0}: files.length
 #: app/components/comparison-dialog.tsx
-msgid "File {position} of {fileCount}:"
-msgstr "Datei {position} von {fileCount}:"
+msgid "File {position} of {0}:"
+msgstr "Datei {position} von {0}:"
 
 #: app/components/inspector.tsx
 msgid "File it to"
@@ -2527,9 +2562,25 @@ msgstr "dort ablegen"
 msgid "Files"
 msgstr "Dateien"
 
+#: app/routes/api.busy.ts
+msgid "Files are being brought back from the bin"
+msgstr "Dateien werden aus dem Papierkorb geholt"
+
+#: app/routes/api.busy.ts
+msgid "Files are being copied back"
+msgstr "Dateien werden zurückkopiert"
+
+#: app/routes/api.busy.ts
+msgid "Files are being deleted off a camera"
+msgstr "Dateien werden von einer Kamera gelöscht"
+
+#: app/routes/api.busy.ts
+msgid "Files are being put in the bin"
+msgstr "Dateien werden in den Papierkorb gelegt"
+
 #: app/components/comparison-dialog.tsx
-msgid "Files of {jump}"
-msgstr "Dateien von {jump}"
+msgid "Files of {label}"
+msgstr "Dateien von {label}"
 
 #: app/components/jobs-panel.tsx
 msgid "Files prepared"
@@ -2539,7 +2590,7 @@ msgstr "Dateien vorbereitet"
 msgid "film"
 msgstr "Film"
 
-#: app/components/film-editor.tsx
+#: app/components/film-bench.tsx
 #: app/components/montage-panel.tsx
 msgid "Film"
 msgstr "Film"
@@ -2560,7 +2611,7 @@ msgstr "Tastenkürzel des Filmeditors"
 msgid "Film in"
 msgstr "Film in"
 
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 msgid "Film length (seconds)"
 msgstr "Filmlänge (Sekunden)"
 
@@ -2588,11 +2639,11 @@ msgid "Film templates…"
 msgstr "Filmvorlagen…"
 
 #: app/components/page-head.tsx
-#: app/components/place-pane.tsx
+#: app/components/place-head.tsx
 msgid "Find a file"
 msgstr "Datei suchen"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Find a montage"
 msgstr "Montage suchen"
 
@@ -2604,7 +2655,7 @@ msgstr "alles finden"
 msgid "Find anything"
 msgstr "Alles durchsuchen"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Find the marks again"
 msgstr "Marken neu finden"
 
@@ -2620,13 +2671,13 @@ msgstr "Sprünge werden gesucht"
 msgid "Finish the edit and render the film. The board notices the film by itself."
 msgstr "Schließe den Schnitt ab und rendere den Film. Die Übersicht bemerkt den Film von selbst."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "Flat picture"
 msgstr "Flaches Bild"
 
-#: app/components/film-timeline.tsx
-msgid "Fold the stacked rows of {label}"
-msgstr "Gestapelte Zeilen von {label} einklappen"
+#: app/components/timeline-parts.tsx
+msgid "Fold the stacked rows of {name}"
+msgstr "Gestapelte Zeilen von {name} einklappen"
 
 #: app/components/file-browser.tsx
 msgid "Fold this day"
@@ -2640,6 +2691,10 @@ msgstr "Ordner"
 #: app/components/nas-folder-browser.tsx
 msgid "Folder name"
 msgstr "Ordnername"
+
+#: app/routes/api.nas.ts
+msgid "Folder path and name are required."
+msgstr "Pfad und Name des Ordners sind erforderlich."
 
 #: app/components/places-tree.tsx
 msgid "Folders"
@@ -2659,15 +2714,15 @@ msgstr "Verfolgung von {0} s bis {1} s"
 msgid "Following… press Enter to pause, or Stop following to end it where the picture is."
 msgstr "Verfolgung läuft… Drücken Sie die Eingabetaste zum Anhalten oder Verfolgung beenden, um an dieser Stelle aufzuhören."
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Font"
 msgstr "Schrift"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "For a camera mounted sideways or upside down — a quarter turn makes it portrait."
 msgstr "Für eine seitlich oder kopfüber montierte Kamera — eine Vierteldrehung macht Hochformat daraus."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "For a camera mounted sideways or upside down."
 msgstr "Für eine seitlich oder kopfüber montierte Kamera."
 
@@ -2687,7 +2742,7 @@ msgstr "Vergessen"
 msgid "Forget this camera"
 msgstr "Diese Kamera vergessen"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Forget this camera…"
 msgstr "Diese Kamera vergessen…"
 
@@ -2699,11 +2754,11 @@ msgstr "Diesen vergessen — nichts, was gesendet oder kopiert wurde, wird anget
 msgid "Forget what is listed here — nothing that was sent or copied is touched"
 msgstr "Vergessen, was hier aufgelistet ist — nichts, was gesendet oder kopiert wurde, wird angetastet"
 
-#: app/components/film-editor.tsx
+#: app/components/film-render.tsx
 msgid "Format"
 msgstr "Format"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 msgid "Forward ten seconds"
 msgstr "Zehn Sekunden vor"
 
@@ -2717,11 +2772,13 @@ msgid "frame"
 msgstr "Bildausschnitt"
 
 #: app/components/film-part.tsx
+#: app/components/framing-choices.tsx
 #: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Frame"
 msgstr "Bildausschnitt"
 
-#: app/components/film-editor.tsx
+#: app/components/film-render.tsx
 msgid "Frame rate"
 msgstr "Bildrate"
 
@@ -2729,11 +2786,11 @@ msgstr "Bildrate"
 msgid "Frame saved — about {kept}% of the picture, keeping its shape. Applied at the next Process."
 msgstr "Bildausschnitt gespeichert — etwa {kept} % des Bildes, Form bleibt erhalten. Wird beim nächsten Aufbereiten angewendet."
 
-#: app/components/preview-drawer.tsx
-msgid "frame: {shown}"
-msgstr "Ausschnitt: {shown}"
+#: app/components/preview-stage.tsx
+msgid "frame: {shape}"
+msgstr "Ausschnitt: {shape}"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "frame: whole"
 msgstr "Ausschnitt: ganz"
 
@@ -2750,11 +2807,11 @@ msgstr "Zugeschnitten"
 msgid "Framed when this file was processed — about {kept}% of the picture, keeping its shape"
 msgstr "Beim Aufbereiten dieser Datei zugeschnitten — etwa {kept} % des Bildes, Form bleibt erhalten"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Framed."
 msgstr "Zugeschnitten."
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Free"
 msgstr "Frei"
 
@@ -2777,7 +2834,7 @@ msgstr "Platz freigeben — {who}"
 
 #: app/components/montage-card.tsx
 #: app/components/montage-view.tsx
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Free up space…"
 msgstr "Platz freigeben…"
 
@@ -2790,10 +2847,15 @@ msgstr "{bytes} am {0} freigegeben"
 msgid "Freed from this machine"
 msgstr "Von diesem Rechner freigegeben"
 
-#: app/components/file-list.tsx
-#: app/routes/place.tsx
+#: app/components/file-status.tsx
+#: app/components/montage-panel.tsx
 msgid "Freed from this machine — it is on the storage only now."
 msgstr "Von diesem Rechner freigegeben — es liegt jetzt nur noch auf dem Speicher."
+
+#: app/routes/manifest/copy-files.ts
+#: app/routes/manifest/make-montage.ts
+msgid "Freed from this machine — on the storage only, with no file here to copy."
+msgstr "Von diesem Rechner freigegeben — nur noch auf dem Speicher, hier ist keine Datei zum Kopieren."
 
 #: app/hooks/useBoardModel.ts
 msgid "Freed from this machine — there is no file here to copy."
@@ -2815,15 +2877,19 @@ msgstr "Freifall"
 msgid "Freeing {label}"
 msgstr "{label} wird freigegeben"
 
+#: app/routes/manifest/free-dropzone.ts
+#: app/routes/manifest/free-montage.ts
+msgid "freeing needs it to prove it holds the files"
+msgstr "zum Freigeben muss er nachweisen, dass er die Dateien enthält"
+
 #: app/components/pending.tsx
 msgid "Freeing space…"
 msgstr "Speicher wird freigegeben…"
 
 #: app/components/dialog-host.tsx
 #: app/components/move-to.tsx
+#: app/components/place-head.tsx
 #: app/helpers/places.ts
-#: app/hooks/useDragAndDrop.ts
-#: app/routes/place.tsx
 msgid "Fresh files"
 msgstr "Neue Dateien"
 
@@ -2851,11 +2917,11 @@ msgstr "Von den Kameras"
 msgid "From the computer…"
 msgstr "Vom Computer …"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 msgid "From the exit to a few seconds after the landing"
 msgstr "Vom Absprung bis wenige Sekunden nach der Landung"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "From the exit to a few seconds after the landing."
 msgstr "Vom Absprung bis ein paar Sekunden nach der Landung."
 
@@ -2863,7 +2929,7 @@ msgstr "Vom Absprung bis ein paar Sekunden nach der Landung."
 msgid "From the music"
 msgstr "Aus der Musik"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Full frame"
 msgstr "Vollbild"
 
@@ -2879,12 +2945,11 @@ msgstr "Originalgröße"
 msgid "gap"
 msgstr "Lücke"
 
-#: app/components/folder-owed.tsx
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Gather the loose files here into jumps, by the gap rule — nothing is forgotten"
 msgstr "Die losen Dateien hier nach der Lückenregel zu Sprüngen zusammenfassen — nichts geht verloren"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Give every other clip in this jump the same rectangle — a badly mounted camera is badly mounted for the whole jump"
 msgstr "Allen anderen Clips in diesem Sprung dasselbe Rechteck geben — eine schlecht montierte Kamera ist es für den ganzen Sprung"
 
@@ -2892,9 +2957,17 @@ msgstr "Allen anderen Clips in diesem Sprung dasselbe Rechteck geben — eine sc
 msgid "Give it a name — a person or an event. The name becomes its folder and its film."
 msgstr "Gib ihm einen Namen — eine Person oder ein Ereignis. Der Name wird sein Ordner und sein Film."
 
-#: app/components/inspector.tsx
+#: app/components/montage-panel.tsx
 msgid "Give it a name — a person, an event. It becomes the montage’s folder."
 msgstr "Gib ihr einen Namen — eine Person, ein Ereignis. Er wird zum Ordner der Montage."
+
+#: app/helpers/montage.ts
+msgid "Give the montage a name first."
+msgstr "Geben Sie der Montage zuerst einen Namen."
+
+#: app/routes/manifest/make-montage.ts
+msgid "Give the montage a name."
+msgstr "Geben Sie der Montage einen Namen."
 
 #: app/components/upload-dialog.tsx
 msgid "Give the project folder a name"
@@ -2904,20 +2977,20 @@ msgstr "Gib dem Projektordner einen Namen"
 msgid "Give this one file a link — anybody holding it can fetch it, and nothing else in the folder"
 msgstr "Nur dieser Datei einen Link geben — wer ihn hat, kann sie herunterladen, und sonst nichts im Ordner"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Give to every clip in the jump"
 msgstr "Auf jeden Clip im Sprung anwenden"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Give to every photo in the jump"
 msgstr "Auf jedes Foto im Sprung anwenden"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 #: app/components/snapshots.tsx
 msgid "Go to"
 msgstr "Gehe zu"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Go to the {moment}"
 msgstr "Springe zu: {moment}"
 
@@ -2930,7 +3003,7 @@ msgstr "Zum Schnappschuss bei {0}"
 msgid "go to the start or the end of the timeline"
 msgstr "zum Anfang oder zum Ende der Zeitleiste springen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-preview.tsx
 msgid "Go to this mark"
 msgstr "Zu dieser Marke springen"
 
@@ -2946,20 +3019,20 @@ msgstr "Die Kamera wird durchgesehen — ihre Dateien erscheinen hier nach und n
 msgid "Greet by first name"
 msgstr "Mit dem Vornamen anreden"
 
-#: app/components/film-editor.tsx
-#: app/components/place-pane.tsx
+#: app/helpers/moments.ts
+msgid "ground"
+msgstr "Boden"
+
+#: app/components/film-toolbar.tsx
+#: app/components/place-head.tsx
 msgid "Group"
 msgstr "Gruppieren"
-
-#: app/components/folder-owed.tsx
-msgid "Group loose files into jumps"
-msgstr "Lose Dateien zu Sprüngen gruppieren"
 
 #: app/components/pending.tsx
 msgid "Grouping the loose files…"
 msgstr "Lose Dateien werden gruppiert…"
 
-#: app/components/film-editor.tsx
+#: app/components/film-fields.tsx
 msgid "Hand"
 msgstr "Handschrift"
 
@@ -2967,11 +3040,11 @@ msgstr "Handschrift"
 msgid "handed over, not a drive — slower than a card reader"
 msgstr "übergeben, kein Laufwerk — langsamer als ein Kartenleser"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Hear these clips"
 msgstr "Diese Clips hören"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 #: app/components/film-timeline.tsx
 msgid "Hear this clip"
 msgstr "Diesen Clip hören"
@@ -2980,17 +3053,13 @@ msgstr "Diesen Clip hören"
 msgid "Hear this clip: the music dips under it"
 msgstr "Diesen Clip hören: die Musik wird darunter leiser"
 
-#: app/components/film-editor.tsx
+#: app/components/film-bench.tsx
 msgid "Height of the timeline"
 msgstr "Höhe der Zeitleiste"
 
 #: app/helpers/parcels.ts
 msgid "here too"
 msgstr "auch hier"
-
-#: app/components/storage-folder.tsx
-msgid "Here too"
-msgstr "Auch hier"
 
 #: app/components/camera-files.tsx
 msgid "here, not uploaded"
@@ -3012,6 +3081,10 @@ msgstr "Liste ausblenden"
 msgid "Hold alt while dropping to copy it into the other jump instead."
 msgstr "Halte beim Ablegen Alt gedrückt, um es stattdessen in den anderen Sprung zu kopieren."
 
+#: app/routes/api.nas.ts
+msgid "Host, username, and password are required."
+msgstr "Host, Benutzername und Passwort sind erforderlich."
+
 #: app/components/connection-dialog.tsx
 msgid "Hostname is required"
 msgstr "Hostname ist erforderlich"
@@ -3024,12 +3097,24 @@ msgstr "Wie groß das ganze Board gezeichnet wird — oder ⌘/Strg mit + und �
 msgid "How files are shown"
 msgstr "Darstellung der Dateien"
 
-#: app/components/film-editor.tsx
+#: app/components/email-preview.tsx
+msgid "how long the film runs, empty with no film"
+msgstr "wie lange der Film dauert, leer ohne Film"
+
+#: app/components/email-preview.tsx
+msgid "how many clips, empty with none"
+msgstr "wie viele Clips, leer ohne Clip"
+
+#: app/components/email-preview.tsx
+msgid "how many photos, empty with none"
+msgstr "wie viele Fotos, leer ohne Foto"
+
+#: app/components/film-library.tsx
 #: app/components/film-timeline.tsx
 msgid "Images"
 msgstr "Bilder"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Import the jump marks"
 msgstr "Die Sprungmarken importieren"
 
@@ -3051,11 +3136,7 @@ msgstr "In {0}"
 msgid "In {0}’s montage"
 msgstr "Im Film von {0}"
 
-#: app/components/file-browser.tsx
-msgid "in no jump"
-msgstr "in keinem Sprung"
-
-#. placeholder {0}: chosen.files.length
+#. placeholder {0}: open.files.length
 #: app/components/file-browser.tsx
 msgid "in no jump · {0}"
 msgstr "in keinem Sprung · {0}"
@@ -3068,7 +3149,7 @@ msgstr "im Papierkorb"
 msgid "In the bin"
 msgstr "Im Papierkorb"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "In the film"
 msgstr "Im Film"
 
@@ -3080,7 +3161,7 @@ msgstr "Im Player des Rechners"
 msgid "in the plane"
 msgstr "im Flugzeug"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "In the project folder"
 msgstr "Im Projektordner"
 
@@ -3093,11 +3174,11 @@ msgid "Inside"
 msgstr "Enthalten"
 
 #. placeholder {0}: item.name
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "Inside {0}"
 msgstr "In {0}"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Inspector"
 msgstr "Inspektor"
 
@@ -3105,17 +3186,56 @@ msgstr "Inspektor"
 msgid "is filled from their montage. A line whose variables are all empty for a montage — no film, no photos — is left out of their email."
 msgstr "wird aus seiner Montage befüllt. Eine Zeile, deren Variablen für eine Montage alle leer sind — kein Film, keine Fotos —, fällt aus seiner E-Mail weg."
 
+#: app/helpers/import.ts
+msgid "it cannot move"
+msgstr "sie kann nicht verschoben werden"
+
 #: app/components/camera-dialogs.tsx
 msgid "It holds {fresh, plural, one {# file} other {# files}} that {fresh, plural, one {is} other {are}} not on this machine yet. SkyDock will remember this camera, so it is in the list next time even when it is not plugged in."
 msgstr "Sie enthält {fresh, plural, one {# Datei, die} other {# Dateien, die}} noch nicht auf diesem Rechner {fresh, plural, one {ist} other {sind}}. SkyDock merkt sich diese Kamera, sodass sie beim nächsten Mal auch ohne Verbindung in der Liste steht."
+
+#: app/routes/api.follow.ts
+msgid "It is being followed already."
+msgstr "Es wird bereits verfolgt."
+
+#: app/routes/manifest/upload-group.ts
+#: app/routes/manifest/upload-montage.ts
+msgid "It is being processed — upload it once that is done."
+msgstr "Es wird gerade aufbereitet — danach hochladen."
 
 #: app/helpers/notes.ts
 msgid "It is being processed — wait for it to finish"
 msgstr "Es wird gerade verarbeitet — warten Sie, bis es fertig ist"
 
+#: app/routes/manifest/change.ts
+msgid "It is being processed — wait for it to finish."
+msgstr "Es wird gerade aufbereitet — warten Sie, bis es fertig ist."
+
+#: app/routes/manifest/process.ts
+msgid "It is being uploaded — process it again once the upload is done."
+msgstr "Es wird gerade hochgeladen — nach dem Upload erneut aufbereiten."
+
+#: app/routes/api.edit.ts
+msgid "It is being uploaded — render it again once the upload is done."
+msgstr "Es wird gerade hochgeladen — nach dem Upload erneut rendern."
+
 #: app/helpers/notes.ts
 msgid "It is being uploaded — wait for the upload to finish"
 msgstr "Es wird gerade hochgeladen — warten Sie, bis der Upload fertig ist"
+
+#: app/routes/manifest/change.ts
+msgid "It is being uploaded — wait for the upload to finish."
+msgstr "Es wird gerade hochgeladen — warten Sie, bis der Upload fertig ist."
+
+#: app/routes/manifest/delete-jump.ts
+#: app/routes/manifest/retime-file.ts
+#: app/routes/manifest/shift-files-time.ts
+msgid "It is on the storage — uploaded is the end of editing."
+msgstr "Es liegt auf dem Speicher — nach dem Hochladen wird nichts mehr bearbeitet."
+
+#: app/routes/api.edit-clips.ts
+msgid "It is on the storage only — bring it back first."
+msgstr "Es liegt nur auf dem Speicher — holen Sie es zuerst zurück."
 
 #. placeholder {0}: edit.texts.length
 #. placeholder {1}: edit.music.length
@@ -3135,7 +3255,7 @@ msgstr "Sie wurde vergessen, oder das ist eine Adresse von einem anderen Rechner
 msgid "It was not sent after all"
 msgstr "Sie wurde doch nicht gesendet"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Italic"
 msgstr "Kursiv"
 
@@ -3143,8 +3263,11 @@ msgstr "Kursiv"
 msgid "its {files, plural, one {# file stays} other {# files stay}}, loose in Fresh files, with their trims"
 msgstr "seine {files, plural, one {# Datei bleibt} other {# Dateien bleiben}}, lose in Neue Dateien, mit ihren Kürzungen"
 
+#: app/routes/api.edit.ts
+msgid "Its copies are being processed — render it once that is done."
+msgstr "Die Kopien werden gerade aufbereitet — danach rendern."
+
 #: app/components/file-browser.tsx
-#: app/components/inspector.tsx
 msgid "Its files"
 msgstr "Seine Dateien"
 
@@ -3156,18 +3279,30 @@ msgstr "Seine Dateien sind geblieben, wo sie waren."
 msgid "Its files that are already here stay where they are. The next time it is plugged in, SkyDock will treat it as a new camera and ask."
 msgstr "Ihre schon hier liegenden Dateien bleiben, wo sie sind. Beim nächsten Einstecken behandelt SkyDock sie als neue Kamera und fragt."
 
+#: app/routes/manifest/upload-montage.ts
+msgid "Its film is being rendered — upload it once the render is done, or cancel the render to send the film as it was."
+msgstr "Der Film wird gerade gerendert — nach dem Rendern hochladen oder das Rendern abbrechen, um den Film so zu senden, wie er war."
+
 #: app/helpers/notes.ts
 msgid "Its film is being rendered — wait for the render to finish, or cancel it"
 msgstr "Sein Film wird gerade gerendert — warten Sie, bis das Rendern fertig ist, oder brechen Sie es ab"
 
-#: app/components/inspector.tsx
-msgid "Its film is edited here — a new name renames its folder, its copies, its edit and its film, with nothing to process again."
-msgstr "Sein Film wird hier geschnitten — ein neuer Name benennt seinen Ordner, seine Kopien, seinen Schnitt und seinen Film um, ohne erneutes Aufbereiten."
+#: app/routes/manifest/change.ts
+msgid "Its film is being rendered — wait for the render to finish, or cancel it."
+msgstr "Der Film wird gerade gerendert — warten Sie, bis das Rendern fertig ist, oder brechen Sie es ab."
 
+#: app/routes/manifest/process.ts
+msgid "Its film is being rendered from these copies — process it again once the render is done, or cancel it."
+msgstr "Der Film wird gerade aus diesen Kopien gerendert — nach dem Rendern erneut aufbereiten oder das Rendern abbrechen."
+
+#: app/components/place-head.tsx
 #: app/components/take-back-dialog.tsx
-#: app/routes/place.tsx
 msgid "its folder"
 msgstr "sein Ordner"
+
+#: app/routes/manifest/open-folder.ts
+msgid "Its folder is not there yet — it is made with the first edit of the film."
+msgstr "Der Ordner ist noch nicht da — er entsteht mit dem ersten Schnitt des Films."
 
 #: app/components/montage-panel.tsx
 msgid "Its folder, its copies, its edit and its film take the new name — nothing is processed again."
@@ -3176,6 +3311,10 @@ msgstr "Sein Ordner, seine Kopien, sein Schnitt und sein Film erhalten den neuen
 #: app/components/file-list.tsx
 msgid "Its jump was found — the exit is at {exit}"
 msgstr "Sein Sprung wurde gefunden — der Ausstieg ist bei {exit}"
+
+#: app/routes/manifest/set-moment.ts
+msgid "Its marks are where the camera put them."
+msgstr "Die Marken sind dort, wo die Kamera sie gesetzt hat."
 
 #: app/components/file-list.tsx
 msgid "Its proxy is ready — the small copy the preview plays at once"
@@ -3209,6 +3348,10 @@ msgstr "Kommt zur Montage von {joined}{copied}"
 #: app/components/inspector.tsx
 msgid "Jump · {0}"
 msgstr "Sprung · {0}"
+
+#: app/helpers/sections.ts
+msgid "Jump {number}"
+msgstr "Sprung {number}"
 
 #: app/components/montage-view.tsx
 msgid "Jump of {day} · {what} · {size}"
@@ -3249,11 +3392,11 @@ msgstr "Höchstens 60 Zeichen"
 msgid "Keep the edit aside and take it away — the copies and the film stay"
 msgstr "Den Schnitt beiseitelegen und entfernen — die Kopien und der Film bleiben"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Keep the shape this clip already has"
 msgstr "Die Form behalten, die dieser Clip schon hat"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Keeps"
 msgstr "Behält"
 
@@ -3263,8 +3406,8 @@ msgstr "Behält"
 msgid "Keeps {0, plural, one {# text} other {# texts}}, {1, plural, one {# piece of music} other {# pieces of music}} and the camera-sound level. The clips stay with this film."
 msgstr "Behält {0, plural, one {# Text} other {# Texte}}, {1, plural, one {# Musikstück} other {# Musikstücke}} und die Lautstärke des Kameratons. Die Clips bleiben bei diesem Film."
 
-#. placeholder {0}: percent(frame.width * frame.height)
-#: app/components/preview-drawer.tsx
+#. placeholder {0}: percent(cut.width * cut.height)
+#: app/components/preview-stage.tsx
 msgid "keeps {0} of the picture"
 msgstr "behält {0} des Bildes"
 
@@ -3280,10 +3423,6 @@ msgstr "Wird so übernommen, wie es geschrieben ist, für jede E-Mail."
 #: app/components/start-again-dialog.tsx
 msgid "Kept aside in .projects, then taken away"
 msgstr "In .projects beiseitegelegt, dann entfernt"
-
-#: app/components/storage-folder.tsx
-msgid "Kept on the storage"
-msgstr "Auf dem Speicher behalten"
 
 #: app/components/delivered-list.tsx
 msgid "Kept on this machine"
@@ -3314,12 +3453,12 @@ msgstr "Tastenkürzel…"
 msgid "Laid out as shown, to paste into any mail"
 msgstr "So formatiert wie angezeigt, zum Einfügen in jede Mail"
 
-#: app/components/film-timeline.tsx
 #: app/components/inspector.tsx
+#: app/helpers/moments.ts
 msgid "Landing"
 msgstr "Landung"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Landscape, blurred sides"
 msgstr "Querformat, unscharfe Seiten"
 
@@ -3344,12 +3483,11 @@ msgstr "dauert {lasts}"
 msgid "Leave {0} out — the rest carries on"
 msgstr "{0} auslassen — der Rest läuft weiter"
 
-#. placeholder {0}: p.name
-#: app/components/upload-dialog.tsx
-msgid "Leave {0} out of this upload"
-msgstr "{0} aus diesem Upload nehmen"
+#: app/components/upload-places.tsx
+msgid "Leave {name} out of this upload"
+msgstr "{name} aus diesem Upload nehmen"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "Leave full screen (Esc)"
 msgstr "Vollbild verlassen (Esc)"
 
@@ -3369,16 +3507,16 @@ msgstr "Bleiben, wie sie sind"
 msgid "Left as they were, since other files of the same names are already here: {left}."
 msgstr "Unverändert gelassen, da andere Dateien mit denselben Namen schon da sind: {left}."
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Length"
 msgstr "Länge"
 
-#: app/components/film-editor.tsx
-#: app/components/film-timeline.tsx
+#: app/components/film-inspector.tsx
+#: app/components/timeline-parts.tsx
 msgid "Length of the crossfade"
 msgstr "Länge der Überblendung"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Let go of it as the desktop does, so it can be unplugged — nothing on it is touched"
 msgstr "Freigeben, wie es der Desktop tut, damit es abgezogen werden kann — nichts darauf wird berührt"
 
@@ -3386,7 +3524,7 @@ msgstr "Freigeben, wie es der Desktop tut, damit es abgezogen werden kann — ni
 msgid "let go of the picks"
 msgstr "Auswahl aufheben"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Library"
 msgstr "Bibliothek"
 
@@ -3399,13 +3537,13 @@ msgid "Light"
 msgstr "Hell"
 
 #: app/components/delivered-list.tsx
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 #: app/components/montage-panel.tsx
 #: app/components/montage-view.tsx
 msgid "Link"
 msgstr "Link"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Link address"
 msgstr "Linkadresse"
 
@@ -3417,7 +3555,7 @@ msgstr "Link gesendet"
 msgid "Linked to Camera sound"
 msgstr "Mit dem Kameraton verbunden"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "List"
 msgstr "Liste"
 
@@ -3439,7 +3577,7 @@ msgstr "Lokal"
 msgid "Look again"
 msgstr "Erneut nachsehen"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "Look around inside the 360 picture: drag to turn, wheel to zoom"
 msgstr "Im 360-Bild umsehen: ziehen zum Drehen, Rad zum Zoomen"
 
@@ -3455,7 +3593,7 @@ msgstr "Prüft, was der Speicher enthält — {done} von {total}"
 msgid "Looking at what the storage holds…"
 msgstr "Prüfe, was der Speicher enthält…"
 
-#: app/hooks/useBoardModel.ts
+#: app/hooks/useBoardState.ts
 msgid "Looking at what was dropped…"
 msgstr "Sehe mir an, was abgelegt wurde…"
 
@@ -3480,11 +3618,12 @@ msgstr "Einzelne Dateien"
 msgid "Loose in Fresh files"
 msgstr "Lose in Neue Dateien"
 
-#: app/components/film-editor.tsx
+#: app/components/film-fields.tsx
+#: app/helpers/filmItems.ts
 msgid "Lower third"
 msgstr "Bauchbinde"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "lowercase letters, digits and - only"
 msgstr "nur Kleinbuchstaben, Ziffern und -"
 
@@ -3500,9 +3639,7 @@ msgstr "Mailprogramm"
 msgid "Make a jump of these…"
 msgstr "Daraus einen Sprung machen…"
 
-#: app/components/montage-card.tsx
-#: app/components/montage-panel.tsx
-#: app/routes/place.tsx
+#: app/components/share-link.tsx
 msgid "Make a link to its folder, to send"
 msgstr "Einen Link zu seinem Ordner erstellen, zum Senden"
 
@@ -3522,7 +3659,7 @@ msgstr "Wieder klein machen"
 msgid "Make montage"
 msgstr "Montage erstellen"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Make the copies that get handed over, for everything in {name} that has none — {toProcess, plural, one {# file} other {# files}}, whatever the search or the filter is showing."
 msgstr "Die Kopien zum Ausliefern für alles in {name} erstellen, das noch keine hat — {toProcess, plural, one {# Datei} other {# Dateien}}, egal was Suche oder Filter gerade zeigen."
 
@@ -3546,7 +3683,7 @@ msgstr "Das Bild länger oder kürzer machen"
 msgid "Make the text longer or shorter"
 msgstr "Text verlängern oder kürzen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Make the zips"
 msgstr "ZIPs erstellen"
 
@@ -3559,7 +3696,7 @@ msgid "Making"
 msgstr "Erstellen"
 
 #. placeholder {0}: Math.round((making.part ?? 0) * 100)
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Making its small copy {0}%"
 msgstr "Kleine Kopie wird erstellt {0} %"
 
@@ -3583,16 +3720,21 @@ msgstr "Wird erstellt…"
 msgid "Mark as sent"
 msgstr "Als gesendet markieren"
 
-#: app/components/film-editor.tsx
 #: app/components/film-shortcuts.tsx
+#: app/components/film-toolbar.tsx
 msgid "Marker"
 msgstr "Markierung"
+
+#. placeholder {0}: index + 1
+#: app/components/film-inspector.tsx
+msgid "Marker {0}"
+msgstr "Markierung {0}"
 
 #: app/components/film-editor.tsx
 msgid "Marker {number}"
 msgstr "Markierung {number}"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Markers"
 msgstr "Markierungen"
 
@@ -3624,19 +3766,17 @@ msgstr "min"
 msgid "Minimise"
 msgstr "Minimieren"
 
-#: app/components/film-timeline.tsx
+#: app/components/timeline-parts.tsx
 msgid "Mix them as they are"
 msgstr "Unverändert mischen"
 
-#: app/components/film-timeline.tsx
+#: app/components/timeline-parts.tsx
 msgid "Mixed"
 msgstr "Gemischt"
 
-#. placeholder {0}: names.before
-#. placeholder {1}: names.after
-#: app/components/film-timeline.tsx
-msgid "Mixed: {0} and {1} are heard together for {length} seconds"
-msgstr "Gemischt: {0} und {1} sind {length} Sekunden lang zusammen zu hören"
+#: app/components/timeline-parts.tsx
+msgid "Mixed: {before} and {after} are heard together for {length} seconds"
+msgstr "Gemischt: {before} und {after} sind {length} Sekunden lang zusammen zu hören"
 
 #: app/components/snapshots.tsx
 msgid "Moment"
@@ -3645,17 +3785,18 @@ msgstr "Moment"
 #: app/components/delivered-list.tsx
 #: app/components/inspector.tsx
 #: app/components/montage-panel.tsx
-#: app/hooks/useBoardModel.ts
+#: app/helpers/boardFacts.ts
 msgid "Montage"
 msgstr "Montage"
 
 #: app/components/film-editor.tsx
+#: app/components/place-panel.tsx
 #: app/components/places-tree.tsx
 #: app/helpers/places.ts
-#: app/routes/place.tsx
 msgid "Montages"
 msgstr "Montagen"
 
+#: app/components/place-head.tsx
 #: app/helpers/places.ts
 msgid "Montages done"
 msgstr "Fertige Montagen"
@@ -3676,6 +3817,10 @@ msgstr "Mehr als 15 Minuten vom Rest seines Sprungs entfernt — die Abstandsreg
 #: app/components/film-shortcuts.tsx
 msgid "Move"
 msgstr "Verschieben"
+
+#: app/routes/manifest/set-moment.ts
+msgid "Move one mark at a time."
+msgstr "Verschieben Sie eine Marke nach der anderen."
 
 #: app/components/film-shortcuts.tsx
 msgid "move the picked clip 0.1 second, 1 second with Shift"
@@ -3733,25 +3878,24 @@ msgstr "wird in den Papierkorb verschoben"
 msgid "Moving to the bin"
 msgstr "Wird in den Papierkorb verschoben"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 #: app/components/film-timeline.tsx
 msgid "Music"
 msgstr "Musik"
 
-#. placeholder {0}: Math.round(loudest * 100)
-#: app/components/film-editor.tsx
-msgid "Music {0}%"
-msgstr "Musik {0} %"
+#: app/components/film-preview.tsx
+msgid "Music {percent}%"
+msgstr "Musik {percent} %"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Music fade around this clip"
 msgstr "Musik-Überblendung um diesen Clip"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Music under the camera sound"
 msgstr "Musik unter dem Kameraton"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Music under this clip"
 msgstr "Musik unter diesem Clip"
 
@@ -3770,7 +3914,7 @@ msgstr "Kameraton stummschalten"
 msgid "Name"
 msgstr "Name"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Name ends with"
 msgstr "Name endet mit"
 
@@ -3782,12 +3926,12 @@ msgstr "Montage benennen"
 msgid "name@example.com — or type it in Gmail"
 msgstr "name@example.com — oder in Gmail eingeben"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Named {stem}.….zip — you choose the end, or none."
 msgstr "Heißt {stem}.….zip — das Ende wählst du, oder keines."
 
 #: app/components/page-head.tsx
-#: app/components/place-pane.tsx
+#: app/components/place-head.tsx
 msgid "Narrow by name"
 msgstr "Nach Name eingrenzen"
 
@@ -3808,22 +3952,26 @@ msgstr "Name des neuen Ordners"
 msgid "Next"
 msgstr "Weiter"
 
-#: app/components/film-editor.tsx
+#: app/components/film-preview.tsx
 #: app/components/film-shortcuts.tsx
 msgid "Next clip"
 msgstr "Nächster Clip"
+
+#: app/components/comparison-dialog.tsx
+msgid "Next jump"
+msgstr "Nächster Sprung"
 
 #: app/components/montage-steps.tsx
 msgid "Next up"
 msgstr "Als Nächstes"
 
 #: app/components/montage-steps.tsx
-msgid "Next: {how}"
-msgstr "Weiter: {how}"
-
-#: app/components/montage-steps.tsx
 msgid "Next: {how} — {at} of {total} steps done"
 msgstr "Weiter: {how} — {at} von {total} Schritten erledigt"
+
+#: app/routes/api.camera.ts
+msgid "No camera is being copied."
+msgstr "Es wird gerade keine Kamera kopiert."
 
 #: app/hooks/useBoardModel.ts
 msgid "No clip in this jump has an exit found — trim them by hand."
@@ -3833,19 +3981,19 @@ msgstr "Bei keinem Clip dieses Sprungs wurde ein Absprung gefunden — kürze si
 msgid "No clip matches that."
 msgstr "Kein Clip passt dazu."
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "No destination yet."
 msgstr "Noch kein Ziel."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "No exit found — nothing to hang a cut on."
 msgstr "Kein Absprung gefunden — nichts, woran sich ein Schnitt festmachen lässt."
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "No files yet"
 msgstr "Noch keine Dateien"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "No film rendered yet — render it first."
 msgstr "Noch kein Film gerendert — rendere ihn zuerst."
 
@@ -3860,6 +4008,10 @@ msgstr "Noch keine Filmvorlage. Legen Sie hier eine an, oder behalten Sie einen 
 #: app/components/film-template-modals.tsx
 msgid "No film template yet. Save this film as one below."
 msgstr "Noch keine Filmvorlage. Speichern Sie diesen Film unten als Vorlage."
+
+#: app/routes/api.storage-folder.ts
+msgid "No folder on the storage has been chosen for it."
+msgstr "Dafür wurde kein Ordner auf dem Speicher gewählt."
 
 #: app/components/nas-folder-browser.tsx
 msgid "No folders in here. Make one, or use this folder as it is."
@@ -3887,7 +4039,7 @@ msgstr "nicht mehr auf dem Speicher"
 msgid "No montage is done yet"
 msgstr "Noch keine Montage ist fertig"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "No music yet. Bring some in below."
 msgstr "Noch keine Musik. Füge unten welche hinzu."
 
@@ -3896,7 +4048,7 @@ msgstr "Noch keine Musik. Füge unten welche hinzu."
 msgid "No name yet"
 msgstr "Noch kein Name"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "No pictures yet. Bring some in below."
 msgstr "Noch keine Bilder. Importieren Sie unten welche."
 
@@ -3912,25 +4064,29 @@ msgstr "noch kein Proxy"
 msgid "No proxy yet — it is built behind the scan. Meanwhile the clip plays as it is and the editor makes its own."
 msgstr "Noch kein Proxy — er entsteht nach dem Einlesen. Bis dahin wird der Clip so abgespielt, wie er ist, und der Editor erstellt seinen eigenen."
 
-#: app/components/film-editor.tsx
+#: app/components/film-preview.tsx
 msgid "No sound"
 msgstr "Kein Ton"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "None"
 msgstr "Keiner"
 
-#: app/routes/place.tsx
+#: app/components/place-panel.tsx
 msgid "None chosen yet"
 msgstr "Noch keiner gewählt"
 
-#: app/routes/place.tsx
+#: app/components/place-panel.tsx
 msgid "None yet"
 msgstr "Noch keiner"
 
 #: app/components/film-part.tsx
 msgid "Normal"
 msgstr "Normal"
+
+#: app/routes/api.storage-file.$.ts
+msgid "Not a file SkyDock keeps on the storage."
+msgstr "Keine Datei, die SkyDock auf dem Speicher ablegt."
 
 #: app/components/jobs-panel.tsx
 msgid "not added"
@@ -3948,15 +4104,17 @@ msgstr "nicht zurückgeholt"
 msgid "not connected"
 msgstr "nicht verbunden"
 
-#. placeholder {0}: dateLabel(knownCamera.lastSeen)
-#. placeholder {1}: hhmm(knownCamera.lastSeen)
-#: app/routes/place.tsx
-msgid "Not connected · last seen {0} {1}"
-msgstr "Nicht verbunden · zuletzt am {0} um {1} gesehen"
+#: app/components/place-head.tsx
+msgid "Not connected · last seen {seen}"
+msgstr "Nicht verbunden · zuletzt gesehen am {seen}"
 
 #: app/components/board-header.tsx
 msgid "Not connected to the storage"
 msgstr "Nicht mit dem Speicher verbunden"
+
+#: app/routes/api.nas.ts
+msgid "Not connected."
+msgstr "Nicht verbunden."
 
 #: app/components/camera-files.tsx
 msgid "Not copied here yet — it cannot be deleted from the camera"
@@ -3974,14 +4132,13 @@ msgstr "nicht gelöscht"
 msgid "Not done after all: its next steps are offered again"
 msgstr "Doch nicht fertig: seine nächsten Schritte werden wieder angeboten"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Not in the list"
 msgstr "Nicht in der Liste"
 
-#. placeholder {0}: changedClips.gone.join(', ')
 #: app/components/film-editor.tsx
-msgid "Not in the montage any more: {0} — take it out of the film."
-msgstr "Nicht mehr im Film: {0} — nehmen Sie es aus dem Film."
+msgid "Not in the montage any more: {gone} — take it out of the film."
+msgstr "Nicht mehr in der Montage: {gone} — nehmen Sie es aus dem Film."
 
 #: app/components/film-editor.tsx
 #: app/components/film-template-modals.tsx
@@ -4020,11 +4177,11 @@ msgstr "Nicht gesendet"
 msgid "Not sent: it stays to email"
 msgstr "Nicht gesendet: bleibt zu senden"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Not trimmed, framed or turned — the file goes out as shot."
 msgstr "Nicht gekürzt, zugeschnitten oder gedreht — die Datei geht so raus, wie sie aufgenommen wurde."
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Not used yet"
 msgstr "Noch nicht verwendet"
 
@@ -4044,10 +4201,15 @@ msgstr "Nichts mit diesem Namen"
 msgid "nothing decided about these files"
 msgstr "zu diesen Dateien ist nichts entschieden"
 
+#: app/routes/api.storage-folder.ts
+msgid "Nothing has been scanned yet."
+msgstr "Es wurde noch nichts eingelesen."
+
 #: app/components/transfers-panel.tsx
 msgid "Nothing has been sent or copied yet — each upload, drop and camera copy is listed here once it is done."
 msgstr "Noch nichts wurde gesendet oder kopiert — jeder Upload, jedes Ablegen und jede Kamerakopie wird hier aufgelistet, sobald es fertig ist."
 
+#: app/components/bin-files.tsx
 #: app/routes/place.tsx
 msgid "Nothing here matches that."
 msgstr "Hier passt nichts dazu."
@@ -4060,9 +4222,21 @@ msgstr "Hier ist noch nichts. Zieh einen Sprung auf diesen Ordner oder leg Datei
 msgid "Nothing here."
 msgstr "Hier ist nichts."
 
-#: app/hooks/useBoardModel.ts
+#: app/hooks/useBoardState.ts
 msgid "Nothing in that drop is a video or a photo SkyDock can show."
 msgstr "Nichts davon ist ein Video oder Foto, das SkyDock anzeigen kann."
+
+#: app/routes/manifest/process.ts
+msgid "Nothing is being processed."
+msgstr "Es wird gerade nichts aufbereitet."
+
+#: app/routes/manifest/render-cancel.ts
+msgid "Nothing is being rendered."
+msgstr "Es wird gerade nichts gerendert."
+
+#: app/routes/manifest/upload-cancel.ts
+msgid "Nothing is being uploaded."
+msgstr "Es wird gerade nichts hochgeladen."
 
 #: app/components/work-folder-dialog.tsx
 msgid "nothing is copied or moved: to take the work along, move the folder by hand first"
@@ -4072,6 +4246,10 @@ msgstr "nichts wird kopiert oder verschoben: Um die Arbeit mitzunehmen, verschie
 msgid "nothing is filed there"
 msgstr "dort ist nichts abgelegt"
 
+#: app/routes/api.camera.ts
+msgid "Nothing is picked to copy."
+msgstr "Es ist nichts zum Kopieren ausgewählt."
+
 #: app/components/upload-dialog.tsx
 msgid "nothing is sent until Upload is pressed"
 msgstr "nichts wird gesendet, bis Hochladen gedrückt wird"
@@ -4080,8 +4258,7 @@ msgstr "nichts wird gesendet, bis Hochladen gedrückt wird"
 msgid "Nothing left to do"
 msgstr "Nichts mehr zu tun"
 
-#: app/components/folder-owed.tsx
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Nothing left to sort"
 msgstr "Nichts mehr zu sortieren"
 
@@ -4101,9 +4278,21 @@ msgstr "Nichts ausgewählt"
 msgid "Nothing there is a video or a photo SkyDock can show."
 msgstr "Nichts davon ist ein Video oder Foto, das SkyDock zeigen kann."
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "nothing this montage has"
 msgstr "nichts, was diese Montage hat"
+
+#: app/routes/api.import.ts
+msgid "Nothing to add."
+msgstr "Nichts hinzuzufügen."
+
+#: app/routes/api.follow.ts
+msgid "Nothing to follow."
+msgstr "Nichts zu verfolgen."
+
+#: app/routes/manifest/regroup-loose.ts
+msgid "Nothing to regroup — the sorting area has no loose files."
+msgstr "Nichts zu gruppieren — es gibt keine losen Dateien zu sortieren."
 
 #: app/components/storage-folder.tsx
 msgid "Nothing up there yet — what is uploaded from here is listed once it is."
@@ -4112,6 +4301,12 @@ msgstr "Dort oben ist noch nichts — was von hier hochgeladen wird, erscheint, 
 #: app/helpers/notes.ts
 msgid "Nothing was added"
 msgstr "Nichts wurde hinzugefügt"
+
+#: app/routes/manifest/copy-back.ts
+#: app/routes/manifest/from-storage.ts
+#: app/routes/manifest/upload-group.ts
+msgid "Nothing was asked for."
+msgstr "Es wurde nichts angefragt."
 
 #: app/helpers/notes.ts
 msgid "Nothing was copied back — every file asked for is already here."
@@ -4125,7 +4320,7 @@ msgstr "Nichts wurde gelöscht."
 msgid "Noting the email…"
 msgstr "E-Mail wird vermerkt…"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "of"
 msgstr "von"
 
@@ -4133,7 +4328,7 @@ msgstr "von"
 msgid "of {total} shown"
 msgstr "von {total} angezeigt"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "of the picture"
 msgstr "des Bildes"
 
@@ -4162,12 +4357,17 @@ msgid "On the camera {camera}"
 msgstr "Auf der Kamera {camera}"
 
 #: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "On the file now"
 msgstr "Jetzt in der Datei"
 
 #: app/components/jump-graph.tsx
 msgid "on the ground"
 msgstr "am Boden"
+
+#: app/helpers/closed.ts
+msgid "On the NAS — cropping, re-timing and moving are closed. Take it off the NAS to change it."
+msgstr "Auf dem NAS — Zuschneiden, Zeitkorrektur und Verschieben sind gesperrt. Nimm die Datei vom NAS, um sie zu ändern."
 
 #: app/components/camera-files.tsx
 msgid "on the storage"
@@ -4211,17 +4411,21 @@ msgstr "Auf diesem Rechner: alles, unverändert behalten."
 msgid "On this machine: nothing — everything is on the storage."
 msgstr "Auf diesem Rechner: nichts — alles liegt auf dem Speicher."
 
-#: app/components/place-pane.tsx
-msgid "One list"
-msgstr "Eine Liste"
-
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Only for a clip that stands upright. This one is landscape."
 msgstr "Nur für einen Clip im Hochformat. Dieser ist im Querformat."
+
+#: app/routes/api.music.ts
+msgid "Only music files come in: mp3, m4a, aac, wav, ogg or flac."
+msgstr "Nur Musikdateien werden angenommen: mp3, m4a, aac, wav, ogg oder flac."
 
 #: app/components/montage-view.tsx
 msgid "Only on the storage now"
 msgstr "Jetzt nur noch auf dem Speicher"
+
+#: app/routes/api.images.ts
+msgid "Only pictures come in: png, jpg, jpeg or webp."
+msgstr "Nur Bilder werden angenommen: png, jpg, jpeg oder webp."
 
 #: app/components/film-shortcuts.tsx
 msgid "Only the keys of the tools can be changed. The other keys are fixed."
@@ -4230,10 +4434,6 @@ msgstr "Nur die Tasten der Werkzeuge können geändert werden. Die übrigen Tast
 #: app/helpers/parcels.ts
 msgid "only there"
 msgstr "nur dort"
-
-#: app/components/storage-folder.tsx
-msgid "Only there"
-msgstr "Nur dort"
 
 #: app/components/inspector.tsx
 msgid "only this file moves — the rest of the jump stays"
@@ -4259,6 +4459,10 @@ msgstr "Vergrößern, um mehr zu sehen"
 #: app/components/montage-card.tsx
 msgid "Open its folder"
 msgstr "Seinen Ordner öffnen"
+
+#: app/routes/manifest/play-file.ts
+msgid "Open one clip at a time."
+msgstr "Öffnen Sie einen Clip nach dem anderen."
 
 #: app/components/preview-drawer.tsx
 msgid "Open the clip in this machine's own player — the file as it was shot, whatever the browser can decode"
@@ -4288,16 +4492,21 @@ msgstr "Nachricht öffnen in"
 msgid "Open the photo in this machine's own player — the file as it was shot, whatever the browser can decode"
 msgstr "Das Foto im Viewer dieses Rechners öffnen — die Datei so, wie sie aufgenommen wurde, egal was der Browser dekodieren kann"
 
-#: app/components/film-timeline.tsx
-msgid "Open the stacked rows of {label}"
-msgstr "Gestapelte Zeilen von {label} ausklappen"
+#: app/components/timeline-parts.tsx
+msgid "Open the stacked rows of {name}"
+msgstr "Gestapelte Zeilen von {name} ausklappen"
 
-#: app/components/film-timeline.tsx
-msgid "Open this stack: {label}"
-msgstr "Diesen Stapel öffnen: {label}"
+#. placeholder {0}: counted(ids.length)
+#: app/components/timeline-parts.tsx
+msgid "Open this stack: {0}"
+msgstr "Diesen Stapel öffnen: {0}"
 
-#: app/components/film-timeline.tsx
+#: app/helpers/moments.ts
+msgid "opening"
+msgstr "Öffnung"
+
 #: app/components/inspector.tsx
+#: app/helpers/moments.ts
 msgid "Opening"
 msgstr "Öffnung"
 
@@ -4325,7 +4534,7 @@ msgstr "Optional"
 msgid "Optional · last step"
 msgstr "Optional · letzter Schritt"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Or drag a jump from Fresh files onto {name} in the sidebar."
 msgstr "Oder ziehe einen Sprung aus „Neue Dateien“ in der Seitenleiste auf {name}."
 
@@ -4337,15 +4546,15 @@ msgstr "Oder einen Film daraus machen"
 msgid "original"
 msgstr "Original"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "Original"
 msgstr "Original"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-parts.tsx
 msgid "Original photos"
 msgstr "Originalfotos"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-parts.tsx
 msgid "Original videos"
 msgstr "Originalvideos"
 
@@ -4357,7 +4566,7 @@ msgstr "Originale"
 msgid "Originals in"
 msgstr "Originale in"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Over everything the two pieces share — drag the piece to share more or less, or untick to mix them as they are."
 msgstr "Über alles, was die beiden Stücke teilen — das Stück verschieben, um mehr oder weniger zu teilen, oder abwählen, um sie unverändert zu mischen."
 
@@ -4385,7 +4594,7 @@ msgstr "Das Passwort muss mindestens 3 Zeichen lang sein"
 msgid "paste them at the playhead"
 msgstr "sie am Abspielkopf einfügen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-preview.tsx
 msgid "Pause"
 msgstr "Pause"
 
@@ -4401,17 +4610,16 @@ msgstr "Die Verfolgung anhalten oder fortsetzen (Eingabe)"
 msgid "Paused — press Enter to carry on, or Stop following to end it here."
 msgstr "Angehalten — drücken Sie die Eingabetaste, um fortzufahren, oder Verfolgung beenden, um hier aufzuhören."
 
-#: app/components/storage-folder.tsx
 #: app/helpers/parcels.ts
 msgid "photo"
 msgstr "Foto"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 #: app/components/inspector.tsx
 msgid "Photo"
 msgstr "Foto"
 
-#: app/components/place-pane.tsx
+#: app/components/place-head.tsx
 msgid "Photos"
 msgstr "Fotos"
 
@@ -4420,16 +4628,15 @@ msgstr "Fotos"
 msgid "Pick"
 msgstr "Auswählen"
 
-#: app/components/bin-files.tsx
-#: app/components/camera-files.tsx
+#: app/components/file-row.tsx
 msgid "Pick {name}"
 msgstr "{name} auswählen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 msgid "Pick a clip or a piece of music to crossfade it with the one before it"
 msgstr "Wähle einen Clip oder ein Musikstück, um es mit dem vorherigen zu überblenden"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Pick a clip, a piece of music or a text on the timeline to change it. Double-click a clip to choose its part."
 msgstr "Wähle einen Clip, ein Musikstück oder einen Text auf der Zeitleiste, um ihn zu ändern. Doppelklick auf einen Clip wählt seinen Ausschnitt."
 
@@ -4457,6 +4664,10 @@ msgstr "Alle Dateien auswählen, die weg können"
 msgid "Pick every new file"
 msgstr "Alle neuen Dateien wählen"
 
+#: app/routes/manifest/copy-files.ts
+msgid "Pick files and a jump to copy them into."
+msgstr "Wählen Sie Dateien und einen Sprung, in den sie kopiert werden."
+
 #: app/components/camera-files.tsx
 msgid "Pick no new file"
 msgstr "Keine neue Datei wählen"
@@ -4472,6 +4683,22 @@ msgstr "den Clip nach dem gewählten wählen und zu seinem Anfang gehen"
 #: app/components/film-shortcuts.tsx
 msgid "pick the clip before the picked one, and go to its start"
 msgstr "den Clip vor dem gewählten wählen und zu seinem Anfang gehen"
+
+#: app/routes/manifest/make-montage.ts
+msgid "Pick the files the montage is made of."
+msgstr "Wählen Sie die Dateien, aus denen die Montage besteht."
+
+#: app/routes/manifest/from-bin.ts
+msgid "Pick the files to bring back."
+msgstr "Wählen Sie die Dateien, die zurückgeholt werden sollen."
+
+#: app/routes/manifest/shift-files-time.ts
+msgid "Pick the files to move in time."
+msgstr "Wählen Sie die Dateien, deren Zeit geändert werden soll."
+
+#: app/routes/manifest/send-files.ts
+msgid "Pick the files to send first."
+msgstr "Wählen Sie zuerst die Dateien, die gesendet werden sollen."
 
 #: app/components/inspector.tsx
 msgid "Picked"
@@ -4489,11 +4716,11 @@ msgstr "Auswahl"
 msgid "Picture"
 msgstr "Bild"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Plain text"
 msgstr "Nur Text"
 
-#: app/components/film-editor.tsx
+#: app/components/film-preview.tsx
 msgid "Play"
 msgstr "Abspielen"
 
@@ -4501,7 +4728,7 @@ msgstr "Abspielen"
 msgid "Play / Pause"
 msgstr "Wiedergabe / Pause"
 
-#: app/components/storage-folder.tsx
+#: app/components/montage-card.tsx
 msgid "Play it from the storage"
 msgstr "Vom Speicher abspielen"
 
@@ -4509,7 +4736,7 @@ msgstr "Vom Speicher abspielen"
 msgid "play or pause"
 msgstr "abspielen oder pausieren"
 
-#: app/components/film-editor.tsx
+#: app/components/film-preview.tsx
 msgid "Play or pause (Enter, Space)"
 msgstr "Abspielen oder pausieren (Enter, Space)"
 
@@ -4525,15 +4752,15 @@ msgstr "Wiedergabe"
 msgid "Plug it in to look at it"
 msgstr "Einstecken, um sie anzusehen"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Plugged in"
 msgstr "Eingesteckt"
 
-#: app/components/film-editor.tsx
+#: app/components/film-fields.tsx
 msgid "Pop"
 msgstr "Pop"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Portrait"
 msgstr "Hochformat"
 
@@ -4541,7 +4768,7 @@ msgstr "Hochformat"
 msgid "prepared"
 msgstr "vorbereitet"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Preparing"
 msgstr "Wird vorbereitet"
 
@@ -4557,7 +4784,7 @@ msgstr "auf ein Zip klicken, um hineinzusehen"
 msgid "Press the new key for {capturing}. Esc cancels."
 msgstr "Drücken Sie die neue Taste für {capturing}. Esc bricht ab."
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "press to put it in a new zip"
 msgstr "drücken, um es in ein neues Zip zu legen"
 
@@ -4579,12 +4806,16 @@ msgstr "Vorschau von der Kamera"
 msgid "Previous"
 msgstr "Zurück"
 
-#: app/components/film-editor.tsx
+#: app/components/film-preview.tsx
 #: app/components/film-shortcuts.tsx
 msgid "Previous clip"
 msgstr "Voriger Clip"
 
-#: app/routes/place.tsx
+#: app/components/comparison-dialog.tsx
+msgid "Previous jump"
+msgstr "Voriger Sprung"
+
+#: app/components/place-head.tsx
 msgid "Process {toProcess, plural, one {# file} other {# files}}"
 msgstr "{toProcess, plural, one {# Datei} other {# Dateien}} aufbereiten"
 
@@ -4608,15 +4839,15 @@ msgstr "Aufbereitet, noch nicht auf dem Speicher"
 msgid "Processing"
 msgstr "Aufbereitung"
 
-#: app/hooks/useBoardState.ts
+#: app/helpers/notes.ts
 msgid "Processing cancelled. What was finished stays; the rest is left to process again."
 msgstr "Aufbereitung abgebrochen. Was fertig war, bleibt; der Rest muss erneut aufbereitet werden."
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Processing…"
 msgstr "Wird aufbereitet…"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "Project folder"
 msgstr "Projektordner"
 
@@ -4638,7 +4869,7 @@ msgid "proxy"
 msgstr "Proxy"
 
 #: app/components/file-list.tsx
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "Proxy"
 msgstr "Proxy"
 
@@ -4658,28 +4889,35 @@ msgstr "Proxy noch nicht erstellt"
 msgid "Proxy ready"
 msgstr "Proxy bereit"
 
+#: app/routes/api.edit.ts
+msgid "Put at least one clip in the film."
+msgstr "Legen Sie mindestens einen Clip in den Film."
+
 #: app/components/upload-dialog.tsx
 msgid "Put at least one thing in a destination"
 msgstr "Leg mindestens ein Element in ein Ziel"
 
-#: app/components/preview-drawer.tsx
+#: app/routes/manifest/set-moment.ts
+msgid "Put back one clip at a time."
+msgstr "Setzen Sie einen Clip nach dem anderen zurück."
+
+#: app/components/preview-panels.tsx
 msgid "Put every mark back where the camera measured it"
 msgstr "Jede Marke dorthin zurücksetzen, wo die Kamera sie gemessen hat"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Put every photo that is not in the film at the end of it"
 msgstr "Alle Fotos, die noch nicht im Film sind, ans Ende setzen"
 
-#: app/components/folder-owed.tsx
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Put Fresh files back — the times alone, or everything as just scanned. Asks which first."
 msgstr "Neue Dateien zurücksetzen — nur die Zeiten oder alles wie frisch eingelesen. Fragt vorher, was davon."
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Put in a variable"
 msgstr "Variable einfügen"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Put in a variable…"
 msgstr "Variable einfügen…"
 
@@ -4692,15 +4930,15 @@ msgstr "In den Papierkorb"
 msgid "Put in the bin from Fresh files"
 msgstr "Aus Neue Dateien in den Papierkorb gelegt"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Put it at the end of the film"
 msgstr "Ans Ende des Films setzen"
 
-#: app/components/storage-folder.tsx
+#: app/helpers/parcels.ts
 msgid "Put on the storage then — its name does not say when it was shot"
 msgstr "Zu diesem Zeitpunkt auf den Speicher gelegt — sein Name verrät nicht, wann es aufgenommen wurde"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Put the picture on the video track, filling the frame"
 msgstr "Das Bild bildfüllend auf die Videospur legen"
 
@@ -4732,12 +4970,12 @@ msgstr "QR-Code"
 msgid "QR code of the link"
 msgstr "QR-Code des Links"
 
-#: app/components/film-editor.tsx
-#: app/components/preview-drawer.tsx
+#: app/components/film-render.tsx
+#: app/components/preview-stage.tsx
 msgid "Quality"
 msgstr "Qualität"
 
-#: app/components/preview-drawer.tsx
+#: app/components/framing-choices.tsx
 msgid "Quarter turn"
 msgstr "Vierteldrehung"
 
@@ -4769,19 +5007,27 @@ msgstr "Filmvorlagen werden gelesen…"
 msgid "Reading what the camera measured…"
 msgstr "Messwerte der Kamera werden gelesen…"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "Ready"
 msgstr "Bereit"
+
+#: app/routes/manifest/set-moment.ts
+msgid "Redo one clip at a time."
+msgstr "Suchen Sie einen Clip nach dem anderen neu."
 
 #: app/components/film-editor.tsx
 msgid "Refresh the library"
 msgstr "Bibliothek aktualisieren"
 
+#: app/helpers/import.ts
+msgid "refused"
+msgstr "abgelehnt"
+
 #: app/components/camera-dialogs.tsx
 msgid "Remember this camera and open its page, to tick the files to copy"
 msgstr "Diese Kamera merken und ihre Seite öffnen, um die zu kopierenden Dateien zu wählen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 #: app/components/snapshots.tsx
 msgid "Remove"
 msgstr "Entfernen"
@@ -4794,7 +5040,7 @@ msgstr "{counted} aus {from} entfernen?"
 msgid "Remove {counted}?"
 msgstr "{counted} entfernen?"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Remove {name}"
 msgstr "{name} entfernen"
 
@@ -4806,7 +5052,8 @@ msgstr "{place} entfernen"
 msgid "Remove a destination"
 msgstr "Ein Ziel entfernen"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
+#: app/components/place-panel.tsx
 msgid "Remove destination…"
 msgstr "Ziel entfernen…"
 
@@ -4818,9 +5065,7 @@ msgstr "Dateien entfernen"
 msgid "Remove key {label} from {tool}"
 msgstr "Taste {label} von {tool} entfernen"
 
-#: app/components/montage-card.tsx
-#: app/components/montage-panel.tsx
-#: app/routes/place.tsx
+#: app/components/share-link.tsx
 msgid "Remove link"
 msgstr "Link entfernen"
 
@@ -4841,11 +5086,11 @@ msgstr "ausgewählte Dateien entfernen — fragt, wohin sie sollen"
 msgid "Remove the snapshot at {0}"
 msgstr "Schnappschuss bei {0} entfernen"
 
-#: app/hooks/useBoardModel.ts
+#: app/helpers/boardFacts.ts
 msgid "Remove these copies (⌫)"
 msgstr "Diese Kopien entfernen (⌫)"
 
-#: app/hooks/useBoardModel.ts
+#: app/helpers/boardFacts.ts
 msgid "Remove this copy (⌫)"
 msgstr "Diese Kopie entfernen (⌫)"
 
@@ -4853,12 +5098,12 @@ msgstr "Diese Kopie entfernen (⌫)"
 msgid "Remove this key"
 msgstr "Diese Taste entfernen"
 
-#: app/hooks/useBoardModel.ts
+#: app/helpers/boardFacts.ts
 msgid "Remove… (⌫)"
 msgstr "Entfernen… (⌫)"
 
 #: app/components/pending.tsx
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Removing…"
 msgstr "Wird entfernt…"
 
@@ -4875,11 +5120,11 @@ msgstr "{name} umbenennen"
 msgid "Rename this jump"
 msgstr "Diesen Sprung umbenennen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-render.tsx
 msgid "Render again"
 msgstr "Erneut rendern"
 
-#: app/components/film-editor.tsx
+#: app/components/film-render.tsx
 #: app/components/montage-steps.tsx
 msgid "Render the film"
 msgstr "Film rendern"
@@ -4888,7 +5133,7 @@ msgstr "Film rendern"
 msgid "Render the film first"
 msgstr "Rendere zuerst den Film"
 
-#: app/components/film-editor.tsx
+#: app/components/film-render.tsx
 msgid "Render the film into the montage’s folder, from the processed copies"
 msgstr "Den Film aus den verarbeiteten Kopien in den Ordner der Montage rendern"
 
@@ -4912,8 +5157,8 @@ msgstr "Rendern"
 msgid "Rendering {label}’s film"
 msgstr "Der Film von {label} wird gerendert"
 
-#. placeholder {0}: Math.round(partOf(followed) * 100)
-#: app/components/film-editor.tsx
+#. placeholder {0}: Math.round(part * 100)
+#: app/components/film-render.tsx
 msgid "Rendering the film · {0}%"
 msgstr "Film wird gerendert · {0} %"
 
@@ -4925,7 +5170,11 @@ msgstr "Wieder öffnen"
 msgid "Replace it"
 msgstr "Ersetzen"
 
+#: app/components/nas-folder-browser.tsx
+#: app/components/transfers-panel.tsx
 #: app/hooks/useBoardState.ts
+#: app/hooks/useCamera.ts
+#: app/hooks/useNas.ts
 msgid "Request failed"
 msgstr "Anfrage fehlgeschlagen"
 
@@ -4952,8 +5201,7 @@ msgstr "{who} auf den bloßen Namen zurücksetzen"
 msgid "Reset Fresh files"
 msgstr "Neue Dateien zurücksetzen"
 
-#: app/components/folder-owed.tsx
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Reset Fresh files…"
 msgstr "Neue Dateien zurücksetzen…"
 
@@ -4977,7 +5225,6 @@ msgstr "Kürzung zurücksetzen"
 msgid "Reset trim, frame and turn"
 msgstr "Kürzung, Bildausschnitt und Drehung zurücksetzen"
 
-#: app/components/montage-panel.tsx
 #: app/components/montage-view.tsx
 msgid "Reset…"
 msgstr "Zurücksetzen…"
@@ -4990,20 +5237,12 @@ msgstr "{corner} ändern"
 msgid "Restore"
 msgstr "Wiederherstellen"
 
-#: app/helpers/notes.ts
-msgid "Restored {count} montages from the storage’s list — named again, at the times they had; process them to carry on"
-msgstr "{count} Montagen aus der Liste des Speichers wiederhergestellt — wieder benannt, zu ihren früheren Zeiten; bereite sie auf, um weiterzumachen"
-
-#: app/helpers/notes.ts
-msgid "Restored {person}’s montage from the storage’s list — named again, at the times they had; process it to carry on"
-msgstr "Montage von {person} aus der Liste des Speichers wiederhergestellt — wieder benannt, zu ihren früheren Zeiten; bereite sie auf, um weiterzumachen"
-
-#: app/components/film-editor.tsx
 #: app/components/film-shortcuts.tsx
+#: app/components/film-toolbar.tsx
 msgid "Ripple"
 msgstr "Nachziehen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-fields.tsx
 msgid "Rise"
 msgstr "Aufsteigen"
 
@@ -5015,7 +5254,7 @@ msgstr "Zeilen"
 msgid "safe"
 msgstr "sicher"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Same"
 msgstr "Gleich"
 
@@ -5057,6 +5296,19 @@ msgstr "In der Liste des Speichers vermerken, dass sie ihren Link haben"
 msgid "Say so once the email went, and the storage’s list records it."
 msgstr "Sag Bescheid, sobald die E-Mail raus ist, dann trägt die Liste des Speichers es ein."
 
+#: app/routes/manifest/destination-link.ts
+#: app/routes/manifest/montage-link.ts
+msgid "Say which folder the link is for."
+msgstr "Sagen Sie, für welchen Ordner der Link ist."
+
+#: app/routes/manifest/set-moment.ts
+msgid "Say which moment it is."
+msgstr "Sagen Sie, welcher Moment es ist."
+
+#: app/routes/manifest/mark-emailed.ts
+msgid "Say which montage was emailed."
+msgstr "Sagen Sie, welche Montage per E-Mail gesendet wurde."
+
 #: app/components/board-header.tsx
 #: app/components/first-scan.tsx
 msgid "Scan"
@@ -5091,7 +5343,7 @@ msgstr "{label} wird gescannt"
 msgid "Scanning…"
 msgstr "Wird eingelesen…"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 msgid "Scroll on the timeline to zoom · the graph follows"
 msgstr "Mit dem Mausrad auf der Zeitleiste zoomen · die Grafik folgt"
 
@@ -5115,19 +5367,28 @@ msgstr "Clip im Vollbild ansehen, in Originalgröße (F)"
 msgid "See the photo full screen, at its own size (F)"
 msgstr "Foto im Vollbild ansehen, in Originalgröße (F)"
 
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 msgid "Select"
 msgstr "Auswählen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 msgid "Select (the tool the editor is always in)"
 msgstr "\"Auswählen (das Werkzeug, in dem der Editor immer ist)"
 
-#: app/components/inspector.tsx
-msgid "Select its {fileCount, plural, one {# file} other {# files}}"
-msgstr "Seine {fileCount, plural, one {# Datei} other {# Dateien}} auswählen"
+#: app/routes/manifest/move-files.ts
+msgid "Select at least one file to move."
+msgstr "Wählen Sie mindestens eine Datei zum Verschieben aus."
 
-#: app/components/upload-dialog.tsx
+#: app/routes/manifest/trash-unsorted.ts
+msgid "Select at least one file to put in the bin."
+msgstr "Wählen Sie mindestens eine Datei für den Papierkorb aus."
+
+#. placeholder {0}: files.length
+#: app/components/inspector.tsx
+msgid "Select its {0, plural, one {# file} other {# files}}"
+msgstr "Seine {0, plural, one {# Datei} other {# Dateien}} auswählen"
+
+#: app/components/upload-zips.tsx
 msgid "Send {name}"
 msgstr "{name} senden"
 
@@ -5135,7 +5396,7 @@ msgstr "{name} senden"
 msgid "Send {who} the link"
 msgstr "{who} den Link senden"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Send everything in {name} that is processed and not up there yet — {toUpload, plural, one {# file} other {# files}}, whatever the search or the filter is showing."
 msgstr "Alles aus {name} hochladen, was aufbereitet und noch nicht oben ist — {toUpload, plural, one {# Datei} other {# Dateien}}, egal was Suche oder Filter gerade zeigen."
 
@@ -5149,16 +5410,20 @@ msgid "Sending"
 msgstr "Hochladen"
 
 #: app/components/email-dialog.tsx
-msgid "Sent {sentOn}"
-msgstr "Gesendet am {sentOn}"
+msgid "Sent {on}"
+msgstr "Gesendet am {on}"
 
 #: app/components/email-dialog.tsx
-msgid "Sent {sentOn} to {sentTo}"
-msgstr "Am {sentOn} an {sentTo} gesendet"
+msgid "Sent {on} to {to}"
+msgstr "Am {on} an {to} gesendet"
 
 #: app/components/email-dialog.tsx
 msgid "Sent it?"
 msgstr "Gesendet?"
+
+#: app/routes/api.nas.ts
+msgid "Session expired. Please reconnect."
+msgstr "Die Sitzung ist abgelaufen. Bitte erneut verbinden."
 
 #: app/components/jump-time.tsx
 msgid "Set"
@@ -5176,11 +5441,11 @@ msgstr "Als fertig markieren und unverändert hier behalten — nichts wird hoch
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "share link"
 msgstr "Freigabelink"
 
-#: app/routes/place.tsx
+#: app/components/place-panel.tsx
 msgid "Shared link"
 msgstr "Freigabelink"
 
@@ -5196,7 +5461,7 @@ msgstr "Umschalt + ↑ ↓"
 msgid "Shift cannot be held with a letter"
 msgstr "Umschalt darf bei einem Buchstaben nicht gehalten werden"
 
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 msgid "Shift-click texts and pictures on the timeline, then group them to move together"
 msgstr "Texte und Bilder in der Zeitleiste mit Umschalt-Klick wählen und dann gruppieren, um sie gemeinsam zu verschieben"
 
@@ -5208,17 +5473,16 @@ msgstr "Tastenkürzel"
 msgid "Shortcuts (?)"
 msgstr "Tastenkürzel (?)"
 
-#. placeholder {0}: changedClips.shorter.join(', ')
 #: app/components/film-editor.tsx
-msgid "Shorter than when it was put in the film: {0} — look at its part again."
-msgstr "Kürzer als beim Einfügen in den Film: {0} — sieh dir den gewählten Teil noch einmal an."
+msgid "Shorter than when it was put in the film: {shorter} — look at its part again."
+msgstr "Kürzer als beim Einfügen in den Film: {shorter} — sehen Sie sich den gewählten Teil noch einmal an."
 
 #: app/components/inspector.tsx
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Shot"
 msgstr "Aufgenommen"
 
-#: app/components/storage-folder.tsx
+#: app/helpers/parcels.ts
 msgid "Shot then, as its name says"
 msgstr "Zu diesem Zeitpunkt aufgenommen, wie der Name sagt"
 
@@ -5230,7 +5494,7 @@ msgstr "{more} weitere anzeigen"
 msgid "Show all {total}"
 msgstr "Alle {total} anzeigen"
 
-#: app/components/place-pane.tsx
+#: app/components/place-head.tsx
 msgid "Show everything"
 msgstr "Alles anzeigen"
 
@@ -5241,7 +5505,6 @@ msgstr "Weniger anzeigen"
 
 #: app/components/inspector.tsx
 #: app/components/montage-card.tsx
-#: app/components/storage-folder.tsx
 msgid "Show it in the storage’s own web interface, in a new tab"
 msgstr "Im Web-Interface des Speichers anzeigen, in einem neuen Tab"
 
@@ -5249,11 +5512,11 @@ msgstr "Im Web-Interface des Speichers anzeigen, in einem neuen Tab"
 msgid "Show its folder in the storage’s own web interface, in a new tab"
 msgstr "Ihren Ordner im Web-Interface des Speichers anzeigen, in einem neuen Tab"
 
-#: app/components/place-pane.tsx
+#: app/components/place-head.tsx
 msgid "Show only the {photos} photos"
 msgstr "Nur die {photos} Fotos anzeigen"
 
-#: app/components/place-pane.tsx
+#: app/components/place-head.tsx
 msgid "Show only the {videos} videos"
 msgstr "Nur die {videos} Videos anzeigen"
 
@@ -5281,32 +5544,32 @@ msgstr "Diesen Ordner im Web-Interface des Speichers anzeigen, in einem neuen Ta
 msgid "Show what is inside"
 msgstr "Den Inhalt anzeigen"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Shown as it will arrive — write in it; the signature stays for every email"
 msgstr "So gezeigt, wie sie ankommt — schreib direkt hinein; die Signatur bleibt für jede E-Mail"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Shown for"
 msgstr "Angezeigt für"
 
-#: app/components/film-editor.tsx
+#: app/helpers/filmItems.ts
 msgid "Signature"
 msgstr "Signatur"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 #: app/components/inspector.tsx
 msgid "Size"
 msgstr "Größe"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Size after"
 msgstr "Größe danach"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Size after processing"
 msgstr "Größe nach der Verarbeitung"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Size now"
 msgstr "Aktuelle Größe"
 
@@ -5321,6 +5584,10 @@ msgstr "SkyDock kann nicht sagen, wie viele ihrer Dateien noch nicht auf diesem 
 #: app/components/camera-files.tsx
 msgid "SkyDock is going over the camera, file by file, as it copies it. What it has been over is listed here; the rest follow on their own."
 msgstr "SkyDock geht die Kamera beim Kopieren Datei für Datei durch. Was schon durchgegangen ist, steht hier; der Rest folgt von selbst."
+
+#: app/routes/api.busy.ts
+msgid "SkyDock is working"
+msgstr "SkyDock arbeitet"
 
 #: app/components/take-back-dialog.tsx
 msgid "SkyDock never deletes anything up there."
@@ -5346,16 +5613,16 @@ msgstr "Kleine Kopien erstellt"
 msgid "Smaller"
 msgstr "Kleiner"
 
-#: app/components/film-editor.tsx
+#: app/components/film-render.tsx
 msgid "Smallest file"
 msgstr "Kleinste Datei"
 
-#: app/components/film-editor.tsx
 #: app/components/film-shortcuts.tsx
+#: app/components/film-toolbar.tsx
 msgid "Snap"
 msgstr "Einrasten"
 
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 msgid "Snap texts and music to the playhead, the cuts, the jump marks and each other, and a trimmed clip edge to the jump marks"
 msgstr "Texte und Musik rasten an Abspielposition, Schnitten, Sprungmarken und aneinander ein, eine gekürzte Clipkante an den Sprungmarken"
 
@@ -5370,6 +5637,7 @@ msgid "Snapshots"
 msgstr "Schnappschüsse"
 
 #: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Solid is saved, dashed is not yet."
 msgstr "Durchgezogen ist gespeichert, gestrichelt noch nicht."
 
@@ -5377,28 +5645,44 @@ msgstr "Durchgezogen ist gespeichert, gestrichelt noch nicht."
 msgid "Some of these are copies: a copy can only be taken out, and its original stays where it is."
 msgstr "Einige davon sind Kopien: Eine Kopie kann nur entfernt werden, ihr Original bleibt, wo es ist."
 
-#: app/components/film-editor.tsx
+#: app/routes/api.busy.ts
+msgid "Something is being processed"
+msgstr "Etwas wird gerade aufbereitet"
+
+#: app/routes/api.camera.ts
+msgid "Something is being processed — wait for it to finish."
+msgstr "Etwas wird gerade aufbereitet — warten Sie, bis es fertig ist."
+
+#: app/routes/manifest/remove-destination.ts
+msgid "Something there is on the storage — uploaded is the end of editing."
+msgstr "Etwas darin liegt auf dem Speicher — nach dem Hochladen wird nichts mehr bearbeitet."
+
+#: app/components/film-inspector.tsx
 msgid "Source in"
 msgstr "Start in der Quelle"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Source out"
 msgstr "Ende in der Quelle"
+
+#: app/components/preview-stage.tsx
+msgid "space"
+msgstr "Leertaste"
 
 #: app/components/shortcuts-dialog.tsx
 msgid "Space"
 msgstr "Leertaste"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 #: app/components/film-part.tsx
 msgid "Speed"
 msgstr "Geschwindigkeit"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Square"
 msgstr "Quadratisch"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Start"
 msgstr "Anfang"
 
@@ -5414,12 +5698,12 @@ msgstr "Neu beginnen"
 msgid "Start from a film template"
 msgstr "Mit einer Filmvorlage beginnen"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 #: app/components/video-cropper.tsx
 msgid "Start here"
 msgstr "Hier beginnen"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 msgid "Start the clip at the playhead"
 msgstr "Clip an der Abspielposition beginnen"
 
@@ -5444,7 +5728,6 @@ msgid "Started"
 msgstr "Begonnen"
 
 #: app/components/inspector.tsx
-#: app/components/montage-panel.tsx
 msgid "Starts"
 msgstr "Beginn"
 
@@ -5452,11 +5735,11 @@ msgstr "Beginn"
 msgid "starts {starts}"
 msgstr "beginnt um {starts}"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Starts at"
 msgstr "Beginnt bei"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "State"
 msgstr "Status"
 
@@ -5496,7 +5779,7 @@ msgstr "Jetzt stoppen — die schon fertigen Kopien bleiben, und nichts davon gi
 msgid "Stop this film’s render now — the film as it was before stays as it is"
 msgstr "Das Rendern dieses Films jetzt stoppen — der Film bleibt, wie er vorher war"
 
-#: app/components/snapshots.tsx
+#: app/hooks/useFollowing.ts
 msgid "Stopped: the part was lost."
 msgstr "Beendet: das Teil ging verloren."
 
@@ -5513,7 +5796,7 @@ msgstr "Speicher"
 msgid "Storage address"
 msgstr "Adresse des Speichers"
 
-#: app/routes/place.tsx
+#: app/components/place-panel.tsx
 msgid "Storage folder"
 msgstr "Ordner auf dem Speicher"
 
@@ -5529,11 +5812,11 @@ msgstr "nur im Speicher"
 msgid "Stored"
 msgstr "Gespeichert"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "Straight in"
 msgstr "Direkt hinein"
 
-#: app/components/email-dialog.tsx
+#: app/components/email-preview.tsx
 msgid "Style"
 msgstr "Stil"
 
@@ -5545,7 +5828,7 @@ msgstr "Betreff"
 msgid "Subject — for every email"
 msgstr "Betreff — für jede E-Mail"
 
-#: app/components/film-editor.tsx
+#: app/helpers/filmItems.ts
 msgid "Subtitle"
 msgstr "Untertitel"
 
@@ -5554,21 +5837,17 @@ msgid "Tab moves between the controls"
 msgstr "Tab wechselt zwischen den Bedienelementen"
 
 #. placeholder {0}: item.name
-#. placeholder {1}: p.name
-#: app/components/upload-dialog.tsx
-msgid "Take {0} out of {1}"
-msgstr "{0} aus {1} nehmen"
-
 #. placeholder {0}: partName(part)
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
+#: app/components/upload-zips.tsx
 msgid "Take {0} out of {name}"
 msgstr "{0} aus {name} nehmen"
 
-#: app/components/film-editor.tsx
-msgid "Take away the marker {name}"
-msgstr "Die Markierung {name} entfernen"
+#: app/components/film-inspector.tsx
+msgid "Take away the marker {label}"
+msgstr "Die Markierung {label} entfernen"
 
-#: app/components/film-timeline.tsx
+#: app/components/timeline-parts.tsx
 msgid "Take the crossfade off"
 msgstr "Überblendung entfernen"
 
@@ -5576,13 +5855,11 @@ msgstr "Überblendung entfernen"
 msgid "Take the link away — the file stays where it is"
 msgstr "Link entfernen — die Datei bleibt, wo sie ist"
 
-#: app/components/montage-card.tsx
-#: app/components/montage-panel.tsx
-#: app/routes/place.tsx
+#: app/components/share-link.tsx
 msgid "Take the link away — the folder stays where it is"
 msgstr "Link entfernen — der Ordner bleibt, wo er ist"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Take this destination off the board — what is filed here goes back to Fresh files, and nothing is deleted"
 msgstr "Dieses Ziel aus der Übersicht nehmen — was hier abgelegt ist, kommt zurück in Neue Dateien, und nichts wird gelöscht"
 
@@ -5602,12 +5879,13 @@ msgstr "Aus der Montage {montage} genommen"
 msgid "Taking files back…"
 msgstr "Dateien werden zurückgenommen…"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
+#: app/components/film-library.tsx
 #: app/components/film-timeline.tsx
 msgid "Text"
 msgstr "Text"
 
-#: app/components/film-editor.tsx
+#: app/components/film-bench.tsx
 msgid "Texts and music that end with the film stay at the end, whatever its length."
 msgstr "Texte und Musik, die mit dem Film enden, bleiben am Ende, egal wie lang er ist."
 
@@ -5615,13 +5893,62 @@ msgstr "Texte und Musik, die mit dem Film enden, bleiben am Ende, egal wie lang 
 msgid "Texts are saved as typed, apart from the passenger's name and the day, which become {NAME_TOKEN} and {DAY_TOKEN} and are filled in again for each film. Any other personal text stays in the film template file."
 msgstr "Texte werden so gespeichert, wie sie getippt wurden, außer dem Namen des Passagiers und dem Tag, die zu {NAME_TOKEN} und {DAY_TOKEN} werden und für jeden Film neu eingesetzt werden. Jeder andere persönliche Text bleibt in der Datei der Filmvorlage."
 
+#: app/routes/api.nas.ts
+msgid "That code was not accepted — enter the one your authenticator app shows now."
+msgstr "Dieser Code wurde nicht angenommen — geben Sie den ein, den Ihre Authenticator-App jetzt zeigt."
+
+#: app/routes/manifest/destination-link.ts
+#: app/routes/manifest/remove-destination.ts
+msgid "That destination is no longer on the board."
+msgstr "Dieses Ziel ist nicht mehr auf dem Board."
+
 #: app/components/film-template-modals.tsx
 msgid "That did not work."
 msgstr "Das hat nicht geklappt."
 
+#: app/routes/manifest/change.ts
+msgid "That file is no longer on the board."
+msgstr "Diese Datei ist nicht mehr auf dem Board."
+
+#: app/routes/api.share-link.ts
+msgid "That file is not in a folder SkyDock delivers into."
+msgstr "Diese Datei liegt in keinem Ordner, in den SkyDock liefert."
+
+#: app/routes/api.follow.ts
+msgid "That file is not there."
+msgstr "Diese Datei ist nicht da."
+
+#: app/routes/api.film-templates.ts
+msgid "That film template can't be read."
+msgstr "Diese Filmvorlage kann nicht gelesen werden."
+
 #: app/components/film-templates-dialog.tsx
 msgid "That film template could not be imported."
 msgstr "Diese Filmvorlage konnte nicht importiert werden."
+
+#: app/routes/manifest/destination-link.ts
+#: app/routes/manifest/montage-link.ts
+msgid "That folder is not one SkyDock delivers into."
+msgstr "In diesen Ordner liefert SkyDock nicht."
+
+#: app/routes/manifest/retime-file.ts
+#: app/routes/manifest/shift-files-time.ts
+#: app/routes/manifest/shift-group-time.ts
+msgid "That is not a time."
+msgstr "Das ist keine Uhrzeit."
+
+#: app/routes/manifest/copy-files.ts
+msgid "That jump already holds those files."
+msgstr "Dieser Sprung enthält diese Dateien schon."
+
+#: app/routes/manifest/change.ts
+msgid "That jump is no longer on the board."
+msgstr "Dieser Sprung ist nicht mehr auf dem Board."
+
+#: app/helpers/montage.ts
+#: app/routes/manifest/change.ts
+msgid "That montage is no longer on the board."
+msgstr "Diese Montage ist nicht mehr auf dem Board."
 
 #: app/components/take-back-dialog.tsx
 msgid "the archives, and the record of what was uploaded"
@@ -5643,19 +5970,23 @@ msgstr "Die Übersicht"
 msgid "the board opens on what that folder holds — empty, or the work already kept there"
 msgstr "die Übersicht öffnet sich mit dem, was dieser Ordner enthält — leer oder die dort schon abgelegte Arbeit"
 
+#: app/routes/api.scan.ts
+msgid "The board’s record could not be read — nothing was changed. Mend or put back manifest.json in the work folder."
+msgstr "Die Aufzeichnung des Boards konnte nicht gelesen werden — es wurde nichts geändert. Reparieren Sie manifest.json im Arbeitsordner oder legen Sie die Datei zurück."
+
 #: app/hooks/useBoardState.ts
 msgid "The board’s record could not be read, so nothing is shown from it. Nothing has been changed — mend or put back manifest.json in the work folder."
 msgstr "Die Aufzeichnung des Boards konnte nicht gelesen werden, daher wird nichts daraus angezeigt. Es wurde nichts geändert — manifest.json im Arbeitsordner reparieren oder zurücklegen."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "The browser cannot show this clip’s picture — it is in a format only the editor reads, such as 4K HEVC. Its proxy is being made, and the preview plays it as soon as it is ready."
 msgstr "Der Browser kann das Bild dieses Clips nicht anzeigen — es ist in einem Format, das nur das Schnittprogramm liest, etwa 4K-HEVC. Sein Proxy wird gerade erstellt, und die Vorschau spielt ihn ab, sobald er fertig ist."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "The browser cannot show this clip’s picture, and its proxy could not be made: {proxyFailure}. It is copied, processed and uploaded all the same."
 msgstr "Der Browser kann das Bild dieses Clips nicht anzeigen, und sein Proxy konnte nicht erstellt werden: {proxyFailure}. Er wird trotzdem kopiert, aufbereitet und hochgeladen."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "The browser cannot show this clip’s picture. It is copied, processed and uploaded all the same."
 msgstr "Der Browser kann das Bild dieses Clips nicht anzeigen. Er wird trotzdem kopiert, aufbereitet und hochgeladen."
 
@@ -5691,27 +6022,31 @@ msgstr "die Kopien und der zuletzt gerenderte Film"
 msgid "the corrected times, the jumps made and named by hand, any copies, and every trim, frame and turn{alreadySet}. The gap rule makes the jumps again"
 msgstr "die korrigierten Zeiten, die von Hand angelegten und benannten Sprünge, alle Kopien und jedes Kürzen, jeder Ausschnitt und jede Drehung{alreadySet}. Die Lückenregel bildet die Sprünge neu"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "The crossfade into the next clip already fades this clip out."
 msgstr "Die Überblendung zum nächsten Clip blendet diesen Clip schon aus."
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "The crossfade into the next piece already fades this piece out."
 msgstr "Die Überblendung zum nächsten Stück blendet dieses Stück schon aus."
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "The crossfade with the previous clip already fades this clip in."
 msgstr "Die Überblendung mit dem vorherigen Clip blendet diesen Clip schon ein."
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "The crossfade with the previous piece already fades this piece in."
 msgstr "Die Überblendung mit dem vorherigen Stück blendet dieses Stück schon ein."
+
+#: app/components/email-preview.tsx
+msgid "the day of the jump, in words"
+msgstr "der Tag des Sprungs, ausgeschrieben"
 
 #: app/helpers/parcels.ts
 msgid "the edit"
 msgstr "der Schnitt"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-parts.tsx
 msgid "The edit"
 msgstr "Der Schnitt"
 
@@ -5724,13 +6059,25 @@ msgid "the edit, and the record of what went where"
 msgstr "der Schnitt und die Aufzeichnung, was wohin ging"
 
 #: app/components/camera-preview.tsx
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "The file"
 msgstr "Die Datei"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "The file itself, at the quality it was shot in"
 msgstr "Die Datei selbst, in der Qualität, in der sie aufgenommen wurde"
+
+#: app/routes/api.busy.ts
+msgid "The files already copied stay; the rest is copied the next time the card is plugged in."
+msgstr "Die schon kopierten Dateien bleiben; der Rest wird beim nächsten Einstecken der Karte kopiert."
+
+#: app/routes/api.busy.ts
+msgid "The files already processed stay; the rest is left to process again."
+msgstr "Die schon aufbereiteten Dateien bleiben; der Rest muss noch einmal aufbereitet werden."
+
+#: app/routes/api.busy.ts
+msgid "The files already sent stay on the storage and are passed over next time; the one being sent is sent again from its start."
+msgstr "Die schon gesendeten Dateien bleiben auf dem Speicher und werden beim nächsten Mal übersprungen; die gerade gesendete wird noch einmal von Anfang an gesendet."
 
 #: app/components/camera-files.tsx
 msgid "The files could not be copied."
@@ -5741,18 +6088,26 @@ msgstr "Die Dateien konnten nicht kopiert werden."
 msgid "the film"
 msgstr "den Film"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 #: app/components/montage-card.tsx
 msgid "The film"
 msgstr "Der Film"
+
+#: app/routes/api.edit-clips.ts
+msgid "The film already has those clips, or they are no longer here."
+msgstr "Der Film hat diese Clips schon, oder sie sind nicht mehr hier."
 
 #: app/components/free-dialog.tsx
 msgid "the film and the zips"
 msgstr "den Film und die ZIPs"
 
-#: app/components/film-editor.tsx
+#: app/hooks/useFilmReading.ts
 msgid "The film could not be read."
 msgstr "Der Film konnte nicht gelesen werden."
+
+#: app/components/film-editor.tsx
+msgid "The film could not be rendered."
+msgstr "Der Film konnte nicht gerendert werden."
 
 #: app/components/film-editor.tsx
 msgid "The film could not be saved."
@@ -5762,6 +6117,10 @@ msgstr "Der Film konnte nicht gespeichert werden."
 msgid "the film editor’s edit"
 msgstr "der Schnitt des Filmeditors"
 
+#: app/routes/api.busy.ts
+msgid "The film is as it was before; it has to be rendered again from its start."
+msgstr "Der Film ist, wie er vorher war; er muss noch einmal von Anfang an gerendert werden."
+
 #: app/components/montage-steps.tsx
 msgid "The film is on the storage and the link works. The email is written already."
 msgstr "Der Film ist auf dem Speicher und der Link funktioniert. Die E-Mail ist schon geschrieben."
@@ -5770,7 +6129,7 @@ msgstr "Der Film ist auf dem Speicher und der Link funktioniert. Die E-Mail ist 
 msgid "The film is on the storage, but it has no link to send — make one from the panel."
 msgstr "Der Film liegt auf dem Speicher, hat aber keinen Link zum Senden — erstelle im Seitenpanel einen neuen."
 
-#: app/components/film-editor.tsx
+#: app/components/film-render.tsx
 msgid "The film is rendered"
 msgstr "Der Film ist gerendert"
 
@@ -5778,13 +6137,11 @@ msgstr "Der Film ist gerendert"
 msgid "The film is rendered. Upload it, the photos and the originals where you choose — or press Done to keep it here."
 msgstr "Der Film ist gerendert. Lade ihn, die Fotos und die Originale dorthin hoch, wohin du willst — oder drücke Fertig, um ihn hier zu behalten."
 
-#: app/components/film-editor.tsx
 #: app/components/film-template-modals.tsx
-#: app/components/film-templates-dialog.tsx
 msgid "The film templates could not be read."
 msgstr "Die Filmvorlagen konnten nicht gelesen werden."
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "The first clip has no clip before it to crossfade with"
 msgstr "Der erste Clip hat keinen Clip davor zum Überblenden"
 
@@ -5801,7 +6158,7 @@ msgid "The folder SkyDock keeps its work in — the originals, what is handed ov
 msgstr "Der Ordner, in dem SkyDock seine Arbeit ablegt — die Originale, das Ausgelieferte, die Übersicht — und ein anderer zum Arbeiten"
 
 #: app/components/inspector.tsx
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "The jump"
 msgstr "Der Sprung"
 
@@ -5829,6 +6186,10 @@ msgstr "Der Link als QR-Code, damit ein Handy ihn gleich übernehmen kann"
 msgid "The link can be taken with a phone, before the email has even gone."
 msgstr "Den Link kann man mit einem Handy mitnehmen, noch bevor die E-Mail abgeschickt ist."
 
+#: app/routes/manifest/montage-link.ts
+msgid "the list of montages is kept there"
+msgstr "dort liegt die Liste der Montagen"
+
 #: app/components/email-dialog.tsx
 msgid "The mail was opened from here. Say whether it went: the storage’s list records it, and the montage stays to email until it does."
 msgstr "Die Nachricht wurde von hier geöffnet. Sagen Sie, ob sie gesendet wurde: die Liste des Speichers hält es fest, und der Film bleibt zu senden, bis es so ist."
@@ -5841,11 +6202,11 @@ msgstr "Die Mail wurde von hier aus in Gmail geöffnet. Sag Bescheid, sobald sie
 msgid "The mail was opened in the mail program from here. Say so once it went, and the storage’s list records it."
 msgstr "Die Mail wurde von hier aus im Mailprogramm geöffnet. Sag Bescheid, sobald sie raus ist, dann trägt die Liste des Speichers es ein."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "The marks have not been found yet."
 msgstr "Die Marken wurden noch nicht gefunden."
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-parts.tsx
 msgid "The montage"
 msgstr "Die Montage"
 
@@ -5853,7 +6214,11 @@ msgstr "Die Montage"
 msgid "The montage is no longer held by that edit. The film editor starts again from the clips laid end to end."
 msgstr "Die Montage wird von diesem Schnitt nicht mehr gehalten. Der Filmeditor beginnt wieder mit den aneinandergereihten Clips."
 
-#: app/components/film-editor.tsx
+#: app/components/email-preview.tsx
+msgid "the montage’s name"
+msgstr "der Name der Montage"
+
+#: app/components/film-library.tsx
 msgid "The music could not be brought in."
 msgstr "Die Musik konnte nicht hinzugefügt werden."
 
@@ -5861,13 +6226,9 @@ msgstr "Die Musik konnte nicht hinzugefügt werden."
 msgid "The music dips under the camera sound here"
 msgstr "Hier wird die Musik unter dem Kameraton leiser"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "The music is the film’s sound. Where a clip’s speaker is on, the music dips under the camera sound."
 msgstr "Die Musik ist der Ton des Films. Wo der Lautsprecher eines Clips an ist, wird die Musik unter dem Kameraton leiser."
-
-#: app/components/inspector.tsx
-msgid "The name is the folder, the file names and the film."
-msgstr "Aus dem Namen werden der Ordner, die Dateinamen und der Film."
 
 #: app/components/file-list.tsx
 msgid "the name it came off the camera with"
@@ -5906,11 +6267,11 @@ msgstr "die Originale"
 msgid "the originals are exactly what the backup holds"
 msgstr "die Originale entsprechen genau dem, was die Sicherung enthält"
 
-#: app/components/snapshots.tsx
+#: app/hooks/useFollowing.ts
 msgid "The part could not be followed from here."
 msgstr "Das Teil konnte von hier aus nicht verfolgt werden."
 
-#: app/components/snapshots.tsx
+#: app/hooks/useFollowing.ts
 msgid "The part could not be followed."
 msgstr "Das Teil konnte nicht verfolgt werden."
 
@@ -5918,7 +6279,7 @@ msgstr "Das Teil konnte nicht verfolgt werden."
 msgid "the photos"
 msgstr "die Fotos"
 
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "The pictures could not be brought in."
 msgstr "Die Bilder konnten nicht importiert werden."
 
@@ -5934,17 +6295,17 @@ msgstr "Der Proxy konnte nicht erstellt werden: {reason}. Er wird beim nächsten
 msgid "the rendered film ({filmSize})"
 msgstr "der gerenderte Film ({filmSize})"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "The same one can go into several zips."
 msgstr "Dasselbe kann in mehrere Zips."
 
-#. placeholder {0}: aside.reason
-#. placeholder {1}: aside.as
+#. placeholder {0}: opened.setAside.reason
+#. placeholder {1}: opened.setAside.as
 #: app/components/film-editor.tsx
 msgid "The saved edit could not be read ({0}), so it was kept aside as {1} and the film starts again from its first edit."
 msgstr "Der gespeicherte Schnitt konnte nicht gelesen werden ({0}), daher wurde er als {1} beiseitegelegt, und der Film beginnt wieder mit seinem ersten Schnitt."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "The small copy, which plays at once"
 msgstr "Die kleine Kopie, die sofort abgespielt wird"
 
@@ -5960,13 +6321,26 @@ msgstr "Der Speicher"
 msgid "The storage could not be reached."
 msgstr "Der Speicher ist nicht erreichbar."
 
-#: app/components/storage-folder.tsx
+#: app/routes/api.storage-folder.ts
+msgid "The storage could not be read — try again in a moment."
+msgstr "Der Speicher konnte nicht gelesen werden — versuchen Sie es gleich noch einmal."
+
+#: app/routes/api.storage-file.$.ts
+msgid "The storage does not have that file."
+msgstr "Der Speicher hat diese Datei nicht."
+
+#: app/routes/api.storage-file.$.ts
+#: app/routes/api.storage-folder.ts
+msgid "The storage is not connected."
+msgstr "Der Speicher ist nicht verbunden."
+
+#: app/hooks/useStorageFolder.ts
 msgid "The storage would not do that."
 msgstr "Der Speicher hat das abgelehnt."
 
-#: app/hooks/useStorageFolder.ts
-msgid "The storage’s answer could not be read."
-msgstr "Die Antwort des Speichers konnte nicht gelesen werden."
+#: app/routes/manifest/storage.ts
+msgid "the storage’s list of montages was not updated: {reason}"
+msgstr "die Liste der Montagen auf dem Speicher wurde nicht aktualisiert: {reason}"
 
 #: app/components/email-dialog.tsx
 msgid "The template for every email."
@@ -5984,7 +6358,7 @@ msgstr "die korrigierten Zeiten — jede Datei bekommt wieder die Zeit ihrer Kam
 msgid "The titles and music a film is started from — make one, or tidy them"
 msgstr "Die Titel und die Musik, mit denen ein Film beginnt — eine anlegen oder aufräumen"
 
-#: app/components/film-timeline.tsx
+#: app/components/timeline-parts.tsx
 msgid "The transition"
 msgstr "Der Übergang"
 
@@ -5992,11 +6366,11 @@ msgstr "Der Übergang"
 msgid "The trim, frame or turn you set has not been saved yet."
 msgstr "Die gesetzte Kürzung, der Bildausschnitt oder die Drehung ist noch nicht gespeichert."
 
-#: app/components/film-timeline.tsx
+#: app/components/timeline-parts.tsx
 msgid "The two pieces are faded one into the other over what they share."
 msgstr "Die beiden Stücke werden über das, was sie teilen, ineinander überblendet."
 
-#: app/components/film-timeline.tsx
+#: app/components/timeline-parts.tsx
 msgid "The two pieces are heard together, each as loud as it is."
 msgstr "Die beiden Stücke sind zusammen zu hören, jedes in seiner Lautstärke."
 
@@ -6016,6 +6390,14 @@ msgstr "Der Arbeitsordner konnte nicht durchsucht werden"
 msgid "The zip of a film template"
 msgstr "Die Zip-Datei einer Filmvorlage"
 
+#: app/components/email-preview.tsx
+msgid "their first name"
+msgstr "der Vorname"
+
+#: app/components/email-preview.tsx
+msgid "their last name"
+msgstr "der Nachname"
+
 #: app/components/board-header.tsx
 msgid "Theme"
 msgstr "Design"
@@ -6025,13 +6407,17 @@ msgstr "Design"
 msgid "Then deleted from this machine"
 msgstr "Dann von diesem Rechner gelöscht"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Then it is ready to go to the storage."
 msgstr "Dann ist sie bereit für den Speicher."
 
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 msgid "There is no piece of music before this one to crossfade with"
 msgstr "Vor diesem Musikstück gibt es keins zum Überblenden"
+
+#: app/routes/manifest/reset-fresh.ts
+msgid "There is nothing in Fresh files to reset."
+msgstr "In Neue Dateien gibt es nichts zurückzusetzen."
 
 #: app/components/inspector.tsx
 msgid "these"
@@ -6042,7 +6428,7 @@ msgid "They are not erased: they go to the bin,"
 msgstr "Sie werden nicht gelöscht: Sie kommen in den Papierkorb,"
 
 #. placeholder {0}: folder ?? t`its folder`
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "They go to the storage, into {0}."
 msgstr "Sie gehen auf den Speicher, nach {0}."
 
@@ -6050,11 +6436,15 @@ msgstr "Sie gehen auf den Speicher, nach {0}."
 msgid "this"
 msgstr "dieser Datei"
 
-#: app/components/preview-drawer.tsx
+#: app/routes/api.nas.ts
+msgid "This account uses 2-step verification — enter the 6-digit code from your authenticator app."
+msgstr "Dieses Konto nutzt die 2-Schritt-Verifizierung — geben Sie den 6-stelligen Code Ihrer Authenticator-App ein."
+
+#: app/components/preview-stage.tsx
 msgid "This browser cannot play H.264 video — the format every proxy is made in — so no clip can be shown here. Open the board in Chrome, Edge or Safari, or in Firefox with its video codecs installed, and the clips play."
 msgstr "Dieser Browser kann kein H.264-Video abspielen — das Format, in dem jeder Proxy erstellt wird —, daher kann hier kein Clip gezeigt werden. Öffne die Übersicht in Chrome, Edge oder Safari oder in Firefox mit installierten Videocodecs, dann laufen die Clips."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-stage.tsx
 msgid "This browser has no decoder for the clip itself — the small copy is playing"
 msgstr "Dieser Browser hat keinen Decoder für den Clip selbst — die kleine Kopie wird abgespielt"
 
@@ -6067,10 +6457,11 @@ msgid "This camera is not in the list"
 msgstr "Diese Kamera ist nicht in der Liste"
 
 #: app/components/camera-files.tsx
+#: app/routes/api.camera.ts
 msgid "This camera is not plugged in any more."
 msgstr "Diese Kamera ist nicht mehr angeschlossen."
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 #: app/components/film-timeline.tsx
 msgid "This clip has no sound"
 msgstr "Dieser Clip hat keinen Ton"
@@ -6087,13 +6478,21 @@ msgstr "Diese Datei kann nicht als Filmvorlage gelesen werden."
 msgid "This film has no texts or music yet. Your clips stay."
 msgstr "Dieser Film hat noch keine Texte oder Musik. Ihre Clips bleiben."
 
-#: app/components/film-editor.tsx
+#: app/routes/api.edit.ts
+msgid "This film is already being rendered."
+msgstr "Dieser Film wird bereits gerendert."
+
+#: app/hooks/useFilmReading.ts
 msgid "This film template is gone."
 msgstr "Diese Filmvorlage gibt es nicht mehr."
 
 #: app/components/work-folder-dialog.tsx
 msgid "this folder stays exactly as it is, and can be chosen again"
 msgstr "dieser Ordner bleibt genau, wie er ist, und kann wieder gewählt werden"
+
+#: app/routes/manifest/set-moment.ts
+msgid "This is only for development."
+msgstr "Das ist nur für die Entwicklung."
 
 #: app/hooks/useDragAndDrop.ts
 msgid "this jump"
@@ -6124,6 +6523,33 @@ msgstr "Dieser Rechner"
 msgid "this machine forgets the connection"
 msgstr "dieser Rechner vergisst die Verbindung"
 
+#: app/routes/manifest/mark-emailed.ts
+msgid "This montage is not on the board or on the storage’s list."
+msgstr "Diese Montage ist weder auf dem Board noch in der Liste des Speichers."
+
+#: app/routes/manifest/montage-link.ts
+msgid "This montage is not on the storage’s list — upload it first."
+msgstr "Diese Montage ist nicht in der Liste des Speichers — laden Sie sie zuerst hoch."
+
+#: app/routes/manifest/open-folder.ts
+msgid "This montage is on the storage only — there is no folder of it here any more."
+msgstr "Diese Montage liegt nur noch auf dem Speicher — hier gibt es keinen Ordner mehr davon."
+
+#: app/helpers/closed.ts
+msgid "This montage was freed from this machine — nothing of it is here to change."
+msgstr "Diese Montage wurde auf diesem Rechner freigegeben — nichts davon ist mehr hier, um es zu ändern."
+
+#: app/helpers/montage.ts
+msgid "This montage was freed from this machine."
+msgstr "Diese Montage wurde von diesem Rechner freigegeben."
+
+#: app/routes/manifest/copy-files.ts
+#: app/routes/manifest/make-montage.ts
+#: app/routes/manifest/send-files.ts
+#: app/routes/manifest/shift-files-time.ts
+msgid "Those files are no longer on the board."
+msgstr "Diese Dateien sind nicht mehr auf dem Board."
+
 #: app/components/board-header.tsx
 msgid "Thumbnail size"
 msgstr "Größe der Miniaturen"
@@ -6144,6 +6570,7 @@ msgstr "Alle noch nicht kopierten Dateien wählen, um alle zu kopieren — oder 
 msgid "Tilt"
 msgstr "Neigung"
 
+#: app/components/comparison-dialog.tsx
 #: app/components/jump-time.tsx
 msgid "Time"
 msgstr "Uhrzeit"
@@ -6160,8 +6587,8 @@ msgstr "Nur die Zeiten"
 msgid "Times reset — {files, plural, one {# file} other {# files}} back on the camera’s time; jumps, names and trims kept"
 msgstr "Zeiten zurückgesetzt — {files, plural, one {# Datei} other {# Dateien}} wieder auf der Kamerazeit; Sprünge, Namen und Kürzungen bleiben"
 
-#: app/components/film-editor.tsx
 #: app/components/film-shortcuts.tsx
+#: app/helpers/filmItems.ts
 msgid "Title"
 msgstr "Titel"
 
@@ -6171,13 +6598,29 @@ msgstr "Titel"
 msgid "To"
 msgstr "An"
 
+#: app/components/montage-steps.tsx
+msgid "to edit"
+msgstr "zu schneiden"
+
+#: app/components/montage-steps.tsx
+msgid "to email"
+msgstr "zu mailen"
+
 #: app/components/file-browser.tsx
 msgid "to file"
 msgstr "einzusortieren"
 
+#: app/components/montage-steps.tsx
+msgid "to render"
+msgstr "zu rendern"
+
 #: app/components/upload-dialog.tsx
 msgid "to send"
 msgstr "zu senden"
+
+#: app/components/montage-steps.tsx
+msgid "to upload"
+msgstr "hochzuladen"
 
 #: app/components/film-shortcuts.tsx
 msgid "Tools"
@@ -6192,11 +6635,11 @@ msgstr "Gesamtgröße"
 msgid "Transfers"
 msgstr "Übertragungen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Transition from the previous clip"
 msgstr "Übergang vom vorherigen Clip"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Transition from the previous piece"
 msgstr "Übergang vom vorherigen Stück"
 
@@ -6205,7 +6648,7 @@ msgstr "Übergang vom vorherigen Stück"
 msgid "trim"
 msgstr "kürzen"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Trim"
 msgstr "Kürzen"
 
@@ -6230,7 +6673,7 @@ msgstr "Ende kürzen"
 msgid "Trim the start"
 msgstr "Anfang kürzen"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-timeline.tsx
 msgid "Trim to the jump"
 msgstr "Auf den Sprung kürzen"
 
@@ -6242,13 +6685,17 @@ msgstr "Kürzen, zuschneiden oder drehen…"
 msgid "trimmed"
 msgstr "gekürzt"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Trimmed to {trimmedFrom} – {trimmedTo}."
 msgstr "Gekürzt auf {trimmedFrom} – {trimmedTo}."
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Trimming moves no pixels."
 msgstr "Kürzen verändert keine Pixel."
+
+#: app/components/film-editor.tsx
+msgid "Try again"
+msgstr "Nochmals versuchen"
 
 #: app/components/file-list.tsx
 #: app/components/preview-drawer.tsx
@@ -6256,15 +6703,17 @@ msgid "turn"
 msgstr "drehen"
 
 #: app/components/film-part.tsx
+#: app/components/framing-choices.tsx
 #: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Turn"
 msgstr "Drehen"
 
-#: app/components/film-part.tsx
+#: app/components/framing-choices.tsx
 msgid "Turn a quarter clockwise"
 msgstr "Eine Vierteldrehung im Uhrzeigersinn"
 
-#: app/components/preview-drawer.tsx
+#: app/components/framing-choices.tsx
 msgid "Turn a quarter clockwise (R)"
 msgstr "Eine Vierteldrehung im Uhrzeigersinn (R)"
 
@@ -6272,11 +6721,11 @@ msgstr "Eine Vierteldrehung im Uhrzeigersinn (R)"
 msgid "turn by a quarter"
 msgstr "eine Vierteldrehung"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Turn every clip in this jump the same way — a camera on its side is on its side for the whole jump"
 msgstr "Jeden Clip dieses Sprungs gleich drehen — eine seitlich liegende Kamera liegt den ganzen Sprung über seitlich"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Turn every photo in this jump the same way — a camera on its side is on its side for the whole jump"
 msgstr "Jedes Foto dieses Sprungs gleich drehen — eine seitlich liegende Kamera liegt den ganzen Sprung über seitlich"
 
@@ -6288,8 +6737,7 @@ msgstr "Nachziehen ein- oder ausschalten"
 msgid "turn Snap on or off"
 msgstr "Einrasten ein- oder ausschalten"
 
-#: app/components/film-part.tsx
-#: app/components/preview-drawer.tsx
+#: app/components/framing-choices.tsx
 msgid "Turn upside down"
 msgstr "Auf den Kopf stellen"
 
@@ -6309,7 +6757,7 @@ msgstr "Beim Aufbereiten dieser Datei um {turn}° gedreht"
 msgid "turned {turned}°"
 msgstr "um {turned}° gedreht"
 
-#: app/components/preview-drawer.tsx
+#: app/components/preview-panels.tsx
 msgid "Turned {turnedBy}°."
 msgstr "Um {turnedBy}° gedreht."
 
@@ -6338,12 +6786,11 @@ msgstr "Rückgängig"
 msgid "Undo (Ctrl+Z)"
 msgstr "Rückgängig (Strg+Z)"
 
-#: app/components/montage-panel.tsx
 #: app/components/montage-view.tsx
 msgid "Undo the montage, at any step — its files go back to Fresh files, loose, without their name or trims"
 msgstr "Die Montage in jedem Schritt auflösen — ihre Dateien kommen lose zurück in Neue Dateien, ohne Namen und Kürzungen"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Ungroup"
 msgstr "Gruppe auflösen"
 
@@ -6368,7 +6815,7 @@ msgstr "Schnappschuss hier aktualisieren"
 msgid "Upload"
 msgstr "Hochladen"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Upload {toUpload, plural, one {# file} other {# files}}"
 msgstr "{toUpload, plural, one {# Datei} other {# Dateien}} hochladen"
 
@@ -6376,17 +6823,20 @@ msgstr "{toUpload, plural, one {# Datei} other {# Dateien}} hochladen"
 msgid "Upload {who}"
 msgstr "{who} hochladen"
 
+#: app/routes/manifest/upload-group.ts
+msgid "Upload a montage from its own card: its film and photos go to its folder and its original videos to the backup, which an upload of the whole folder cannot do."
+msgstr "Laden Sie eine Montage von ihrer eigenen Karte aus hoch: Ihr Film und ihre Fotos kommen in ihren Ordner und ihre Originalvideos in die Sicherung, was ein Upload des ganzen Ordners nicht kann."
+
 #: app/components/upload-dialog.tsx
 msgid "Upload again"
 msgstr "Erneut hochladen"
 
-#: app/components/montage-card.tsx
 #: app/components/montage-panel.tsx
 #: app/components/montage-view.tsx
 msgid "Upload again…"
 msgstr "Erneut hochladen…"
 
-#: app/hooks/useBoardState.ts
+#: app/helpers/notes.ts
 msgid "Upload cancelled — nothing was recorded; what already went up is found there next time."
 msgstr "Upload abgebrochen — nichts wurde vermerkt; was schon oben ist, wird beim nächsten Mal dort gefunden."
 
@@ -6399,15 +6849,14 @@ msgid "Upload finished"
 msgstr "Upload abgeschlossen"
 
 #: app/components/montage-steps.tsx
+msgid "Upload it"
+msgstr "Hochladen"
+
+#: app/components/montage-steps.tsx
 msgid "Upload it to the storage"
 msgstr "Auf den Speicher hochladen"
 
-#: app/components/montage-steps.tsx
-msgid "Upload to the storage"
-msgstr "Auf den Speicher hochladen"
-
 #: app/components/montage-card.tsx
-#: app/components/montage-steps.tsx
 #: app/components/montage-view.tsx
 msgid "Upload…"
 msgstr "Hochladen…"
@@ -6452,20 +6901,20 @@ msgstr "{label} wird hochgeladen"
 msgid "Uploading {uploading} — wait for it, or cancel it"
 msgstr "{uploading} wird hochgeladen — warte darauf oder brich es ab"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Uploading {uploadLabel} — wait for it, or cancel it"
 msgstr "{uploadLabel} wird hochgeladen — warte darauf oder brich es ab"
 
 #: app/components/montage-card.tsx
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Uploading…"
 msgstr "Wird hochgeladen…"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Upright, for a phone"
 msgstr "Hochformat, fürs Handy"
 
-#: app/components/preview-drawer.tsx
+#: app/components/framing-choices.tsx
 msgid "Upside down"
 msgstr "Auf dem Kopf"
 
@@ -6493,7 +6942,6 @@ msgstr "Der Benutzername muss mindestens 2 Zeichen lang sein"
 msgid "Version {version}"
 msgstr "Version {version}"
 
-#: app/components/storage-folder.tsx
 #: app/helpers/parcels.ts
 msgid "video"
 msgstr "Video"
@@ -6503,15 +6951,15 @@ msgstr "Video"
 msgid "Video"
 msgstr "Video"
 
-#: app/components/place-pane.tsx
+#: app/components/place-head.tsx
 msgid "Videos"
 msgstr "Videos"
 
-#: app/components/place-pane.tsx
+#: app/components/place-head.tsx
 msgid "Videos or photos"
 msgstr "Videos oder Fotos"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Volume"
 msgstr "Lautstärke"
 
@@ -6543,11 +6991,11 @@ msgstr "Vom Speicher aus ansehen"
 msgid "Watch the film here"
 msgstr "Film hier ansehen"
 
-#: app/components/montage-panel.tsx
+#: app/components/montage-view.tsx
 msgid "Ways back"
 msgstr "Wege zurück"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "What came off the cameras, waiting to be sorted"
 msgstr "Was von den Kameras kam und auf das Einsortieren wartet"
 
@@ -6573,6 +7021,10 @@ msgstr "Der Inhalt des Papierkorbs konnte nicht gelesen werden."
 msgid "What is on the camera could not be read."
 msgstr "Der Inhalt der Kamera konnte nicht gelesen werden."
 
+#: app/components/email-preview.tsx
+msgid "what is ready, “Ta vidéo et tes photos”, as there are"
+msgstr "was bereit ist, „Ta vidéo et tes photos“, je nachdem, was es gibt"
+
 #: app/components/disconnect-dialog.tsx
 msgid "what is up there stops being listed here, so nothing can be uploaded, freed or played from the storage until it is connected again"
 msgstr "was oben liegt, wird hier nicht mehr aufgeführt, also kann nichts hochgeladen, freigegeben oder vom Speicher abgespielt werden, bis er wieder verbunden ist"
@@ -6594,6 +7046,10 @@ msgstr "Was geändert wird"
 msgid "What was put aside — look through it, and bring files back to Fresh files"
 msgstr "Was beiseitegelegt wurde — durchsehen und Dateien zurück zu Neue Dateien holen"
 
+#: app/components/transfers-panel.tsx
+msgid "What was sent and copied could not be read."
+msgstr "Was gesendet und kopiert wurde, konnte nicht gelesen werden."
+
 #: app/components/board-header.tsx
 msgid "What was sent and copied in, and how it went — even when it is all done"
 msgstr "Was gesendet und kopiert wurde und wie es lief — auch wenn alles fertig ist"
@@ -6602,16 +7058,19 @@ msgstr "Was gesendet und kopiert wurde und wie es lief — auch wenn alles ferti
 msgid "what was uploaded stays there until someone removes it by hand."
 msgstr "was hochgeladen wurde, bleibt dort, bis es jemand von Hand entfernt."
 
+#: app/components/comparison-dialog.tsx
+msgid "When did the merged jump start? Every file moves by the same amount."
+msgstr "Wann hat der zusammengeführte Sprung begonnen? Jede Datei verschiebt sich um denselben Betrag."
+
 #: app/components/camera-page.tsx
 msgid "When it is connected again, SkyDock checks it for new files. What was copied from it stays on this machine either way."
 msgstr "Sobald sie wieder verbunden ist, sucht SkyDock nach neuen Dateien. Was davon kopiert wurde, bleibt in jedem Fall auf diesem Rechner."
 
-#. placeholder {0}: p.name
-#: app/components/upload-dialog.tsx
-msgid "Where in {0}"
-msgstr "Wo in {0}"
+#: app/components/upload-places.tsx
+msgid "Where in {name}"
+msgstr "Wo in {name}"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-places.tsx
 msgid "Where it goes"
 msgstr "Wohin es geht"
 
@@ -6619,11 +7078,11 @@ msgstr "Wohin es geht"
 msgid "Where its files are on the storage: each folder, what is in it and how big"
 msgstr "Wo seine Dateien auf dem Speicher liegen: jeder Ordner, was darin ist und wie groß"
 
-#: app/routes/place.tsx
+#: app/components/place-panel.tsx
 msgid "Where its files go"
 msgstr "Wohin seine Dateien gehen"
 
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "Where should it go?"
 msgstr "Wohin soll es?"
 
@@ -6631,36 +7090,27 @@ msgstr "Wohin soll es?"
 msgid "Where the jump is"
 msgstr "Wo der Sprung liegt"
 
-#: app/components/montage-steps.tsx
-msgid "Where this montage has got to"
-msgstr "Wie weit diese Montage ist"
-
 #: app/routes/place.tsx
 msgid "Where to look"
 msgstr "Wo nachsehen"
 
-#: app/components/comparison-dialog.tsx
-msgid "Which date should the merged jump have? The chosen jump keeps its times."
-msgstr "Welches Datum soll der zusammengeführte Sprung haben? Der gewählte Sprung behält seine Zeiten."
-
-#: app/components/film-editor.tsx
+#: app/components/film-library.tsx
 msgid "White background"
 msgstr "Weißer Hintergrund"
 
-#: app/components/inspector.tsx
 #: app/components/montage-panel.tsx
 msgid "Who it is for"
 msgstr "Für wen es ist"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Whole frame — the whole picture goes out as shot"
 msgstr "Ganzes Bild — das ganze Bild geht so raus, wie es aufgenommen wurde"
 
-#: app/components/preview-drawer.tsx
+#: app/helpers/shapes.ts
 msgid "Widescreen"
 msgstr "Breitbild"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Width"
 msgstr "Breite"
 
@@ -6680,7 +7130,7 @@ msgstr "Arbeitsordner…"
 msgid "Working"
 msgstr "In Arbeit"
 
-#: app/components/film-editor.tsx
+#: app/components/film-inspector.tsx
 msgid "Write {NAME_TOKEN} and {DAY_TOKEN} where the name and the day go."
 msgstr "Schreiben Sie {NAME_TOKEN} und {DAY_TOKEN} dorthin, wo Name und Tag stehen sollen."
 
@@ -6705,7 +7155,7 @@ msgid "Yes — mark as sent"
 msgstr "Ja — als gesendet markieren"
 
 #. placeholder {0}: formatSize(freeable.bytes)
-#: app/routes/place.tsx
+#: app/components/place-head.tsx
 msgid "You can free {0} on this machine. It asks first."
 msgstr "Du kannst {0} auf diesem Rechner freigeben. Es fragt vorher."
 
@@ -6713,7 +7163,7 @@ msgstr "Du kannst {0} auf diesem Rechner freigeben. Es fragt vorher."
 msgid "Your clips"
 msgstr "Ihre Clips"
 
-#: app/components/film-editor.tsx
+#: app/helpers/filmItems.ts
 msgid "Your text"
 msgstr "Dein Text"
 
@@ -6738,15 +7188,15 @@ msgstr "wird gezippt"
 msgid "Zipping"
 msgstr "Zippen"
 
-#: app/components/upload-dialog.tsx
+#: app/components/upload-zips.tsx
 msgid "Zips"
 msgstr "ZIPs"
 
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 #: app/components/snapshots.tsx
 msgid "Zoom"
 msgstr "Zoom"
 
-#: app/components/film-editor.tsx
+#: app/components/film-toolbar.tsx
 msgid "Zoom the timeline"
 msgstr "Zeitleiste zoomen"

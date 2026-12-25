@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { drag, holds, jumpHolding, jumpsOf, pick } from './c2-helpers'
 import { harness } from './harness'
 import { originalsOf } from './media'
-import { cardOf, dialogNamed, place, rowOf } from './steps'
+import { cardOf, dialogNamed, openFresh, place, rowOf } from './steps'
 
 const j = harness({ name: 'c2-sorting', state: 'sorted', viewport: { width: 1400, height: 1000 } })
 const { see, quiet, open } = j
@@ -18,7 +18,7 @@ const menu = () => j.page.getByRole('group', { name: 'Move to…' })
 const kept: { originals: string[] } = { originals: [] }
 
 describe('filing by drag', () => {
-  test('files a whole jump by dragging its card onto a place in the menu, and the destination opens with it', async () => {
+  test('files a whole jump by dragging its card onto a place in the menu, and the page it was dragged from stays', async () => {
     await open()
     await see('2 jumps are waiting for a home')
     kept.originals = originalsOf(j.world)
@@ -28,15 +28,17 @@ describe('filing by drag', () => {
     await place(j.page, /Yverdon/).waitFor()
 
     await drag(j.page, cardOf(j.page, 'Jump 1'), place(j.page, /Yverdon/))
+    await see('1 jump is waiting for a home')
+    await pane('Fresh files').waitFor()
+    await place(j.page, /Yverdon/).click()
     await see('2 files need processing')
-    await pane('Yverdon').waitFor()
     await rowOf(j.page, FIRST).waitFor()
     expect(holds(j.world, 'Yverdon')).toEqual([FIRST, SECOND])
     await quiet()
   })
 
   test('moves a loose file onto another jump by dragging it onto the jump', async () => {
-    await place(j.page, /Fresh files/).click()
+    await openFresh(j.page)
     await cardOf(j.page, 'Loose files').click()
     await drag(j.page, rowOf(j.page, LOOSE), cardOf(j.page, 'Jump 1'))
     await see('1 off the gap')
@@ -108,10 +110,12 @@ describe('filing from a menu', () => {
     await quiet()
   })
 
-  test('files picked files under a destination chosen in the menu, and that destination opens with them', async () => {
+  test('files picked files under a destination chosen in the menu, and the page they were picked on stays', async () => {
     await moveTo().click()
     await only('Sion').click()
-    await pane('Sion').waitFor()
+    await rowOf(j.page, FIRST).waitFor({ state: 'detached' })
+    await pane('Yverdon').waitFor()
+    await place(j.page, /Sion/).click()
     await rowOf(j.page, FIRST).waitFor()
     expect(holds(j.world, 'Sion')).toContain(FIRST)
     expect(holds(j.world, 'Yverdon')).toEqual([])

@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { drag } from './c2-helpers'
 import { harness } from './harness'
 import { filesUnder, originalsDir } from './media'
-import { cardOf, dialogNamed, place, rowOf } from './steps'
+import { cardOf, dialogNamed, openFresh, place, rowOf } from './steps'
 
 const j = harness({ name: 'c2-bin-drag', state: 'sorted', viewport: { width: 1400, height: 1000 } })
 const { see, quiet, open } = j
@@ -16,7 +16,7 @@ describe('dragging a file to the bin', () => {
   test('asks first when a file is dragged onto the Bin, and Cancel leaves it where it was', async () => {
     await open()
     await see('2 jumps are waiting for a home')
-    await place(j.page, /Fresh files/).click()
+    await openFresh(j.page)
     await cardOf(j.page, 'Loose files').click()
     await drag(j.page, rowOf(j.page, LOOSE), place(j.page, /Bin/))
     await dialog().waitFor()

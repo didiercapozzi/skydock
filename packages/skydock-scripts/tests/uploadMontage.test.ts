@@ -11,7 +11,13 @@ import type { SendPlan } from '../src/types'
 import { statMontageArtifacts, montageArtifacts } from '../src/montageArtifacts'
 import type { Manifest, ManifestFile, ManifestGroup } from '../src/types'
 import { saveNasSession } from '../src/nas'
-import { cancelUploading, runUpload, UploadCancelled, whenUploaded } from '../src/uploading'
+import {
+  cancelUploading,
+  runUpload,
+  UploadCancelled,
+  uploadingNow,
+  whenUploaded
+} from '../src/uploading'
 import type { NasSession } from '../src/nas'
 import { createTmpDir, jsonResponse, loginSuccess, seen, stubFetch } from './fixtures'
 
@@ -149,6 +155,8 @@ const scene = (options: SceneOptions = {}) => {
     })
   }
 
+  if (!processed) for (const file of files) delete file.processed
+
   fs.writeFileSync(path.join(groupDir, 'luc_favre_20260802.edit.json'), '{"version":1}')
   if (film) fs.writeFileSync(path.join(groupDir, film), Buffer.alloc(128, 7))
 
@@ -158,12 +166,10 @@ const scene = (options: SceneOptions = {}) => {
     day: '02.08.2026',
     montageJump: true,
     passenger,
-    processed,
     files
   }
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-02',
     files,
     groups: [group],
     destinations: [
@@ -397,6 +403,36 @@ describe('uploading a montage — what is zipped', () => {
   })
 })
 
+describe('a montage upload under way', () => {
+  it('lists every file of every destination before the first is sent, and counts over them all', async () => {
+    const counted: string[] = []
+    const server = await startUploadServer(() => {
+      const { done, total } = uploadingNow() ?? {}
+      counted.push(`${done}/${total}`)
+    })
+    const built = scene()
+    stubDsm()
+    process.env.SKYDOCK_CONFIG_DIR = path.join(built.outputDir, 'config')
+    await saveNasSession({ hostname: server.url, username: 'u', sessionId: 'sid' })
+    try {
+      await runUpload({ label: 'Luc Favre' }, (sending) =>
+        uploadMontage({
+          outputDir: built.outputDir,
+          manifest: built.manifest,
+          group: built.group,
+          session: session(server.url),
+          plan: { ...PLAN, placed: { ...PLAN.placed, film: ['Passengers', 'Backup'] } },
+          sending
+        })
+      )
+
+      expect(counted).toEqual(['0/5', '1/5', '2/5', '3/5', '4/5', '5/5'])
+    } finally {
+      await server.close()
+    }
+  })
+})
+
 describe('cancelling a montage upload', () => {
   it('stops sending at once, and records nothing', async () => {
     const built = scene()
@@ -405,7 +441,7 @@ describe('cancelling a montage upload', () => {
     process.env.SKYDOCK_CONFIG_DIR = path.join(built.outputDir, 'config')
     await saveNasSession({ hostname: server.url, username: 'u', sessionId: 'sid' })
     try {
-      const upload = runUpload({ key: 'montage:g1', label: 'Luc Favre' }, () =>
+      const upload = runUpload({ label: 'Luc Favre' }, () =>
         uploadMontage({
           outputDir: built.outputDir,
           manifest: built.manifest,

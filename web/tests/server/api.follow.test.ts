@@ -48,7 +48,6 @@ beforeEach(async () => {
   ])
   await saveManifest(path.join(folder, 'manifest.json'), {
     version: 1,
-    createdAt: '2026-08-01',
     files: [{ path: film, size: 1, mtime: 1, filename: 'box.mp4', id: 'v1' }],
     groups: [],
     destinations: []
@@ -116,6 +115,29 @@ describe('following a part of a file', () => {
   it('has nothing to stop when nothing is being followed', async () => {
     expect(await ask({ intent: 'stop', fileId: 'v1' })).toEqual({ ok: true, paused: false })
   })
+
+  it('lets go of a file whose follow was waiting when the preview was closed', async () => {
+    const start = { intent: 'start', fileId: 'v1', start: 0, end: 2.9, yaw: 0, pitch: 0, size: 14 }
+    const response = (await action({
+      request: new Request('http://localhost/api/follow', {
+        method: 'POST',
+        body: JSON.stringify(start)
+      }),
+      params: {},
+      context: {} as never
+    } as never)) as Response
+    const reader = response.body!.getReader()
+    await reader.read()
+    expect(await ask({ intent: 'pause', fileId: 'v1' })).toMatchObject({ ok: true, paused: true })
+    await new Promise((resolve) => setTimeout(resolve, 300))
+
+    await reader.cancel()
+
+    await vi.waitFor(
+      async () => expect(await ask({ ...start, end: 0.2 })).toMatchObject({ ok: true }),
+      { timeout: 10_000 }
+    )
+  }, 60_000)
 
   it('waits when asked to pause, and goes on from where it was when asked to carry on', async () => {
     const response = (await action({

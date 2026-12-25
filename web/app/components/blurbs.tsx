@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { Icon } from './icons'
+import type { IconName } from './icons'
 
 const Problem = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
   <p
@@ -23,4 +25,15 @@ const Note = ({ children }: { children: ReactNode }) => (
   <p className='m-0 rounded-corner bg-local-soft px-2.5 py-2 text-small text-ink-2'>{children}</p>
 )
 
-export { Empty, Looking, Note, Problem }
+const Aside = ({ icon, children }: { icon: IconName; children: ReactNode }) => (
+  <p className='m-0 flex items-center gap-2.5 rounded-corner bg-well px-3 py-2 text-body font-medium text-ink-2'>
+    <Icon
+      name={icon}
+      size={14}
+      className='text-ink-3'
+    />
+    {children}
+  </p>
+)
+
+export { Aside, Empty, Looking, Note, Problem }

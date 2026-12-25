@@ -1,88 +1,41 @@
-import { z } from 'zod'
-import { deepDateSchema } from '../utils/common'
-import { createSchemaFields, extractIssues } from './schema'
-import type {
-  FieldDescriptor,
-  FieldPath,
-  FormErrorResponse,
-  FormResult,
-  HttpStatusError
-} from './types'
+import type { z } from 'zod'
+import { errorsOf } from './errors'
 
-const createFormErrorBuilder = <TSchema extends z.ZodTypeAny>(
-  schema: TSchema,
-  defaultStatus: HttpStatusError = 422
-) => {
-  type PathType = FieldPath<z.infer<TSchema>>
-  const fieldErrors: Partial<Record<PathType, string>> = {}
-  const globalErrors: string[] = []
-
-  const builder = {
-    fields: createSchemaFields(schema),
-    addFieldError: (field: PathType | FieldDescriptor<string>, message: string) => {
-      const resolvedPath = typeof field === 'string' ? field : field.path
-      Reflect.set(fieldErrors, resolvedPath, message)
-      return builder
-    },
-    addGlobalError: (message: string) => {
-      globalErrors.push(message)
-      return builder
-    },
-    hasErrors: () => Object.keys(fieldErrors).length > 0 || globalErrors.length > 0,
-    toResponse: (status: HttpStatusError = defaultStatus): FormResult<TSchema> => ({
-      success: false,
-      status,
-      fieldErrors,
-      globalErrors: globalErrors.length > 0 ? globalErrors : undefined
-    })
-  }
-
-  return builder
+class Refused extends Error {
+  field?: string
 }
 
-type ValidatedContext<
-  TActionArgs extends { request: Request },
-  TSchema extends z.ZodObject<z.ZodRawShape>
-> = {
-  data: z.output<TSchema>
-  errors: ReturnType<typeof createFormErrorBuilder<TSchema>>
-} & TActionArgs
+const refuse: (message: string, field?: string) => never = (message, field) => {
+  throw Object.assign(new Refused(message), { field })
+}
+
+const refusal = (said: Partial<ReturnType<typeof errorsOf>>) => ({
+  success: false as const,
+  status: 422 as const,
+  ...said
+})
 
 const createValidatedFormAction =
   <TActionArgs extends { request: Request }>() =>
-  <
-    TSchema extends z.ZodObject<z.ZodRawShape>,
-    TResult,
-    TValidationError = FormErrorResponse<TSchema>
-  >(options: {
+  <TSchema extends z.ZodObject, TResult>({
+    schema,
+    handler
+  }: {
     schema: TSchema
-    handler: (ctx: ValidatedContext<TActionArgs, TSchema>) => Promise<TResult> | TResult
-    onValidationError?: (
-      issues: readonly z.ZodIssue[]
-    ) => Promise<TValidationError> | TValidationError
-  }) => {
-    const { schema, handler, onValidationError: customOnValidationError } = options
-    const onValidationError =
-      customOnValidationError ??
-      ((issues: readonly z.ZodIssue[]) =>
-        ({
-          success: false as const,
-          status: 422 as const,
-          ...extractIssues<TSchema>(issues)
-        }) as unknown as TValidationError)
-
-    const action = async (args: TActionArgs) => {
-      const jsonData = await args.request.clone().json()
-      const parsed = deepDateSchema(schema).safeParse(jsonData)
-      if (!parsed.success) {
-        return (await onValidationError(parsed.error.issues)) as TValidationError
-      }
-      const errors = createFormErrorBuilder(schema)
-
-      return (await handler({ ...args, data: parsed.data, errors })) as TResult
+    handler: (asked: TActionArgs & { data: z.output<TSchema> }) => TResult | Promise<TResult>
+  }) =>
+  async (args: TActionArgs) => {
+    const parsed = schema.safeParse(await args.request.json())
+    if (!parsed.success) return refusal(errorsOf(parsed.error))
+    try {
+      return await handler({ ...args, data: parsed.data })
+    } catch (e) {
+      if (!(e instanceof Refused)) console.warn('[Action] not done:', e)
+      const message = e instanceof Error ? e.message : String(e)
+      return e instanceof Refused && e.field
+        ? refusal({ fieldErrors: { [e.field]: message } })
+        : refusal({ globalErrors: [message] })
     }
-    return action
   }
 
-export { createFormErrorBuilder, createValidatedFormAction }
-export type { ValidatedContext }
+export { createValidatedFormAction, refuse }

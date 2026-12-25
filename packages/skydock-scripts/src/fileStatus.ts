@@ -1,45 +1,22 @@
-import { changedOnBoard, reframedOnBoard } from './boardChange'
-import { parentOf } from './paths'
 import type { OutputFact } from './boardAnswer'
-import { sameFrame } from './frameCrop'
-import type { FrameCrop, ManifestFile } from './types'
+import { reshapedOnBoard, sameEdits } from './boardChange'
+import { parentOf } from './paths'
+import type { ManifestFile } from './types'
 
 type FileStatus = 'local' | 'processed' | 'uploaded'
-
-const UPLOADED_LOCKED =
-  'On the NAS — cropping, re-timing and moving are closed. Take it off the NAS to change it.'
 
 type RemoteListing = { dirs: string[]; sizes: Record<string, number | null> }
 
 type StatusContext = {
-  crop?: {
-    cropStart?: number | null
-    cropEnd?: number | null
-    frame?: FrameCrop | null
-    rotation?: 0 | 90 | 180 | 270 | null
-    reframe?: ManifestFile['reframe']
-    follow?: ManifestFile['follow']
-  }
   output?: OutputFact
   remote?: RemoteListing | null
 }
 
-const sourceMatches = (file: ManifestFile, context?: StatusContext) => {
-  const record = file.processed
-  if (!record) return false
-  const crop = context?.crop ?? file
-  return (
-    record.source.id === file.id &&
-    record.source.size === file.size &&
-    record.source.mtime === file.mtime &&
-    (record.source.cropStart ?? null) === (crop.cropStart ?? null) &&
-    (record.source.cropEnd ?? null) === (crop.cropEnd ?? null) &&
-    sameFrame(record.source.frame, crop.frame) &&
-    (record.source.rotation ?? 0) === (crop.rotation ?? 0) &&
-    JSON.stringify(record.source.reframe ?? null) === JSON.stringify(crop.reframe ?? null) &&
-    JSON.stringify(record.source.follow ?? null) === JSON.stringify(crop.follow ?? null)
-  )
-}
+const sourceMatches = (file: ManifestFile, { source }: NonNullable<ManifestFile['processed']>) =>
+  source.id === file.id &&
+  source.size === file.size &&
+  source.mtime === file.mtime &&
+  sameEdits(source, file)
 
 const outputMatches = (file: ManifestFile, output?: OutputFact) => {
   const record = file.processed
@@ -60,7 +37,7 @@ const remoteMatches = (file: ManifestFile, remote?: RemoteListing | null) => {
 const fileStatus = (file: ManifestFile, context?: StatusContext): FileStatus => {
   if (file.freed) return 'uploaded'
   if (!file.processed) return 'local'
-  if (!sourceMatches(file, context)) return 'local'
+  if (!sourceMatches(file, file.processed)) return 'local'
   if (!outputMatches(file, context?.output)) return 'local'
   const uploaded = file.uploaded
   if (!uploaded) return 'processed'
@@ -86,36 +63,10 @@ const uploadGate = (files: ManifestFile[], context?: (file: ManifestFile) => Sta
   }
 }
 
-/* Whether a jump has a copy that is still what the board says of its file: read off its files each time. */
-const withProcessed = <Group extends { files: ManifestFile[] }>(
-  groups: Group[],
-  outputs: Record<string, OutputFact>
-) =>
-  groups.map((group) => ({
-    ...group,
-    processed:
-      group.files.some(
-        (file) => fileStatus(file, { output: outputs[outputKeyOf(file)] }) !== 'local'
-      ) || undefined
-  }))
-
 /* A montage hands over the files the board changed as copies, and the others as they are: only the changed
    ones can be owed a copy. */
 const copiesOwed = (files: ManifestFile[], context?: (file: ManifestFile) => StatusContext) =>
-  files.filter(
-    (f) => (changedOnBoard(f) || reframedOnBoard(f)) && fileStatus(f, context?.(f)) === 'local'
-  )
+  files.filter((f) => reshapedOnBoard(f) && fileStatus(f, context?.(f)) === 'local')
 
-const outputKeyOf = (file: { id?: string; path: string }) => file.id ?? file.path
-
-export {
-  withProcessed,
-  copiesOwed,
-  fileChanged,
-  fileStatus,
-  outputKeyOf,
-  remoteMatches,
-  uploadGate,
-  UPLOADED_LOCKED
-}
+export { copiesOwed, fileChanged, fileStatus, remoteMatches, uploadGate }
 export type { FileStatus, RemoteListing, StatusContext }

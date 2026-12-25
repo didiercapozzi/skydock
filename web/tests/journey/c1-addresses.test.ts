@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { harness } from './harness'
-import { eventually, folders, fresh, preview, rowOf, sionLink } from './steps'
+import { eventually, folders, fresh, openFresh, preview, rowOf, sionLink } from './steps'
 
 const j = harness({ name: 'c1-addresses', state: 'sorted' })
 const { see, quiet } = j
@@ -33,7 +33,7 @@ describe('the address of a folder', () => {
     await j.page.getByRole('heading', { name: 'Bin', level: 1 }).waitFor()
     expect(here().pathname).toBe('/bin')
 
-    await fresh(j.page).click()
+    await openFresh(j.page)
     await j.page.getByRole('heading', { name: '2 jumps are waiting for a home' }).waitFor()
     await j.page.reload()
     await j.page.getByRole('heading', { name: '2 jumps are waiting for a home' }).waitFor()
@@ -101,7 +101,7 @@ describe('the address of a file opened in a folder', () => {
 
 describe('how a folder is looked at', () => {
   test('travels with its address: what is typed in the box and which jump card is open come back from a reload', async () => {
-    await fresh(j.page).click()
+    await openFresh(j.page)
     await j.page.getByRole('button', { name: /^Jump 1, / }).click()
     await j.page.getByRole('region', { name: 'Jump 1' }).waitFor()
     await j.page.reload()
@@ -127,7 +127,7 @@ describe('how a folder is looked at', () => {
   test('opens the fresh files for an address nobody recognises, rather than nothing', async () => {
     await j.open('/nowhere/at-all')
     await j.page.getByRole('heading', { name: 'Fresh files', level: 1 }).waitFor()
-    await j.page.getByRole('button', { name: /^Jump 2, / }).waitFor()
+    await rowOf(j.page, 'GX010001.MP4').waitFor()
     await quiet()
   })
 })

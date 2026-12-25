@@ -43,9 +43,7 @@ const setup = () => {
       day: '01.08.2026',
       montageJump: true,
       passenger: luc,
-      processed: true,
-      publish: { shareUrl: 'https://nas/s/1' },
-      uploaded: { at: 1 },
+      uploaded: { at: 1, shareUrl: 'https://nas/s/1' },
       files: [a]
     },
     {
@@ -54,7 +52,6 @@ const setup = () => {
       day: '01.08.2026',
       montageJump: true,
       passenger: luc,
-      processed: true,
       files: [b]
     },
     {
@@ -63,13 +60,11 @@ const setup = () => {
       day: '01.08.2026',
       montageJump: true,
       passenger: { firstname: 'Ana', lastname: 'Roth' },
-      processed: true,
       files: [c]
     }
   ]
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-01',
     files: [a, b, c],
     groups,
     destinations: [{ name: 'Passengers' }]
@@ -120,11 +115,20 @@ describe('resetting a montage', () => {
     await resetMontage(manifest, outputDir, 'g1')
     for (const id of ['g1', 'g2']) {
       const g = manifest.groups.find((x) => x.id === id)!
-      expect(g.processed).toBeUndefined()
+      expect(g.files[0]?.processed).toBeUndefined()
       expect(g.uploaded).toBeUndefined()
-      expect(g.publish).toBeUndefined()
     }
     expect(manifest.files.find((f) => f.id === 'GX01.MP4')?.processed).toBeUndefined()
+  })
+
+  it('takes it back to just named: it was not emailed, and is not done', async () => {
+    const { manifest } = setup()
+    const g1 = manifest.groups.find((g) => g.id === 'g1')!
+    g1.emailed = { at: 2 }
+    g1.done = 3
+    await resetMontage(manifest, outputDir, 'g1')
+    expect(g1.emailed).toBeUndefined()
+    expect(g1.done).toBeUndefined()
   })
 
   it('leaves another passenger, and the originals, exactly as they were', async () => {
@@ -132,7 +136,7 @@ describe('resetting a montage', () => {
     await resetMontage(manifest, outputDir, 'g1')
     expect(fs.existsSync(path.join(folder('Ana Roth'), 'edit.edit.json'))).toBe(true)
     expect(fs.existsSync(path.join(outputDir, 'proxies', 'cut', 'g3'))).toBe(true)
-    expect(manifest.groups.find((g) => g.id === 'g3')?.processed).toBe(true)
+    expect(manifest.files.find((f) => f.id === 'GX03.MP4')?.processed).toBeDefined()
     expect(fs.existsSync(manifest.files[0]!.path)).toBe(true)
   })
 })

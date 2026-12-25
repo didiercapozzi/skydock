@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { MOMENTS } from './moments'
 import { followSchema, reframeKeySchema, reframeSchema } from './reframeShape'
+import { wrapped } from './sphere'
 import { frameCropSchema, rotationSchema } from './types'
 
 const TEXT_EFFECTS = ['fade', 'rise', 'pop', 'lower-third'] as const
@@ -129,7 +131,7 @@ const filmEditSchema = z.object({
 })
 
 const editMarkSchema = z.object({
-  which: z.enum(['exit', 'opening', 'canopy', 'landing']),
+  which: z.enum(MOMENTS),
   at: seconds
 })
 
@@ -141,6 +143,7 @@ const editSourceSchema = z.object({
   sound: z.boolean(),
   marks: z.array(editMarkSchema),
   still: z.boolean().optional(),
+  upright: z.boolean().optional(),
   /* the camera snapshots of a 360 clip, in the clip's own seconds */
   reframe: reframeSchema.optional(),
   follow: followSchema.optional(),
@@ -148,13 +151,12 @@ const editSourceSchema = z.object({
   key: z.string().optional(),
   small: z.boolean().optional(),
   /* what the board did to the clip, which the render does again on the clip itself: the start it takes
-     from, the filter that frames and turns it, and the shape it ends up in; or `separate`, when that
-     filter cannot be part of the film's own and the clip has to be made apart first */
+     from, and the filter that frames and turns it; or `separate`, when that filter cannot be part of the
+     film's own and the clip has to be made apart first */
   origin: z
     .object({
       offset: z.number(),
       filter: z.string().nullable(),
-      upright: z.boolean(),
       separate: z.boolean().optional()
     })
     .optional()
@@ -241,7 +243,9 @@ const estimateKey = (groupId: string, edit: FilmEdit) =>
       clip.end,
       clip.speed,
       clip.frame,
-      clip.rotation
+      clip.rotation,
+      clip.reframe,
+      clip.follow
     ])
   ])
 
@@ -274,7 +278,18 @@ const imageAsStill = (image: ImageSource): EditSource => ({
   seconds: STILL_MAX,
   sound: false,
   marks: [],
-  still: true
+  still: true,
+  upright: image.height > image.width
+})
+
+const clipFrom = (source: EditSource, id: string): EditClip => ({
+  id,
+  name: source.name,
+  start: 0,
+  end: source.still ? STILL_SECONDS : source.seconds,
+  sound: false,
+  ...(source.reframe ? { reframe: source.reframe } : {}),
+  ...(source.follow ? { follow: source.follow } : {})
 })
 
 const sourcesByName = (images: ImageSource[], sources: EditSource[]) =>
@@ -286,9 +301,9 @@ const sourcesByName = (images: ImageSource[], sources: EditSource[]) =>
 type ReframeKey = z.infer<typeof reframeKeySchema>
 
 const aroundTo = (from: number, to: number, share: number) => {
-  const turn = ((to - from + 540) % 360) - 180
+  const turn = wrapped(to - from)
   const delta = turn === -180 ? 180 : turn
-  return ((from + delta * share + 540) % 360) - 180
+  return wrapped(from + delta * share)
 }
 
 const cameraAt = (keys: ReframeKey[], at: number) => {
@@ -535,6 +550,7 @@ export {
   editMarkSchema,
   editSourceSchema,
   editTextSchema,
+  clipFrom,
   clipLevelAt,
   fadeInOf,
   fadeInto,

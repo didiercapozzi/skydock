@@ -4,6 +4,7 @@ import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { restored } from '../src/bringBack'
 import { copiesOwed } from '../src/fileStatus'
+import { loadManifestAsync, saveManifest } from '../src/manifest'
 import { sameEditedGroup } from '../src/montageArtifacts'
 import { moveFiles } from '../src/moveFiles'
 import { resetFresh } from '../src/resetFresh'
@@ -40,7 +41,6 @@ const jump = (files: ManifestFile[], over: Partial<ManifestGroup> = {}): Manifes
 
 const board = (files: ManifestFile[], groups: ManifestGroup[] = []): Manifest => ({
   version: 1,
-  createdAt: 'x',
   files,
   groups,
   destinations: [{ name: 'Yverdon' }]
@@ -79,9 +79,11 @@ describe('a file whose 360 camera was aimed after it was prepared', () => {
 describe('what was taken off a clip in its jump', () => {
   it('does not come back when the clip is sent back to Fresh files', async () => {
     const loose = clip('a', { cropStart: 2, rotation: 90, reframe, follow })
-    const { cropStart: _c, rotation: _r, reframe: _f, follow: _w, ...bare } = loose
-    const manifest = board([loose], [jump([bare, clip('b')])])
-    manifest.files.push(manifest.groups[0]!.files[1]!)
+    const record = path.join(dir, 'manifest.json')
+    await saveManifest(record, board([loose, clip('b')], [jump([loose, clip('b')])]))
+    const olderRecord = { ...JSON.parse(fs.readFileSync(record, 'utf-8')), version: 2 }
+    fs.writeFileSync(record, JSON.stringify(olderRecord))
+    const manifest = (await loadManifestAsync(record))!
 
     await moveFiles(manifest, new Set(['a']), { destination: null })
 
@@ -106,7 +108,7 @@ describe('putting files back as they were shot', () => {
   it('takes it off a flat copy brought back, which is not to be reframed again', () => {
     const file = clip('a', { reframe, follow })
 
-    const after = restored(board([file], [jump([file])]), 'a', 'copy', 3, false)
+    const after = restored(board([file], [jump([file])]), 'a', { id: 'copy', size: 3 })
 
     for (const one of [after.files[0]!, after.groups[0]!.files[0]!]) {
       expect(one.reframe).toBeUndefined()

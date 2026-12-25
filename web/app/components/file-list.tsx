@@ -1,26 +1,26 @@
 import { afterNote } from '../helpers/sizes'
 import { i18n } from '@lingui/core'
-import type { MessageDescriptor } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
-import { fileChanged, fileStatus, isWholeFrame, UPLOADED_LOCKED } from '@skydock/scripts/client'
-import type { ProxyFact, StatusContext } from '@skydock/scripts'
+import { isWholeFrame } from '@skydock/scripts/client'
+import type { ManifestFile, ProxyFact, StatusContext } from '@skydock/scripts'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { pictureWidthFor, stepTileSize, useTileSize } from '../hooks/useTileSize'
-import { StatusChip, statusName } from './file-status'
+import { lockReason, shownStatus, StatusChip, statusName } from './file-status'
 import type { ShownStatus } from './file-status'
-import { useLiveFile } from '../hooks/liveStore'
-import type { LiveFile } from '../hooks/useLiveProgress'
-import type { ManifestFile } from './types'
+import { useWorkOn } from '../hooks/liveStore'
+import { Bar } from './bar'
 import { Mini } from './buttons'
 import { FileRow, Thumb } from './file-row'
 import { Icon } from './icons'
-import { clock, formatSize, getPictureUrl, hhmm, isVideoFile } from './utils'
+import { clock, fileKey, formatSize, getPictureUrl, hhmm, isVideoFile } from './utils'
 
 type Kind = 'all' | 'video' | 'photo'
 
-type Modifiers = { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }
+type Modifiers = Pick<React.MouseEvent, 'shiftKey' | 'ctrlKey' | 'metaKey' | 'detail'>
 
 type FileShape = 'rows' | 'grid'
+
+type SortKey = (file: ManifestFile) => string | number
 
 type Props = {
   files: ManifestFile[]
@@ -35,12 +35,23 @@ type Props = {
   previewed: string | null
   offGap: Set<string>
   onDragFile: (file: ManifestFile, e?: React.DragEvent) => void
-  sortKey: (file: ManifestFile) => string | number
+  sortKey: SortKey
   deliveredName: (file: ManifestFile) => string | null
-  title?: string
-  about?: string
-  bare?: boolean
   prepared?: boolean
+}
+
+type Item = {
+  file: ManifestFile
+  locked: string | null
+  picked: boolean
+  previewed: boolean
+  proxy?: ProxyFact
+  status: ShownStatus
+  strayed: boolean
+  onClick: (e: Modifiers) => void
+  onDrag: (e: React.DragEvent) => void
+  onOpen: () => void
+  onPick: () => void
 }
 
 const PAGE = { rows: 40, grid: 120 }
@@ -48,35 +59,20 @@ const PAGE = { rows: 40, grid: 120 }
 const kindOf = (file: ManifestFile) => (isVideoFile(file.path) ? 'video' : 'photo')
 const matchesKind = (file: ManifestFile, kind: Kind) => kind === 'all' || kindOf(file) === kind
 
-const byKey =
-  (key: (file: ManifestFile) => string | number) => (a: ManifestFile, b: ManifestFile) => {
-    const x = key(a)
-    const y = key(b)
-    return x < y ? -1 : x > y ? 1 : a.mtime - b.mtime
-  }
+const newestFirst = (file: ManifestFile) => -file.mtime
 
-const lanesOf = (
-  files: ManifestFile[],
-  kind: Kind,
-  key: (file: ManifestFile) => string | number
-) => {
+const byKey = (key: SortKey) => (a: ManifestFile, b: ManifestFile) => {
+  const x = key(a)
+  const y = key(b)
+  return x < y ? -1 : x > y ? 1 : a.mtime - b.mtime
+}
+
+const lanesOf = (files: ManifestFile[], kind: Kind, key: SortKey) => {
   const sorted = files.filter((f) => matchesKind(f, kind)).sort(byKey(key))
   const videos = sorted.filter((f) => kindOf(f) === 'video')
   const photos = sorted.filter((f) => kindOf(f) === 'photo')
   return kind === 'all' && videos.length > 0 && photos.length > 0 ? [videos, photos] : [sorted]
 }
-
-const FREED_LOCKED = msg`Freed from this machine — it is on the storage only now.`
-
-const lockReason = (file: ManifestFile, context: StatusContext) =>
-  file.freed
-    ? i18n._(FREED_LOCKED)
-    : fileStatus(file, context) === 'uploaded'
-      ? UPLOADED_LOCKED
-      : null
-
-const shownStatus = (file: ManifestFile, context: StatusContext): ShownStatus =>
-  fileChanged(file, context) ? 'changed' : fileStatus(file, context)
 
 const Adj = ({
   applied,
@@ -234,43 +230,11 @@ const PickMark = ({ picked, onPick }: { picked: boolean; onPick: () => void }) =
   </button>
 )
 
-const LIVE_WORK: Record<LiveFile['work'], MessageDescriptor> = {
-  process: msg`Processing`,
-  proxy: msg`Proxy`,
-  moments: msg`Finding the jump`
+const WORK = {
+  process: { word: msg`Processing`, tone: 'bg-proc' },
+  proxy: { word: msg`Proxy`, tone: 'bg-accent' },
+  moments: { word: msg`Finding the jump`, tone: 'bg-accent' }
 }
-
-const LiveBar = ({
-  live,
-  filename,
-  short
-}: {
-  live: LiveFile
-  filename: string
-  short: boolean
-}) => (
-  <span
-    role='progressbar'
-    aria-label={`${i18n._(LIVE_WORK[live.work])} ${filename}`}
-    aria-valuemin={0}
-    aria-valuemax={100}
-    aria-valuenow={live.percent}
-    title={`${i18n._(LIVE_WORK[live.work])} — ${live.percent}%`}
-    className={`flex flex-col gap-1 ${short ? 'w-14' : 'w-26'}`}>
-    {!short && (
-      <span className='flex justify-between text-micro text-ink-2'>
-        <span className='truncate'>{i18n._(LIVE_WORK[live.work])}</span>
-        <span className='font-mono text-micro tabular-nums'>{live.percent}%</span>
-      </span>
-    )}
-    <span className={`block h-1 overflow-hidden rounded-full ${short ? 'bg-white/40' : 'bg-line'}`}>
-      <i
-        className={`block h-full transition-[width] duration-500 ${live.work === 'process' ? 'bg-proc' : 'bg-accent'}`}
-        style={{ width: `${live.percent}%` }}
-      />
-    </span>
-  </span>
-)
 
 const WhileLive = ({
   id,
@@ -283,74 +247,63 @@ const WhileLive = ({
   otherwise: React.ReactNode
   short?: boolean
 }) => {
-  const live = useLiveFile(id)
+  const live = useWorkOn(id)
   if (!live) return otherwise
+  const { word, tone } = WORK[live.work]
+  const work = i18n._(word)
+  const percent = Math.round(live.part * 100)
   return (
-    <LiveBar
-      live={live}
-      filename={filename}
-      short={short}
-    />
+    <span
+      title={`${work} — ${percent}%`}
+      className={`flex flex-col gap-1 ${short ? 'w-14' : 'w-26'}`}>
+      {!short && (
+        <span className='flex justify-between text-micro text-ink-2'>
+          <span className='truncate'>{work}</span>
+          <span className='font-mono text-micro tabular-nums'>{percent}%</span>
+        </span>
+      )}
+      <Bar
+        part={live.part}
+        label={`${work} ${filename}`}
+        tone={tone}
+        className={`h-1 ${short ? 'bg-white/40' : 'bg-line'}`}
+      />
+    </span>
   )
 }
 
-const Row = ({
-  file,
-  lane,
-  picked,
-  locked,
-  status,
-  proxy,
-  name,
-  previewed,
-  offGap: strayed,
-  onFile,
-  onPick,
-  onOpen,
-  onDragFile,
-  prepared = false
-}: {
-  file: ManifestFile
-  lane: ManifestFile[]
-  prepared?: boolean
-  picked: boolean
-  locked: string | null
-  status: ShownStatus
-  proxy?: ProxyFact
-  name: string | null
-  previewed: boolean
-  offGap: boolean
-  onFile: Props['onFile']
-  onPick: Props['onPick']
-  onOpen: Props['onOpen']
-  onDragFile: Props['onDragFile']
-}) => {
+const handles = ({ file, locked, picked, previewed, onClick, onDrag, onOpen, onPick }: Item) => ({
+  role: 'button',
+  tabIndex: 0,
+  'aria-selected': picked,
+  'aria-current': previewed || undefined,
+  'data-file': file.id,
+  draggable: !file.freed,
+  onDragStart: file.freed ? undefined : onDrag,
+  onClick,
+  onKeyDown: (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      e.stopPropagation()
+      onOpen()
+    }
+    if (e.key !== ' ' || locked) return
+    e.preventDefault()
+    onPick()
+  }
+})
+
+const Row = ({ item, name, prepared }: { item: Item; name: string | null; prepared: boolean }) => {
+  const { file, locked, picked, previewed, proxy, status, strayed, onPick } = item
   const filename = file.filename
   const applied = status === 'processed' || status === 'uploaded'
   return (
     <FileRow
-      role='button'
-      tabIndex={0}
-      aria-selected={picked}
-      aria-current={previewed || undefined}
-      data-file={file.id ?? file.path}
-      draggable={!file.freed}
-      onDragStart={file.freed ? undefined : (e) => onDragFile(file, e)}
-      onClick={(e) => onFile(file, lane, e)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault()
-          e.stopPropagation()
-          onOpen(file)
-        }
-        if (e.key !== ' ' || locked) return
-        e.preventDefault()
-        onPick(file)
-      }}
+      {...handles(item)}
       picked={picked}
       previewed={previewed}
       locked={locked}
-      pick={{ onPick: () => onPick(file) }}
+      pick={{ onPick }}
       picture={
         file.freed ? undefined : (
           <Thumb
@@ -359,8 +312,8 @@ const Row = ({
           />
         )
       }
-      name={name ?? file.filename}
-      nameTitle={name ? t`${name}  ·  from ${filename}` : file.filename}
+      name={name ?? filename}
+      nameTitle={name ? t`${name}  ·  from ${filename}` : filename}
       meta={
         <>
           <span className='tabular-nums'>
@@ -371,7 +324,7 @@ const Row = ({
             <span
               className='truncate'
               title={t`the name it came off the camera with`}>
-              {file.filename}
+              {filename}
             </span>
           )}
           <JumpFlag file={file} />
@@ -395,7 +348,7 @@ const Row = ({
       trailing={
         <WhileLive
           id={file.id}
-          filename={file.filename}
+          filename={filename}
           otherwise={
             <StatusChip
               status={status}
@@ -420,150 +373,108 @@ const DOT: Record<ShownStatus, string> = {
   uploaded: 'bg-dot-up'
 }
 
-const Tile = ({
-  file,
-  lane,
-  picked,
-  locked,
-  status,
-  proxy,
-  previewed,
-  offGap: strayed,
-  picture,
-  onFile,
-  onPick,
-  onOpen,
-  onDragFile
-}: {
-  file: ManifestFile
-  lane: ManifestFile[]
-  picked: boolean
-  locked: string | null
-  status: ShownStatus
-  picture: number
-  proxy?: ProxyFact
-  previewed: boolean
-  offGap: boolean
-  onFile: Props['onFile']
-  onPick: Props['onPick']
-  onOpen: Props['onOpen']
-  onDragFile: Props['onDragFile']
-}) => (
-  <div
-    role='button'
-    tabIndex={0}
-    aria-selected={picked}
-    aria-current={previewed || undefined}
-    data-file={file.id ?? file.path}
-    draggable={!file.freed}
-    onDragStart={file.freed ? undefined : (e) => onDragFile(file, e)}
-    onClick={(e) => onFile(file, lane, e)}
-    onKeyDown={(e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault()
-        e.stopPropagation()
-        onOpen(file)
-      }
-      if (e.key !== ' ' || locked) return
-      e.preventDefault()
-      onPick(file)
-    }}
-    title={`${file.filename} · ${hhmm(file.mtime)} · ${formatSize(file.size)}${afterNote(file)} · ${statusName(status)}${
-      proxy?.state === 'none' ? ` · ${proxy.reason ? t`proxy failed` : t`no proxy yet`}` : ''
-    }${isWholeFrame(file.frame) ? '' : ` · ${t`framed`}`}${file.rotation ? ` · ${turnedTitle(file.rotation)}` : ''}`}
-    className={`@container/tile relative aspect-[16/11] max-w-full min-w-0 cursor-pointer overflow-hidden rounded-corner bg-well ${
-      picked ? 'shadow-picked' : previewed ? 'shadow-looked' : 'shadow-soft'
-    }`}>
-    {!file.freed && (
-      <img
-        src={getPictureUrl(file, proxy, picture)}
-        alt=''
-        loading='lazy'
-        decoding='async'
-        style={turnedThumb(file.rotation)}
-        className='absolute inset-0 h-full w-full object-cover'
-      />
-    )}
-    <span className='pointer-events-none absolute inset-0 bg-(image:--gradient-veil-bottom)' />
-    {isVideoFile(file.path) && (
-      <span
-        className={`absolute top-2.25 right-2.25 inline-grid h-chip min-w-chip place-items-center px-1.75 ${OVER}`}>
-        <Icon
-          name='play'
-          size={9}
-        />
-      </span>
-    )}
-    <span className='pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-center gap-1.5 text-white'>
-      <span className='hidden font-mono text-small font-semibold tracking-title @[80px]/tile:inline'>
-        {hhmm(file.mtime)}
-      </span>
-      {proxy?.state === 'none' && (
-        <span
-          title={proxy.reason ? proxyFailedTitle(proxy.reason) : i18n._(NO_PROXY_TITLE)}
-          className='h-2 w-2 rounded-full border border-dashed border-white bg-local shadow-ring-dark'
+const Tile = ({ item, picture }: { item: Item; picture: number }) => {
+  const { file, locked, picked, previewed, proxy, status, strayed, onPick } = item
+  return (
+    <div
+      {...handles(item)}
+      title={`${file.filename} · ${hhmm(file.mtime)} · ${formatSize(file.size)}${afterNote(file)} · ${statusName(status)}${
+        proxy?.state === 'none' ? ` · ${proxy.reason ? t`proxy failed` : t`no proxy yet`}` : ''
+      }${isWholeFrame(file.frame) ? '' : ` · ${t`framed`}`}${file.rotation ? ` · ${turnedTitle(file.rotation)}` : ''}`}
+      className={`@container/tile relative aspect-[16/11] max-w-full min-w-0 cursor-pointer overflow-hidden rounded-corner bg-well ${
+        picked ? 'shadow-picked' : previewed ? 'shadow-looked' : 'shadow-soft'
+      }`}>
+      {!file.freed && (
+        <img
+          src={getPictureUrl(file, proxy, picture)}
+          alt=''
+          loading='lazy'
+          decoding='async'
+          style={turnedThumb(file.rotation)}
+          className='absolute inset-0 h-full w-full object-cover'
         />
       )}
-      {file.moments && (
+      <span className='pointer-events-none absolute inset-0 bg-(image:--gradient-veil-bottom)' />
+      {isVideoFile(file.path) && (
         <span
-          title={jumpTitle(clock(file.moments.exit))}
-          className={OVER}>
-          ↓
+          className={`absolute top-2.25 right-2.25 inline-grid h-chip min-w-chip place-items-center px-1.75 ${OVER}`}>
+          <Icon
+            name='play'
+            size={9}
+          />
         </span>
       )}
-      {!isWholeFrame(file.frame) && (
-        <span
-          title={t`Framed`}
-          className={OVER}>
-          ▣
+      <span className='pointer-events-none absolute right-2.5 bottom-2 left-2.5 flex items-center gap-1.5 text-white'>
+        <span className='hidden font-mono text-small font-semibold tracking-title @[80px]/tile:inline'>
+          {hhmm(file.mtime)}
         </span>
-      )}
-      {file.copyOf && (
-        <span
-          title={i18n._(COPY_TITLE)}
-          className={OVER}>
-          ⧉
-        </span>
-      )}
-      {strayed && (
-        <span
-          title={i18n._(GAP_TITLE)}
-          className={OVER}>
-          ⧗
-        </span>
-      )}
-      <span className='ml-auto flex items-center gap-1.5'>
-        {locked && (
+        {proxy?.state === 'none' && (
           <span
-            title={locked}
-            className={`pointer-events-auto inline-flex items-center py-px ${OVER}`}>
-            <Icon
-              name='lock'
-              size={10}
-            />
+            title={proxy.reason ? proxyFailedTitle(proxy.reason) : i18n._(NO_PROXY_TITLE)}
+            className='h-2 w-2 rounded-full border border-dashed border-white bg-local shadow-ring-dark'
+          />
+        )}
+        {file.moments && (
+          <span
+            title={jumpTitle(clock(file.moments.exit))}
+            className={OVER}>
+            ↓
           </span>
         )}
-        <WhileLive
-          id={file.id}
-          filename={file.filename}
-          short
-          otherwise={
+        {!isWholeFrame(file.frame) && (
+          <span
+            title={t`Framed`}
+            className={OVER}>
+            ▣
+          </span>
+        )}
+        {file.copyOf && (
+          <span
+            title={i18n._(COPY_TITLE)}
+            className={OVER}>
+            ⧉
+          </span>
+        )}
+        {strayed && (
+          <span
+            title={i18n._(GAP_TITLE)}
+            className={OVER}>
+            ⧗
+          </span>
+        )}
+        <span className='ml-auto flex items-center gap-1.5'>
+          {locked && (
             <span
-              title={statusName(status)}
-              className={`size-2.25 rounded-full shadow-ring-white ${DOT[status]}`}
-            />
-          }
-        />
+              title={locked}
+              className={`pointer-events-auto inline-flex items-center py-px ${OVER}`}>
+              <Icon
+                name='lock'
+                size={10}
+              />
+            </span>
+          )}
+          <WhileLive
+            id={file.id}
+            filename={file.filename}
+            short
+            otherwise={
+              <span
+                title={statusName(status)}
+                className={`size-2.25 rounded-full shadow-ring-white ${DOT[status]}`}
+              />
+            }
+          />
+        </span>
       </span>
-    </span>
-    {!locked && (
-      <PickMark
-        picked={picked}
-        onPick={() => onPick(file)}
-      />
-    )}
-  </div>
-)
+      {!locked && (
+        <PickMark
+          picked={picked}
+          onPick={onPick}
+        />
+      )}
+    </div>
+  )
+}
 
 const zoomWithWheel = (grid: HTMLDivElement | null) => {
   if (!grid) return
@@ -600,35 +511,15 @@ const DrawMoreWhenNear = ({ onNear }: { onNear: () => void }) => {
   )
 }
 
-const LaneTitle = ({ label, count }: { label: string; count: string }) => (
-  <p className={`m-0 flex items-center gap-3 ${label ? 'mb-2.5' : 'mb-2'}`}>
-    {label && <b className='text-small font-bold text-ink-3'>{label}</b>}
-    <span className='text-small font-medium text-ink-3'>{count}</span>
-  </p>
-)
-
-const TableHead = ({ label, count, bare }: { label: string; count: string; bare?: boolean }) =>
-  bare ? null : (
-    <LaneTitle
-      label={label}
-      count={count}
-    />
-  )
-
 const countOf = (lane: ManifestFile[], kind: Kind) =>
   kind === 'video'
     ? plural(lane.length, { one: '# video', other: '# videos' })
-    : kind === 'photo'
-      ? plural(lane.length, { one: '# photo', other: '# photos' })
-      : plural(lane.length, { one: '# file', other: '# files' })
+    : plural(lane.length, { one: '# photo', other: '# photos' })
 
 const Lane = ({
   lane,
   laneKind,
-  title = '',
-  about,
-  bare,
-  prepared,
+  prepared = false,
   shape,
   picked,
   statusContext,
@@ -644,102 +535,77 @@ const Lane = ({
   lane: ManifestFile[]
   laneKind: Kind
 }) => {
-  const [shown, setShown] = useState(PAGE[shape])
+  const [pages, setPages] = useState(1)
   const tileSize = useTileSize()
-  if (lane.length === 0) {
-    return <p className='px-3 py-1 text-body font-medium text-ink-3'>{t`Nothing here.`}</p>
-  }
-  const page = Math.min(shown, lane.length)
-  const drawn = lane.slice(0, page)
-  const pickedSet = new Set(picked)
   const total = lane.length
-  const more = Math.min(PAGE[shape], lane.length - page)
-  const counted = about ? `${about} · ${countOf(lane, laneKind)}` : countOf(lane, laneKind)
+  if (total === 0)
+    return <p className='px-3 py-1 text-body font-medium text-ink-3'>{t`Nothing here.`}</p>
+  const perPage = PAGE[shape]
+  const shown = Math.min(pages * perPage, total)
+  const more = Math.min(perPage, total - shown)
+  const pickedSet = new Set(picked)
+  const itemOf = (file: ManifestFile): Item => {
+    const context = statusContext(file)
+    return {
+      file,
+      locked: lockReason(file, context),
+      picked: pickedSet.has(file.id),
+      previewed: file.id === previewed,
+      proxy: proxies[file.path],
+      status: shownStatus(file, context),
+      strayed: offGap.has(file.id),
+      onClick: (e) => onFile(file, lane, e),
+      onDrag: (e) => onDragFile(file, e),
+      onOpen: () => onOpen(file),
+      onPick: () => onPick(file)
+    }
+  }
   return (
     <>
-      {shape === 'rows' ? (
-        <TableHead
-          label={title}
-          count={counted}
-          bare={bare}
-        />
-      ) : (
-        (title || laneKind !== 'all') && (
-          <LaneTitle
-            label={title}
-            count={counted}
-          />
-        )
+      {shape === 'grid' && laneKind !== 'all' && (
+        <p className='m-0 mb-2 text-small font-medium text-ink-3'>{countOf(lane, laneKind)}</p>
       )}
       <div
         ref={shape === 'grid' ? zoomWithWheel : undefined}
         className={shape === 'rows' ? 'flex flex-col gap-2' : 'grid gap-3'}
         style={
           shape === 'grid'
-            ? {
-                gridTemplateColumns: `repeat(auto-fill, minmax(${tileSize}px, 1fr))`
-              }
+            ? { gridTemplateColumns: `repeat(auto-fill, minmax(${tileSize}px, 1fr))` }
             : undefined
         }>
-        {drawn.map((file) => {
-          const context = statusContext(file)
-          const locked = lockReason(file, context)
-          return shape === 'rows' ? (
+        {lane.slice(0, shown).map((file) =>
+          shape === 'rows' ? (
             <Row
-              key={file.id ?? file.path}
-              file={file}
-              lane={lane}
-              picked={Boolean(file.id && pickedSet.has(file.id))}
-              locked={locked}
-              status={shownStatus(file, context)}
-              proxy={proxies[file.path]}
+              key={fileKey(file)}
+              item={itemOf(file)}
               name={deliveredName(file)}
-              previewed={Boolean(file.id && file.id === previewed)}
-              offGap={Boolean(file.id && offGap.has(file.id))}
               prepared={prepared}
-              onFile={onFile}
-              onPick={onPick}
-              onOpen={onOpen}
-              onDragFile={onDragFile}
             />
           ) : (
             <Tile
-              key={file.id ?? file.path}
-              file={file}
-              lane={lane}
-              picked={Boolean(file.id && pickedSet.has(file.id))}
-              locked={locked}
-              status={shownStatus(file, context)}
-              proxy={proxies[file.path]}
-              previewed={Boolean(file.id && file.id === previewed)}
-              offGap={Boolean(file.id && offGap.has(file.id))}
+              key={fileKey(file)}
+              item={itemOf(file)}
               picture={pictureWidthFor(tileSize)}
-              onFile={onFile}
-              onPick={onPick}
-              onOpen={onOpen}
-              onDragFile={onDragFile}
             />
           )
-        })}
+        )}
       </div>
-      {page < lane.length && (
+      {more > 0 && (
         <DrawMoreWhenNear
-          key={page}
-          onNear={() => setShown(page + PAGE[shape])}
+          key={shown}
+          onNear={() => setPages(pages + 1)}
         />
       )}
-      {lane.length > PAGE[shape] && (
+      {total > perPage && (
         <div className='mt-3 flex flex-wrap items-center gap-2 px-3 text-body font-medium text-ink-2'>
           <span className='mr-0.5 tabular-nums'>
-            <b className='font-semibold text-ink'>{page}</b> {t`of ${total} shown`}
+            <b className='font-semibold text-ink'>{shown}</b> {t`of ${total} shown`}
           </span>
-          {page < lane.length && (
-            <Mini onClick={() => setShown(page + PAGE[shape])}>{t`Show ${more} more`}</Mini>
+          {more > 0 && <Mini onClick={() => setPages(pages + 1)}>{t`Show ${more} more`}</Mini>}
+          {total - shown > perPage && (
+            <Mini onClick={() => setPages(Math.ceil(total / perPage))}>{t`Show all ${total}`}</Mini>
           )}
-          {lane.length - page > PAGE[shape] && (
-            <Mini onClick={() => setShown(lane.length)}>{t`Show all ${total}`}</Mini>
-          )}
-          {page > PAGE[shape] && <Mini onClick={() => setShown(PAGE[shape])}>{t`Show fewer`}</Mini>}
+          {pages > 1 && <Mini onClick={() => setPages(1)}>{t`Show fewer`}</Mini>}
         </div>
       )}
     </>
@@ -747,15 +613,13 @@ const Lane = ({
 }
 
 const FileList = ({ files, kind, sortKey, ...rest }: Props) => {
-  const lanes = rest.prepared
-    ? [lanesOf(files, kind, sortKey).flat()]
-    : lanesOf(files, kind, sortKey)
-  if (lanes.length === 1)
+  const lanes = lanesOf(files, kind, sortKey)
+  if (rest.prepared || lanes.length === 1)
     return (
       <Lane
         {...rest}
-        lane={lanes[0] ?? []}
-        laneKind={kind}
+        lane={lanes.flat()}
+        laneKind={rest.prepared ? 'all' : kind}
       />
     )
   return (
@@ -763,14 +627,14 @@ const FileList = ({ files, kind, sortKey, ...rest }: Props) => {
       className={`flex flex-col gap-y-5 ${
         rest.shape === 'rows' ? '@5xl:flex-row @5xl:gap-x-4' : '@3xl:flex-row @3xl:gap-x-4'
       }`}>
-      {lanes.map((lane, i) => (
+      {(['video', 'photo'] as const).map((laneKind, at) => (
         <div
-          key={i}
+          key={laneKind}
           className='@container/lane min-w-0 flex-1'>
           <Lane
             {...rest}
-            lane={lane}
-            laneKind={i === 0 ? 'video' : 'photo'}
+            lane={lanes[at] ?? []}
+            laneKind={laneKind}
           />
         </div>
       ))}
@@ -778,5 +642,5 @@ const FileList = ({ files, kind, sortKey, ...rest }: Props) => {
   )
 }
 
-export { FileList, kindOf, lanesOf, lockReason, shownStatus }
-export type { FileShape, Kind, Modifiers }
+export { FileList, kindOf, lanesOf, newestFirst }
+export type { Kind, Modifiers }

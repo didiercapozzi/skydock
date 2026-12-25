@@ -52,6 +52,17 @@ describe('when a clip was shot', () => {
     expect((await shotTimes([gopro])).get(gopro)).toBe(at('2026-09-05T14:11:44'))
   })
 
+  test('a clip that cannot be read takes nothing from the ones read with it', async () => {
+    const read = clip('GX018684.MP4', '2026:09:05 15:20:00')
+    const empty = path.join(camera, 'DCIM', 'GX018685.MP4')
+    fs.writeFileSync(empty, '')
+
+    const times = await shotTimes([read, empty])
+
+    for (const file of [read, empty]) fs.rmSync(file)
+    expect(times.get(read)).toBe(at('2026-09-05T15:20:00'))
+  })
+
   test('a DJI video shot after midnight is copied into the day it was shot on', async () => {
     await copyCamera({ cameraDir: path.join(camera, 'DCIM'), outputDir: output })
     const copied = path.join(

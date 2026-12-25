@@ -1,7 +1,6 @@
 import { i18n } from '@lingui/core'
 import { getOutputDir, isVideoFile } from '@skydock/scripts/client'
-import type { ProxyFact } from '@skydock/scripts'
-import type { ManifestFile, ManifestGroup } from './types'
+import type { ManifestFile, ProxyFact } from '@skydock/scripts'
 
 const formatSize = (bytes: number) => {
   if (bytes < 1024) return `${bytes} B`
@@ -46,67 +45,59 @@ const hhmm = (epoch: number) => {
 
 const localeDate = (epoch: number) => new Date(epoch * 1000).toLocaleDateString('de-CH')
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-
 const formatFilmSize = (bytes: number) =>
   bytes > 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(Math.max(0, seconds) % 60)).padStart(2, '0')}`
 
-const toDateInputValue = (epoch: number) => {
-  const d = new Date(epoch * 1000)
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${month}-${day}`
+const slashed = (filePath: string) => filePath.replaceAll('\\', '/')
+
+let outputRoot = slashed(getOutputDir())
+
+const setOutputRoot = (dir = getOutputDir()) => {
+  outputRoot = slashed(dir)
 }
 
-const getGroupDate = (group: ManifestGroup) => group.day ?? ''
-
-let outputRoot: string | null = null
-
-const setOutputRoot = (dir: string) => {
-  outputRoot = dir
+const addressOf = (filePath: string) => {
+  const at = slashed(filePath)
+  const named = at.startsWith(`${outputRoot}/`) ? at.slice(outputRoot.length) : at
+  return `${named.startsWith('/') ? '' : '/'}${named.replace(/[%#?]/g, encodeURIComponent)}`
 }
 
-const relativeToOutput = (filePath: string) => {
-  const outputDir = outputRoot ?? getOutputDir()
-  return filePath.startsWith(outputDir) ? filePath.slice(outputDir.length) : filePath
-}
+const getFileUrl = (filePath: string) => `/api/file${addressOf(filePath)}`
 
-const getFileUrl = (filePath: string) => `/api/file${relativeToOutput(filePath)}`
-
-const getPlaybackUrl = (file: ManifestFile, fact?: ProxyFact) =>
-  getFileUrl(fact?.play ?? file.proxy ?? file.path)
+const getPlaybackUrl = (file: ManifestFile, fact: ProxyFact | undefined) =>
+  getFileUrl(fact?.play ?? file.path)
 
 const getThumbUrl = (filePath: string, seekSeconds: number, width = 80) =>
-  `/api/thumb${relativeToOutput(filePath)}?seek=${seekSeconds.toFixed(1)}&width=${width}`
+  `/api/thumb${addressOf(filePath)}?seek=${seekSeconds.toFixed(1)}&width=${width}`
 
 const getPictureUrl = (file: ManifestFile, fact: ProxyFact | undefined, width: number) =>
-  getThumbUrl(fact?.play ?? file.proxy ?? file.path, 0.5, width)
+  getThumbUrl(fact?.play ?? file.path, 0.5, width)
 
-const getTrackUrl = (filePath: string) => `/api/track${relativeToOutput(filePath)}`
+const fileKey = ({ id, path }: ManifestFile) => `${id} ${path}`
+
+const getTrackUrl = (filePath: string) => `/api/track${addressOf(filePath)}`
 
 export {
   dayShort,
+  fileKey,
   setOutputRoot,
   dayWritten,
   formatFilmSize,
   hhmm,
   localeDate,
   pad,
-  plural,
   clock,
   dateLabel,
   shortDate,
   formatSize,
   getFileUrl,
-  getGroupDate,
   getPictureUrl,
   getPlaybackUrl,
   getThumbUrl,
   getTrackUrl,
   isVideoFile,
-  toDateInputValue,
   weekday
 }

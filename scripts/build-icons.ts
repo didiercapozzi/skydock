@@ -2,10 +2,9 @@ import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import * as url from 'node:url'
 import { chromium } from 'playwright'
 
-const root = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..')
+const root = path.join(import.meta.dirname, '..')
 const pub = path.join(root, 'web/public')
 const packaging = path.join(root, 'packaging')
 const sizes = [16, 32, 48, 64, 128, 256, 512, 1024]

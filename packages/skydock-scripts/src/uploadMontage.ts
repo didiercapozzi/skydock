@@ -1,16 +1,18 @@
 import { mkdir, rename } from 'node:fs/promises'
 import * as path from 'node:path'
-import type { ArchiveProgress } from './archive'
-import type { CheckProgress, PlanProgress, UploadProgress, UploadVerdict } from './publish'
+import type { RunningJob } from './live'
+import type { UploadVerdict } from './publish'
 import type { NasSession } from './nas'
 import { projectFolderOf, sendItems } from './sending'
 import type { SendItem } from './sending'
 import { filmNameOf, isNamedMontage, montageArtifacts } from './montageArtifacts'
 import type { Manifest, ManifestGroup, SendPart, SendPlan } from './types'
-import { copiesOwed, outputKeyOf } from './fileStatus'
+import { copiesOwed } from './fileStatus'
 import { loadManifestAsync, statProcessedOutputs } from './manifest'
 import { processJumps } from './process'
 import { getManifestPath, isVideoFile, sizeOf } from './utils'
+import { nowSeconds } from './lib/clock'
+import { idsOf } from './lib/words'
 import { passengerName } from './workspace'
 import { sendPlanned } from './uploadItems'
 
@@ -56,20 +58,14 @@ const uploadMontage = async ({
   group: asked,
   session,
   plan,
-  onArchive,
-  onProgress,
-  onCheck,
-  onPlan
+  sending
 }: {
   outputDir: string
   manifest: Manifest
   group: ManifestGroup
   session: NasSession
   plan: SendPlan
-  onArchive?: (progress: ArchiveProgress & { name: string }) => void
-  onProgress?: (progress: UploadProgress & { groupIds: string[] }) => void
-  onCheck?: (progress: CheckProgress) => void
-  onPlan?: (plan: PlanProgress) => void
+  sending?: RunningJob
 }) => {
   if (!isNamedMontage(asked))
     throw new Error('Only a montage is uploaded this way — give it a name first.')
@@ -77,13 +73,13 @@ const uploadMontage = async ({
     throw new Error('This montage lives only on the storage now — nothing here to upload.')
   const manifestPath = getManifestPath(outputDir)
   const outputs = await statProcessedOutputs(given)
-  const owed = copiesOwed(asked.files, (file) => ({ output: outputs[outputKeyOf(file)] }))
+  const owed = copiesOwed(asked.files, (file) => ({ output: outputs[file.id] }))
   if (owed.length > 0)
     await processJumps({
       manifestPath,
       outputDir,
       groupIds: [asked.id],
-      fileIds: owed.map(outputKeyOf)
+      fileIds: idsOf(owed)
     })
   /* the copies just made are in the record, not in what this was asked with */
   const saved = owed.length > 0 ? await loadManifestAsync(manifestPath) : null
@@ -111,10 +107,7 @@ const uploadMontage = async ({
     label: passengerName(group.passenger),
     groupIds: [group.id],
     shares: (here) => here.some((item) => item.holds.includes('film')),
-    onArchive,
-    onProgress,
-    onCheck,
-    onPlan
+    sending
   })
 
   const firstRemote = (item: SendItem) => remoteOf.get((plan.placed[item.key] ?? [])[0]!)!
@@ -136,13 +129,12 @@ const uploadMontage = async ({
       return verdict ? [verdict] : []
     })
   }
-  const sharing = result.shareUrls.find((s) => s.target.share)
   return {
     ...result,
     film,
     record: {
-      at: Math.floor(Date.now() / 1000),
-      shareUrl: sharing?.shareUrl,
+      at: nowSeconds(),
+      shareUrl: result.shareUrls[0],
       film: recordOf(looseOf('film')),
       photos: recordOf(zipHolding('photos')),
       rushes: recordOf(zipHolding('videos')),

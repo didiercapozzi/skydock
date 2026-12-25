@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { harness } from './harness'
 import { CLIPS, dayFolder, DROPS, makeClip, makePhoto, originalsDir, PHOTOS, probe } from './media'
 import { dropFiles } from './page'
-import { openClip, place, preview } from './steps'
+import { openClip, openSion, place, preview } from './steps'
 
 const j = harness({
   name: 'journey',
@@ -48,6 +48,7 @@ describe('sorting', () => {
     await sion.waitFor()
 
     await j.page.getByText('Jump 1', { exact: true }).dragTo(sion)
+    await openSion(j.page)
     await see('3 files need processing')
     await quiet()
   })

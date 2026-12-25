@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { openInPlayer, playerCommand, playerParts } from '../src/player'
+import { openInPlayer, playerParts } from '../src/player'
 import { createTmpDir, onPlatform } from './fixtures'
 
 describe('handing a clip to the machine’s player', () => {
@@ -33,7 +33,18 @@ describe('handing a clip to the machine’s player', () => {
   it('reads the setting the way a shell reads a command line', () => {
     vi.stubEnv('SKYDOCK_PLAYER_COMMAND', 'flatpak run org.videolan.VLC')
     expect(playerParts()).toEqual(['flatpak', 'run', 'org.videolan.VLC'])
-    expect(playerCommand()).toBe('flatpak run org.videolan.VLC')
+  })
+
+  it('reads a Windows path as it is written', () => {
+    vi.stubEnv('SKYDOCK_PLAYER_COMMAND', '"C:\\Program Files\\VLC\\vlc.exe" --fullscreen')
+    expect(playerParts()).toEqual(['C:\\Program Files\\VLC\\vlc.exe', '--fullscreen'])
+  })
+
+  it('says which setting has a quote that is never closed', async () => {
+    vi.stubEnv('SKYDOCK_PLAYER_COMMAND', 'vlc "--fullscreen')
+    const said = await openInPlayer(clip)
+    expect(said.opened).toBe(false)
+    expect(said.reason).toContain('SKYDOCK_PLAYER_COMMAND has an unbalanced quote')
   })
 
   it('opens the file it was given', async () => {

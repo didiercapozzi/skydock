@@ -1,78 +1,74 @@
-import { plural, t } from '@lingui/core/macro'
+import { i18n } from '@lingui/core'
+import { msg, plural, t } from '@lingui/core/macro'
 import {
-  FREED_LOCKED,
   goneSent,
   hasCompletePassenger,
-  isMontage,
   isVideoFile,
   passengerOf,
   waitingForProxy
 } from '@skydock/scripts/client'
-import { heldNote } from '../helpers/notes'
-import { useBoard } from '../hooks/useBoardModel'
-import { StorageCards } from './storage-folder'
-import { parcelsOfGroup } from '../helpers/parcels'
+import { lastSent } from '../helpers/board'
 import { dayLabel, dayOf } from '../helpers/jumps'
+import { heldNote } from '../helpers/notes'
+import { parcelsOfGroup } from '../helpers/parcels'
+import { useBoard } from '../hooks/useBoardModel'
+import type { BoardModel } from '../hooks/useBoardModel'
+import { useStorageFolder } from '../hooks/useStorageFolder'
+import { StorageFiles } from './storage-folder'
 import { Danger, Mini } from './buttons'
 import { Icon } from './icons'
 import { MenuItem } from './settings-menu'
-import { Part } from './inspector'
-import {
-  FilmNote,
-  FilmStrip,
-  GoneFromStorage,
-  MontageCardActions,
-  UploadedCards
-} from './montage-card'
+import { Lock } from './inspector'
+import { FilmStrip, GoneFromStorage, MontageCardActions, ParcelCards } from './montage-card'
+import type { ItemActions } from './montage-card'
 import { NextStep } from './montage-steps'
-import type { ManifestGroup } from './types'
+import type { ManifestGroup, ProxyFact } from '@skydock/scripts'
 import { kindsSaid } from './kinds'
+import { whyFrozen } from '../helpers/closed'
 import { dayShort, formatSize, getPictureUrl, shortDate } from './utils'
 
-const filmPicture = (group: ManifestGroup) => {
-  const file = group.files.find((f) => isVideoFile(f.path)) ?? group.files[0]
-  return file ? getPictureUrl(file, undefined, 640) : undefined
+const filmPicture = ({ files }: ManifestGroup, proxies: Record<string, ProxyFact>) => {
+  const file = files.find((f) => isVideoFile(f.path)) ?? files[0]
+  return file && getPictureUrl(file, proxies[file.path], 640)
 }
 
 const MontageActions = ({ group }: { group: ManifestGroup }) => {
   const model = useBoard()
   const { board } = model
   const progress = model.progressOf(group)
-  if (!isMontage(group) || group.freed || !progress || !hasCompletePassenger(group.passenger))
-    return null
-  const facts = board.montageFacts[group.id]
-  const linked = Boolean(group.uploaded?.shareUrl ?? group.publish?.shareUrl)
-  const needsLink =
-    Boolean(group.uploaded) && !linked && progress.steps[progress.at]?.name === 'Emailed'
+  if (group.freed || !progress || !hasCompletePassenger(group.passenger)) return null
+  const facts = board.montages[group.id]
+  const linked = Boolean(group.uploaded?.shareUrl)
+  const toEmail = progress.steps[progress.at]?.name === 'Emailed'
+  const markDone = (done: boolean) =>
+    void board.send({ intent: 'mark-done', groupId: group.id, done })
   const actions = (compact: boolean) => (
     <MontageCardActions
       group={group}
       facts={facts}
-      busy={board.busy}
+      busy={board.doing !== null}
+      freeing={board.isDoing('free-montage', group.id)}
       held={model.heldOf(group)}
-      upload={board.uploading ? { key: board.uploading, label: board.uploadLabel ?? '' } : null}
+      upload={board.uploading}
       proxiesWaiting={waitingForProxy(group.files, board.proxies).length}
-      onMontage={() => model.takeStep(group, 'Edited')}
-      onOpenMontage={() => model.takeStep(group, 'Rendered')}
-      onUpload={() => model.takeStep(group, 'Uploaded')}
       done={group.done !== undefined}
-      onDone={() => model.markDone(group, true)}
-      onReopen={() => model.markDone(group, false)}
-      onOpenFolder={() => model.openFolderOf(group)}
+      compact={compact}
+      onEdit={() => model.openEditor(group)}
+      onUpload={() => model.askUpload(group)}
+      onDone={() => markDone(true)}
+      onReopen={() => markDone(false)}
+      onOpenFolder={() => void board.send({ intent: 'open-folder', groupId: group.id })}
       onEmail={
-        group.uploaded && linked && progress.steps[progress.at]?.name === 'Emailed'
+        linked && toEmail
           ? {
               name: group.passenger?.firstname ?? '',
-              open: () => model.takeStep(group, 'Emailed')
+              open: () => model.setDialog({ kind: 'email', groupId: group.id })
             }
           : undefined
       }
       onFree={
-        compact && needsLink
-          ? undefined
-          : () => model.setDialog({ kind: 'free', groupId: group.id })
+        toEmail && !linked ? undefined : () => model.setDialog({ kind: 'free', groupId: group.id })
       }
-      compact={compact}
     />
   )
   return (
@@ -85,7 +81,7 @@ const MontageActions = ({ group }: { group: ManifestGroup }) => {
         facts?.film && !group.uploaded ? (
           <FilmStrip
             facts={facts}
-            picture={filmPicture(group)}>
+            picture={filmPicture(group, board.proxies)}>
             {actions(false)}
           </FilmStrip>
         ) : undefined
@@ -102,90 +98,76 @@ const HandedOver = ({
   quiet
 }: {
   group: ManifestGroup
-  itemActions?: (dir: string, name: string) => React.ReactNode
+  itemActions?: ItemActions
   onLink?: (dir: string, make: boolean) => void
   quiet?: boolean
 }) => {
-  const model = useBoard()
+  const { board, goneOf, nas } = useBoard()
+  const recorded = board.groups.find(({ id }) => id === group.id)
   return (
     <>
       <GoneFromStorage
-        gone={model.goneById[group.id] ?? []}
-        at={model.board.groups.find((g) => g.id === group.id)?.uploaded?.at}
+        gone={recorded ? goneOf(recorded) : []}
+        at={recorded?.uploaded?.at}
       />
-      {group.uploaded && (
-        <UploadedCards
-          group={group}
-          dsmHost={model.nas.host}
-          places={model.board.places}
-          gone={new Set(goneSent(group.uploaded, model.nas.remote))}
-          itemActions={itemActions}
-          onLink={onLink}
-          quiet={quiet}
-        />
-      )}
+      <ParcelCards
+        parcels={parcelsOfGroup(group, board.destinations)}
+        dsmHost={nas.host}
+        gone={new Set(goneSent(group.uploaded, board.remote ?? null))}
+        itemActions={itemActions}
+        onLink={onLink}
+        quiet={quiet}
+      />
     </>
   )
 }
 
-const MontageAbove = ({
-  group,
-  withFilm,
-  tabbed
-}: {
-  group: ManifestGroup
-  withFilm: boolean
-  tabbed: boolean
-}) => {
-  const model = useBoard()
-  if (!isMontage(group)) return null
-  const facts = model.board.montageFacts[group.id]
+const MontageAbove = ({ group, tabbed }: { group: ManifestGroup; tabbed: boolean }) => {
+  const { frozen } = useBoard()
   return (
     <div className='mb-2 flex flex-col gap-3'>
       {!tabbed && <HandedOver group={group} />}
-      {withFilm && !group.uploaded && (
-        <FilmStrip
-          facts={facts}
-          picture={filmPicture(group)}
-        />
-      )}
-      {!group.uploaded && <FilmNote locked={model.frozen.has(group.id) ? FREED_LOCKED : null} />}
+      {!group.uploaded && frozen.has(group.id) && <Lock>{whyFrozen()}</Lock>}
     </div>
   )
 }
 
-const MontageEnd = ({ who }: { who: string }) => {
-  const { board, setDialog } = useBoard()
-  const theirs = board.groups.filter((g) => passengerOf(g) === who)
-  const held = board.busyWith({ groupIds: theirs.map((g) => g.id) })
-  const busy = board.busy !== null || held !== null
-  if (theirs.length === 0 || theirs.some((g) => g.freed)) return null
+const holdOn = ({ board, heldOf }: BoardModel, group: ManifestGroup) => {
+  const held = heldOf(group)
+  return {
+    disabled: board.doing !== null || held !== null,
+    said: held ? heldNote(held) : undefined
+  }
+}
+
+const RESET = msg`Back to just named — keeps the name, the trims, the frames and the times`
+const DELETE = msg`Undo the montage, at any step — its files go back to Fresh files, loose, without their name or trims`
+
+const WaysBack = ({ who }: { who: string }) => {
+  const model = useBoard()
+  const theirs = model.montagesOf(who)
+  const [first] = theirs
+  if (!first || theirs.some((g) => g.freed)) return null
+  const { disabled, said } = holdOn(model, first)
   return (
-    <Part>
+    <div className='mt-auto flex flex-col gap-2 px-6 pt-4 pb-6'>
+      <h3 className='m-0 eyebrow'>{t`Ways back`}</h3>
       <span className='flex flex-wrap items-center gap-2'>
         <Mini
-          disabled={busy}
-          title={
-            held
-              ? heldNote(held)
-              : t`Back to just named — keeps the name, the trims, the frames and the times`
-          }
-          onClick={() => setDialog({ kind: 'take-back', mode: 'reset', who })}>
+          disabled={disabled}
+          title={said ?? i18n._(RESET)}
+          onClick={() => model.setDialog({ kind: 'take-back', mode: 'reset', who })}>
           {t`Reset…`}
         </Mini>
         <Danger
           size='mini'
-          disabled={busy}
-          title={
-            held
-              ? heldNote(held)
-              : t`Undo the montage, at any step — its files go back to Fresh files, loose, without their name or trims`
-          }
-          onClick={() => setDialog({ kind: 'take-back', mode: 'delete', who })}>
+          disabled={disabled}
+          title={said ?? i18n._(DELETE)}
+          onClick={() => model.setDialog({ kind: 'take-back', mode: 'delete', who })}>
           {t`Delete montage…`}
         </Danger>
       </span>
-    </Part>
+    </div>
   )
 }
 
@@ -234,38 +216,42 @@ const montageSub = (group: ManifestGroup, emailedAt: number | null) => {
   return t`Jump of ${day} · ${what} · ${size}`
 }
 
-const MontageBody = ({
-  group,
-  stamp,
-  onProblem
-}: {
-  group: ManifestGroup
-  stamp?: unknown
-  onProblem?: (problem: string) => void
-}) => {
-  const model = useBoard()
-  const { board } = model
-  if (!group.uploaded) return null
-  const gone = (model.goneById[group.id] ?? []).length > 0
-  const parcels = parcelsOfGroup(group, board.places)
-  const items = parcels.flatMap((p) => p.items)
-  const stored = items.reduce((n, item) => n + (item.size ?? 0), 0)
-  const shareUrl = group.uploaded.shareUrl ?? group.publish?.shareUrl
-  const storage = (
-    <StorageCards
-      where={{ groupId: group.id }}
-      stamp={stamp}
-      onProblem={onProblem}
-      quiet>
+const MontageStorage = ({ group, quiet = false }: { group: ManifestGroup; quiet?: boolean }) => {
+  const { board } = useBoard()
+  const { folder, link } = useStorageFolder(
+    { groupId: group.id },
+    lastSent(board),
+    board.setProblem
+  )
+  return (
+    <StorageFiles
+      listing={folder}
+      onLink={quiet ? undefined : link}>
       {(itemActions) => (
         <HandedOver
           group={group}
           itemActions={itemActions}
-          quiet
+          quiet={quiet}
+          onLink={
+            quiet
+              ? undefined
+              : (folder, make) =>
+                  void board.send({ intent: 'montage-link', link: { folder, make } })
+          }
         />
       )}
-    </StorageCards>
+    </StorageFiles>
   )
+}
+
+const MontageBody = ({ group }: { group: ManifestGroup }) => {
+  const model = useBoard()
+  const { board } = model
+  if (!group.uploaded) return null
+  const gone = model.goneOf(group).length > 0
+  const items = parcelsOfGroup(group, board.destinations).flatMap((p) => p.items)
+  const stored = items.reduce((n, item) => n + (item.size ?? 0), 0)
+  const shareUrl = group.uploaded.shareUrl
   if (group.freed) {
     const emailed = model.emailedOn(group)
     const bytes = formatSize(group.freed.bytes)
@@ -314,7 +300,10 @@ const MontageBody = ({
           icon='storage'
           title={t`Only on the storage now`}
           aside={<span className='text-small text-ink-3'>{t`press a zip to see inside`}</span>}>
-          {storage}
+          <MontageStorage
+            group={group}
+            quiet
+          />
         </Card>
       </div>
     )
@@ -347,7 +336,7 @@ const MontageBody = ({
           )}
           <div className='mt-auto'>
             <Mini
-              disabled={board.busy !== null || model.heldOf(group) !== null}
+              disabled={board.doing !== null || model.heldOf(group) !== null}
               title={t`Delete it from this machine — only once the storage is proved to hold every file`}
               onClick={() => model.setDialog({ kind: 'free', groupId: group.id })}>
               {t`Free up space…`}
@@ -361,114 +350,87 @@ const MontageBody = ({
           icon='storage'
           title={t`On the storage`}
           aside={!gone && <span className={SAFE}>{t`safe`}</span>}>
-          {storage}
+          <MontageStorage
+            group={group}
+            quiet
+          />
         </Card>
       </div>
     </div>
   )
 }
 
-const MontageMenu = ({
-  group,
-  close,
-  trimToJump
-}: {
-  group: ManifestGroup
-  close: () => void
-  trimToJump?: () => void
-}) => {
+const MontageMenu = ({ group }: { group: ManifestGroup }) => {
   const model = useBoard()
-  const { board } = model
-  const facts = board.montageFacts[group.id]
-  const busy = board.busy !== null
-  const held = model.heldOf(group)
-  const heldSaid = held ? heldNote(held) : undefined
-  const firstname = group.passenger?.firstname ?? ''
-  const emailed = model.emailedOn(group)
-  const linked = Boolean(group.uploaded?.shareUrl ?? group.publish?.shareUrl)
-  const act = (run: () => void) => () => {
-    run()
-    close()
-  }
+  const { setDialog } = model
+  const { id: groupId, uploaded, passenger } = group
+  const facts = model.board.montages[groupId]
+  const { disabled, said } = holdOn(model, group)
+  const firstname = passenger?.firstname ?? ''
+  const who = passengerOf(group)
   return (
     <div className='flex flex-col'>
-      {linked && !group.freed && (
+      {uploaded?.shareUrl && (
         <MenuItem
           icon='mail'
-          onClick={act(() => model.setDialog({ kind: 'email', groupId: group.id }))}>
-          {emailed ? t`✓ Emailed · again…` : t`Email ${firstname}…`}
+          onClick={() => setDialog({ kind: 'email', groupId })}>
+          {model.emailedOn(group) ? t`✓ Emailed · again…` : t`Email ${firstname}…`}
         </MenuItem>
       )}
-      {!group.freed && hasCompletePassenger(group.passenger) && (
-        <MenuItem
-          icon='montage'
-          onClick={act(() => model.openEditor(group))}>
-          {t`Edit the film`}
-        </MenuItem>
-      )}
-
-      {facts?.film && !group.freed && (
+      <MenuItem
+        icon='montage'
+        onClick={() => model.openEditor(group)}>
+        {t`Edit the film`}
+      </MenuItem>
+      {facts?.film && (
         <MenuItem
           icon='upload'
-          disabled={busy || held !== null}
-          title={heldSaid}
-          onClick={act(() => model.takeStep(group, 'Uploaded'))}>
+          disabled={disabled}
+          title={said}
+          onClick={() => model.askUpload(group)}>
           {model.asOnStorage(group).uploaded ? t`Upload again…` : t`Upload…`}
         </MenuItem>
       )}
-      {group.uploaded && !group.freed && (
+      {uploaded && (
         <MenuItem
           icon='eject'
-          disabled={busy || held !== null}
-          title={heldSaid}
-          onClick={act(() => model.setDialog({ kind: 'free', groupId: group.id }))}>
+          disabled={disabled}
+          title={said}
+          onClick={() => setDialog({ kind: 'free', groupId })}>
           {t`Free up space…`}
         </MenuItem>
       )}
-      {trimToJump && !group.freed && (
+      {group.files.some(({ moments }) => moments) && (
         <MenuItem
           icon='scissors'
-          onClick={act(trimToJump)}>
+          onClick={() => model.trimToJump(group)}>
           {t`Trim every clip to the jump`}
         </MenuItem>
       )}
-      {facts?.edit && !group.freed && (
+      {facts?.edit && (
         <MenuItem
           icon='back'
-          disabled={busy || held !== null}
-          title={heldSaid ?? t`Keep the edit aside and take it away — the copies and the film stay`}
-          onClick={act(() => model.setDialog({ kind: 'start-again', groupId: group.id }))}>
+          disabled={disabled}
+          title={said ?? t`Keep the edit aside and take it away — the copies and the film stay`}
+          onClick={() => setDialog({ kind: 'start-again', groupId })}>
           {t`Start the edit again…`}
         </MenuItem>
       )}
-      {!group.freed && (
-        <MenuItem
-          icon='back'
-          disabled={busy || held !== null}
-          title={
-            heldSaid ?? t`Back to just named — keeps the name, the trims, the frames and the times`
-          }
-          onClick={act(() =>
-            model.setDialog({ kind: 'take-back', mode: 'reset', who: passengerOf(group) })
-          )}>
-          {t`Reset…`}
-        </MenuItem>
-      )}
-      {!group.freed && (
-        <MenuItem
-          icon='bin'
-          danger
-          disabled={busy || held !== null}
-          title={
-            heldSaid ??
-            t`Undo the montage, at any step — its files go back to Fresh files, loose, without their name or trims`
-          }
-          onClick={act(() =>
-            model.setDialog({ kind: 'take-back', mode: 'delete', who: passengerOf(group) })
-          )}>
-          {t`Delete montage…`}
-        </MenuItem>
-      )}
+      <MenuItem
+        icon='back'
+        disabled={disabled}
+        title={said ?? i18n._(RESET)}
+        onClick={() => setDialog({ kind: 'take-back', mode: 'reset', who })}>
+        {t`Reset…`}
+      </MenuItem>
+      <MenuItem
+        icon='bin'
+        danger
+        disabled={disabled}
+        title={said ?? i18n._(DELETE)}
+        onClick={() => setDialog({ kind: 'take-back', mode: 'delete', who })}>
+        {t`Delete montage…`}
+      </MenuItem>
     </div>
   )
 }
@@ -497,10 +459,10 @@ const WayDone = () => (
 export {
   MontageBody,
   MontageMenu,
+  MontageStorage,
   WayDone,
   montageSub,
-  HandedOver,
   MontageAbove,
   MontageActions,
-  MontageEnd
+  WaysBack
 }

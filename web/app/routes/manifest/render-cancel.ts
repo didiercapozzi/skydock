@@ -1,10 +1,11 @@
+import { t } from '@lingui/core/macro'
 import { cancelRendering } from '../../../../packages/skydock-scripts/src/filmRender'
-import { boardAnswer } from '../../helpers/manifest'
+import { refuse } from './change'
 import type { Intent } from './change'
 
-const cancelRender: Intent = async ({ data, refuse, latest }) => {
-  if (!cancelRendering(data.groupId)) return refuse('Nothing is being rendered.')
-  return { ...(await boardAnswer(await latest())), renderCancelled: true }
+const cancelRender: Intent = ({ data }) => {
+  if (!cancelRendering(data.groupId)) refuse(t`Nothing is being rendered.`)
+  return { renderCancelled: true }
 }
 
 export { cancelRender }

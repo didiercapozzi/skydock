@@ -1,134 +1,89 @@
-import {
-  editsOf,
-  getGroupProcessedDir,
-  passengerOf,
-  sameEditedGroup,
-  saveManifest,
-  UPLOADED_LOCKED,
-  idsOf
-} from '@skydock/scripts'
+import { editsOf, idsInJumps, isMontage, passengerOf, sameEdits } from '@skydock/scripts'
 import type { ManifestGroup } from '@skydock/scripts'
+import { hasEdit, sharingFolder } from '../../../../packages/skydock-scripts/src/montageArtifacts'
 import { renameEditedMontage } from '../../../../packages/skydock-scripts/src/renameMontage'
-import { sharingFolder } from '../../../../packages/skydock-scripts/src/resetMontage'
-import { boardAnswer } from '../../helpers/manifest'
+import { forgetUpload } from '../../../../packages/skydock-scripts/src/resetMontage'
+import { whyUploaded } from '../../helpers/closed'
 import { placeNameProblem } from '../../helpers/places'
+import { refuse, refuseFreedName, refuseFrozen } from './change'
 import type { Intent } from './change'
 
-/* The board's own picture of the jumps, the places and each file's crop, saved as sent — bar what a
+const decidedOf = ({ name, passenger, destination, montageJump }: ManifestGroup) => ({
+  name,
+  passenger,
+  destination,
+  montageJump
+})
+
+/* What the board decided about its jumps, its places and the crop of each file, saved — bar what a
    frozen montage forbids — and answered with what was saved, so the board redraws from the server
-   rather than trusting its own optimistic copy (RULES, The board). A montage edited in SkyDock takes
+   rather than trusting its own optimistic copy (RULES, The board). Whatever else is known of a jump is
+   the server's, and one that is not named is left as it is. A montage edited in SkyDock takes
    any change but one to its folder, and a new name renames it whole rather than leaving its edit
    behind (RULES, An edit holds the montage). */
-const saveGroups: Intent = async ({
-  data,
-  manifest,
-  manifestPath,
-  outputDir,
-  locks,
-  frozen,
-  frozenFiles,
-  refuse,
-  refuseFrozen,
-  latest
-}) => {
-  if (!data.groups) return refuse('Save needs groups.')
-  for (const place of data.destinations ?? []) {
-    if (manifest.destinations?.some((d) => d.name === place.name)) continue
-    const problem = placeNameProblem(place.name)
-    if (problem) return refuse(problem)
-  }
-  for (const id of frozen) {
-    const before = manifest.groups.find((g) => g.id === id)
-    const incoming = data.groups.find((g) => g.id === id)
-    if (!before || !incoming || !sameEditedGroup(before, incoming)) return refuseFrozen()
-  }
-  const renames: { before: ManifestGroup; after: ManifestGroup }[] = []
-  for (const incoming of data.groups) {
-    const before = manifest.groups.find((g) => g.id === incoming.id)
-    if (locks.get(incoming.id) === 'edit' && before) {
-      const from = getGroupProcessedDir(outputDir, before)
-      const to = getGroupProcessedDir(outputDir, incoming)
-      if (from.dir !== to.dir || from.baseName !== to.baseName)
-        renames.push({ before, after: incoming })
-    }
-  }
-  if (data.fileUpdates?.some((u) => u.id && frozenFiles.has(u.id))) return refuseFrozen()
-  for (const update of data.fileUpdates ?? []) {
-    const current = manifest.files.find((f) =>
-      update.id ? f.id === update.id : f.path === update.path
-    )
-    if (!current || !(current.uploaded || current.freed)) continue
-    const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
-    const changed =
-      !same(editsOf(update), editsOf(current)) || !same(update.destination, current.destination)
-    if (changed) return refuse(UPLOADED_LOCKED)
-  }
+const saveGroups: Intent = async ({ data, manifest, outputDir }) => {
+  const places = manifest.destinations ?? []
+  const asked = data.destinations ?? []
+  const added = asked.filter(({ name }) => !places.some((place) => place.name === name))
+  const problem = added.map(({ name }) => placeNameProblem(name)).find(Boolean)
+  if (problem) refuse(problem)
 
-  const renamed = new Set<string>()
-  for (const { before, after } of renames) {
-    const sharing = sharingFolder(manifest, outputDir, before)
-    const files = [
-      ...manifest.files,
-      ...data.groups.filter((g) => sharing.some((s) => s.id === g.id)).flatMap((g) => g.files)
-    ]
-    const refused = await renameEditedMontage({ outputDir, before, after, sharing, files })
-    if (refused) return refuse(refused)
-    for (const one of sharing) renamed.add(one.id)
-    for (const group of data.groups)
-      if (group.id !== after.id && sharing.some((s) => s.id === group.id))
-        group.passenger = after.passenger
-  }
-
-  for (const incoming of data.groups) {
-    const before = manifest.groups.find((g) => g.id === incoming.id)
-    if (!before || renamed.has(incoming.id)) continue
-    const movedOutput =
-      before.label !== incoming.label ||
-      before.destination !== incoming.destination ||
-      passengerOf(before) !== passengerOf(incoming)
-    if (!movedOutput) continue
-    const ids = new Set(idsOf(incoming.files))
-    for (const file of manifest.files) {
-      if (!file.id || !ids.has(file.id)) continue
-      delete file.processed
-      delete file.uploaded
-    }
-  }
-  manifest.groups = data.groups.map((incoming) => {
-    const before = manifest.groups.find((g) => g.id === incoming.id)
-    if (!before) return incoming
-    const { uploaded: _u, freed: _f, publish: _p, ...decided } = incoming
-    const changed =
-      !sameEditedGroup(before, incoming) ||
-      before.label !== incoming.label ||
-      before.day !== incoming.day
-    return {
-      ...decided,
-      ...(before.uploaded ? { uploaded: before.uploaded } : {}),
-      ...(before.freed ? { freed: before.freed } : {}),
-      ...(before.publish && !changed ? { publish: before.publish } : {})
-    }
+  const jumps = (data.groups ?? []).flatMap((incoming) => {
+    const group = manifest.groups.find(({ id }) => id === incoming.id)
+    const decided = decidedOf(incoming)
+    if (!group || JSON.stringify(decidedOf(group)) === JSON.stringify(decided)) return []
+    const moved =
+      group.destination !== decided.destination || passengerOf(group) !== passengerOf(decided)
+    return [{ group, decided, moved }]
   })
-  if (data.destinations) manifest.destinations = data.destinations
+  const updates = [...(data.groups ?? []).flatMap((g) => g.files), ...(data.fileUpdates ?? [])]
+  const files = updates.flatMap((incoming) => {
+    const file = manifest.files.find(({ id }) => id === incoming.id)
+    return file && !sameEdits(file, incoming) ? [{ file, edits: editsOf(incoming) }] : []
+  })
+  refuseFrozen(manifest, [
+    ...jumps.map(({ group }) => group.id),
+    ...files.map(({ file }) => file.id)
+  ])
+  const held = idsInJumps(manifest)
+  if (files.some(({ file }) => !held.has(file.id) && (file.uploaded || file.freed)))
+    refuse(whyUploaded())
 
-  for (const update of data.fileUpdates ?? []) {
-    const idx = manifest.files.findIndex((f) =>
-      update.id ? f.id === update.id : f.path === update.path
-    )
-    if (idx !== -1)
-      manifest.files[idx] = {
-        ...manifest.files[idx],
-        destination: update.destination,
-        cropStart: update.cropStart,
-        cropEnd: update.cropEnd,
-        frame: update.frame,
-        rotation: update.rotation,
-        reframe: update.reframe,
-        follow: update.follow
+  for (const { decided, moved } of jumps)
+    if (moved && isMontage(decided)) refuseFreedName(manifest, passengerOf(decided))
+
+  for (const { group, decided, moved } of jumps) {
+    if (moved && (await hasEdit(outputDir, group))) {
+      const sharing = sharingFolder(manifest, outputDir, group)
+      const after = { ...group, ...decided }
+      await renameEditedMontage({
+        outputDir,
+        before: group,
+        after,
+        sharing,
+        files: manifest.files
+      })
+      for (const jump of sharing) {
+        jump.passenger = after.passenger
+        forgetUpload(jump)
       }
+    } else if (moved) {
+      forgetUpload(group)
+      for (const file of group.files) {
+        delete file.processed
+        delete file.uploaded
+      }
+    }
+    Object.assign(group, decided)
   }
-  await saveManifest(manifestPath, manifest)
-  return boardAnswer(await latest())
+  for (const { file, edits } of files) Object.assign(file, edits)
+  manifest.destinations = [
+    ...places.map((place) => {
+      const folder = asked.find(({ name }) => name === place.name)?.path ?? place.path
+      return folder === place.path ? place : { name: place.name, path: folder }
+    }),
+    ...added
+  ]
 }
 
 export { saveGroups }

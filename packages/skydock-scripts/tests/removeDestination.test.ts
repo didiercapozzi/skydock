@@ -22,7 +22,6 @@ const group = (over: Partial<ManifestGroup> = {}): ManifestGroup => ({
 
 const manifestOf = (over: Partial<Manifest> = {}): Manifest => ({
   version: 1,
-  createdAt: '2026-08-01T10:00:00.000Z',
   files: [],
   groups: [],
   destinations: [{ name: 'Yverdon', path: '/home/Yverdon', shareUrl: 'https://nas/share/1' }],
@@ -81,11 +80,11 @@ describe('a place removed from the board', () => {
       source: { id: 'id-a', size: 100, mtime: 1_700_000_000, cropStart: null, cropEnd: null }
     }
     const manifest = manifestOf({
-      groups: [group({ destination: 'Yverdon', processed: true, files: [file({ processed })] })],
+      groups: [group({ destination: 'Yverdon', files: [file({ processed })] })],
       files: [file({ destination: 'Yverdon', processed })]
     })
     removeDestination(manifest, 'Yverdon')
-    expect(manifest.groups[0].processed).toBeUndefined()
+    expect(manifest.groups[0].files[0].processed).toBeUndefined()
     expect(manifest.files[0].processed).toBeUndefined()
   })
 

@@ -6,7 +6,7 @@ import { page, userEvent } from 'vitest/browser'
 import { FileList } from '../../app/components/file-list'
 import { StorageTwinPart } from '../../app/components/inspector'
 import { FolderCard } from '../../app/components/storage-folder'
-import type { ManifestFile } from '../../app/components/types'
+import type { ManifestFile } from '@skydock/scripts'
 import { StorageTwinsContext } from '../../app/hooks/storageTwins'
 import { openedPath } from './dsm'
 
@@ -109,7 +109,8 @@ describe('a destination’s storage tab', () => {
         listing,
         dsmHost: 'https://nas.local:5001',
         hereToo: new Set(['yverdon_20260927_120500.mp4']),
-        onAgain: () => {}
+        onAgain: () => {},
+        onLink: () => {}
       })
     )
 
@@ -130,6 +131,7 @@ describe('a destination’s storage tab', () => {
         dsmHost: 'https://nas.local:5001',
         hereToo: new Set(['yverdon_20260927_120500.mp4']),
         onAgain: () => {},
+        onLink: () => {},
         onBringBack: () => {}
       })
     )
@@ -158,7 +160,8 @@ describe('a destination’s storage tab', () => {
           ]
         },
         dsmHost: 'https://nas.local:5001',
-        onAgain: () => {}
+        onAgain: () => {},
+        onLink: () => {}
       })
     )
 
@@ -185,6 +188,7 @@ describe('a destination’s storage tab', () => {
         dsmHost: 'https://nas.local:5001',
         hereToo: new Set(['yverdon_20260927_120500.mp4']),
         onAgain: () => {},
+        onLink: () => {},
         onBringBack: (file) => asked.push(file.name)
       })
     )

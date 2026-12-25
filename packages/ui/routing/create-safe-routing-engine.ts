@@ -1,311 +1,128 @@
-import { href as reactRouterHref } from 'react-router'
-import type z from 'zod'
-import { parseIsoDatesDeep } from '../utils/common'
+import { href as hrefOf } from 'react-router'
+import type { z } from 'zod'
 
-type PageDefinition = {
-  params: Record<string, string | undefined>
-  searchParamsArgs?: unknown
-  actionArgs?: unknown
-  loaderResult?: unknown
-  actionResult?: unknown
-}
+type Routes = { pages: object; routeFiles: object; routeModules: object }
 
-type BaseRegister = {
-  pages: object
-}
+type PageOf<TRoutes extends Routes> = Extract<keyof TRoutes['pages'], string>
 
-type NativeRegister = BaseRegister & {
-  routeFiles: object
-  routeModules: object
-}
-
-type PageOf<TRegister extends BaseRegister> = Extract<keyof TRegister['pages'], string>
-
-type PageDefinitionOf<
-  TRegister extends BaseRegister,
-  TPage extends PageOf<TRegister>
-> = TRegister['pages'][TPage]
-
-type ParamsOf<TRegister extends BaseRegister, TPage extends PageOf<TRegister>> =
-  PageDefinitionOf<TRegister, TPage> extends {
-    params: infer TParams
+type RouteIdOf<TRoutes extends Routes, TPage extends PageOf<TRoutes>> = {
+  [TFile in keyof TRoutes['routeFiles']]: TRoutes['routeFiles'][TFile] extends {
+    id: infer TId
+    page: infer TOf
   }
-    ? TParams
-    : never
-
-type RouteIdForPage<TRegister extends NativeRegister, TPage extends PageOf<TRegister>> = {
-  [TFile in keyof TRegister['routeFiles']]: TRegister['routeFiles'][TFile] extends {
-    id: infer TRouteId
-    page: infer TRoutePage
-  }
-    ? TPage extends TRoutePage
-      ? Extract<TRouteId, keyof TRegister['routeModules']>
+    ? TPage extends TOf
+      ? Extract<TId, keyof TRoutes['routeModules']>
       : never
     : never
-}[keyof TRegister['routeFiles']]
+}[keyof TRoutes['routeFiles']]
 
-type RouteModuleForPage<
-  TRegister extends NativeRegister,
-  TPage extends PageOf<TRegister>
-> = TRegister['routeModules'][RouteIdForPage<TRegister, TPage>]
+type ModuleOf<
+  TRoutes extends Routes,
+  TPage extends PageOf<TRoutes>
+> = TRoutes['routeModules'][RouteIdOf<TRoutes, TPage>]
 
-type SchemaInputFromModule<TModule, TKey extends PropertyKey> = TModule extends unknown
-  ? TKey extends keyof TModule
-    ? TModule[TKey] extends z.ZodType
-      ? z.input<TModule[TKey]>
+type InputOf<TModule, TKey extends PropertyKey> =
+  TModule extends Record<TKey, infer TSchema>
+    ? TSchema extends z.ZodType
+      ? z.input<TSchema>
       : never
     : never
+
+type ResultOf<TModule, TKey extends PropertyKey> =
+  TModule extends Record<TKey, (...args: never[]) => infer TResult> ? Awaited<TResult> : never
+
+type AnswerOf<TRoutes extends Routes, TPage extends PageOf<TRoutes>> =
+  | ResultOf<ModuleOf<TRoutes, TPage>, 'action'>
+  | ResultOf<ModuleOf<TRoutes, TPage>, 'loader'>
+
+type ParamsPart<
+  TRoutes extends Routes,
+  TPage extends PageOf<TRoutes>
+> = TRoutes['pages'][TPage] extends {
+  params: infer TParams
+}
+  ? keyof TParams extends never
+    ? { params?: never }
+    : { params: TParams }
   : never
 
-type FunctionResultFromModule<TModule, TKey extends PropertyKey> = TModule extends unknown
-  ? TKey extends keyof TModule
-    ? TModule[TKey] extends (...args: never[]) => infer TResult
-      ? Awaited<TResult>
-      : never
-    : never
-  : never
+type SearchPart<TArgs> = [TArgs] extends [never]
+  ? { searchParamsArgs?: never }
+  : {} extends TArgs
+    ? { searchParamsArgs?: TArgs }
+    : { searchParamsArgs: TArgs }
 
-type ExplicitValue<
-  TRegister extends BaseRegister,
-  TPage extends PageOf<TRegister>,
-  TKey extends PropertyKey
-> = TKey extends keyof PageDefinitionOf<TRegister, TPage>
-  ? PageDefinitionOf<TRegister, TPage>[TKey]
-  : never
-
-type SearchParamsOf<
-  TRegister extends BaseRegister,
-  TPage extends PageOf<TRegister>
-> = TRegister extends NativeRegister
-  ? SchemaInputFromModule<RouteModuleForPage<TRegister, TPage>, 'searchParamsArgs'>
-  : ExplicitValue<TRegister, TPage, 'searchParamsArgs'>
-
-type ActionArgsOf<
-  TRegister extends BaseRegister,
-  TPage extends PageOf<TRegister>
-> = TRegister extends NativeRegister
-  ? SchemaInputFromModule<RouteModuleForPage<TRegister, TPage>, 'actionArgs'>
-  : ExplicitValue<TRegister, TPage, 'actionArgs'>
-
-type LoaderResultOf<
-  TRegister extends BaseRegister,
-  TPage extends PageOf<TRegister>
-> = TRegister extends NativeRegister
-  ? FunctionResultFromModule<RouteModuleForPage<TRegister, TPage>, 'loader'>
-  : ExplicitValue<TRegister, TPage, 'loaderResult'>
-
-type ActionResultOf<
-  TRegister extends BaseRegister,
-  TPage extends PageOf<TRegister>
-> = TRegister extends NativeRegister
-  ? FunctionResultFromModule<RouteModuleForPage<TRegister, TPage>, 'action'>
-  : ExplicitValue<TRegister, TPage, 'actionResult'>
-
-type IsNever<TValue> = [TValue] extends [never] ? true : false
-
-type ParamsPart<TRegister extends BaseRegister, TPage extends PageOf<TRegister>> = keyof ParamsOf<
-  TRegister,
-  TPage
-> extends never
-  ? {
-      params?: never
-    }
-  : {
-      params: ParamsOf<TRegister, TPage>
-    }
-
-type SearchParamsPart<TRegister extends BaseRegister, TPage extends PageOf<TRegister>> =
-  IsNever<SearchParamsOf<TRegister, TPage>> extends true
-    ? {
-        searchParamsArgs?: never
-      }
-    : {} extends SearchParamsOf<TRegister, TPage>
-      ? {
-          searchParamsArgs?: SearchParamsOf<TRegister, TPage>
-        }
-      : {
-          searchParamsArgs: SearchParamsOf<TRegister, TPage>
-        }
-
-type SafeHrefArgs<TRegister extends BaseRegister, TPage extends PageOf<TRegister>> = {
+type SafeHrefArgs<TRoutes extends Routes, TPage extends PageOf<TRoutes>> = {
   url: TPage
-} & ParamsPart<TRegister, TPage> &
-  SearchParamsPart<TRegister, TPage>
+} & ParamsPart<TRoutes, TPage> &
+  SearchPart<InputOf<ModuleOf<TRoutes, TPage>, 'searchParamsArgs'>>
 
-type SafeActionArgs<TRegister extends BaseRegister, TPage extends PageOf<TRegister>> =
-  IsNever<ActionArgsOf<TRegister, TPage>> extends true
-    ? never
-    : SafeHrefArgs<TRegister, TPage> & {
-        actionArgs: ActionArgsOf<TRegister, TPage>
-      }
+type SafeActionArgs<TRoutes extends Routes, TPage extends PageOf<TRoutes>> = SafeHrefArgs<
+  TRoutes,
+  TPage
+> & { actionArgs: InputOf<ModuleOf<TRoutes, TPage>, 'actionArgs'> }
 
-type CreateSafeRoutingEngineOptions = {
-  baseUrl?: string
-  headers?: HeadersInit
-}
-
-const nativeHref = reactRouterHref as unknown as (
+const untypedHref = hrefOf as unknown as (
   path: string,
   params?: Record<string, string | undefined>
 ) => string
 
-const appendSearchParams = ({
-  pathname,
-  searchParamsArgs
-}: {
-  pathname: string
-  searchParamsArgs: unknown
-}) => {
-  if (searchParamsArgs === undefined) {
-    return pathname
+const paramsIn = <TSchema extends z.ZodObject>(schema: TSchema, params: URLSearchParams) => {
+  try {
+    return schema.parse(JSON.parse(params.get('q') ?? '{}'))
+  } catch {
+    return schema.parse({})
   }
-
-  const url = new URL(pathname, 'http://safe-routing.local')
-  url.searchParams.set('q', JSON.stringify(searchParamsArgs))
-
-  return `${url.pathname}${url.search}${url.hash}`
 }
 
-const createSafeRoutingEngine = <const TRegister extends BaseRegister>(
-  defaults: CreateSafeRoutingEngineOptions = {}
-) => {
-  const href = <const TPage extends PageOf<TRegister>>(args: SafeHrefArgs<TRegister, TPage>) => {
-    const pathname =
-      'params' in args && args.params !== undefined
-        ? nativeHref(args.url, args.params as Record<string, string | undefined>)
-        : nativeHref(args.url)
-
-    return appendSearchParams({
-      pathname,
-      searchParamsArgs: 'searchParamsArgs' in args ? args.searchParamsArgs : undefined
-    })
+const createSafeRoutingEngine = <const TRoutes extends Routes>() => {
+  const href = <const TPage extends PageOf<TRoutes>>({
+    url,
+    params,
+    searchParamsArgs
+  }: SafeHrefArgs<TRoutes, TPage>) => {
+    const pathname = untypedHref(url, params)
+    return searchParamsArgs === undefined
+      ? pathname
+      : `${pathname}?${new URLSearchParams({ q: JSON.stringify(searchParamsArgs) })}`
   }
 
-  const resolveUrl = (pathname: string) => {
-    return defaults.baseUrl ? new URL(pathname, defaults.baseUrl).toString() : pathname
+  const ask = async <TResult>(where: string, init?: RequestInit) => {
+    const response = await fetch(where, init)
+    const said = await response.text()
+    try {
+      return JSON.parse(said) as TResult
+    } catch {
+      throw new Error(said || response.statusText)
+    }
   }
 
-  const readResponse = async <TResult>(response: Response) => {
-    const responseText = await response.text()
+  const loader = <const TPage extends PageOf<TRoutes>>(args: SafeHrefArgs<TRoutes, TPage>) =>
+    ask<ResultOf<ModuleOf<TRoutes, TPage>, 'loader'>>(href(args))
 
-    if (!response.ok) {
-      throw new Error(responseText || response.statusText)
-    }
-
-    if (!responseText) {
-      return undefined as TResult
-    }
-
-    return parseIsoDatesDeep(JSON.parse(responseText)) as TResult
-  }
-
-  const loader = async <const TPage extends PageOf<TRegister>>(
-    args: SafeHrefArgs<TRegister, TPage> & {
-      headers?: HeadersInit
-    }
-  ) => {
-    const response = await fetch(resolveUrl(href(args)), {
-      method: 'GET',
-      headers: {
-        ...defaults.headers,
-        ...args.headers
-      }
-    })
-
-    return readResponse<LoaderResultOf<TRegister, TPage>>(response)
-  }
-
-  const action = async <const TPage extends PageOf<TRegister>>(
-    args: SafeActionArgs<TRegister, TPage> & {
-      headers?: HeadersInit
-      method?: 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-    }
-  ) => {
-    const response = await fetch(resolveUrl(href(args)), {
-      method: args.method ?? 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...defaults.headers,
-        ...args.headers
-      },
+  const action = <const TPage extends PageOf<TRoutes>>(args: SafeActionArgs<TRoutes, TPage>) =>
+    ask<ResultOf<ModuleOf<TRoutes, TPage>, 'action'>>(href(args), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(args.actionArgs)
     })
 
-    return readResponse<ActionResultOf<TRegister, TPage>>(response)
-  }
-
-  const upload = async <const TPage extends PageOf<TRegister>>(
-    args: SafeHrefArgs<TRegister, TPage> & {
-      body: FormData
-      headers?: HeadersInit
-      method?: 'POST' | 'PUT' | 'PATCH'
-    }
-  ) => {
-    const response = await fetch(resolveUrl(href(args)), {
-      method: args.method ?? 'POST',
-      headers: {
-        ...defaults.headers,
-        ...args.headers
-      },
-      body: args.body
+  const upload = <const TPage extends PageOf<TRoutes>>({
+    body,
+    ...args
+  }: SafeHrefArgs<TRoutes, TPage> & { body: FormData }) =>
+    ask<ResultOf<ModuleOf<TRoutes, TPage>, 'action'>>(href(args as never), {
+      method: 'POST',
+      body
     })
 
-    const answered = await response.text()
-    try {
-      return parseIsoDatesDeep(JSON.parse(answered)) as ActionResultOf<TRegister, TPage>
-    } catch {
-      throw new Error(answered || response.statusText)
-    }
-  }
+  const parseSearchParams = <TSchema extends z.ZodObject>(
+    schema: TSchema,
+    { request }: { request: Request }
+  ) => paramsIn(schema, new URL(request.url).searchParams)
 
-  const parseSearchParams = <Schema extends z.ZodObject<z.ZodRawShape>>(
-    schema: Schema,
-    options:
-      | {
-          request: Request
-          url?: never
-        }
-      | {
-          url: string
-          request?: never
-        }
-  ) => {
-    const url = new URL(
-      options.request ? options.request.url : options.url,
-      'http://safe-routing.local'
-    )
-    const serialized = url.searchParams.get('q')
-
-    if (!serialized) {
-      return schema.parse({})
-    }
-
-    try {
-      return schema.parse(JSON.parse(serialized))
-    } catch {
-      return schema.parse({})
-    }
-  }
-
-  return {
-    action,
-    href,
-    loader,
-    parseSearchParams,
-    upload
-  }
+  return { action, href, loader, parseSearchParams, upload }
 }
 
-export { createSafeRoutingEngine }
-
-export type {
-  ActionArgsOf,
-  ActionResultOf,
-  BaseRegister,
-  CreateSafeRoutingEngineOptions,
-  LoaderResultOf,
-  PageDefinition,
-  PageOf,
-  SafeActionArgs,
-  SafeHrefArgs
-}
+export { createSafeRoutingEngine, paramsIn }
+export type { AnswerOf, PageOf, Routes, SafeActionArgs, SafeHrefArgs }

@@ -5,7 +5,7 @@ import { jumpsOf, scan } from './c2-helpers'
 import { harness } from './harness'
 import { dayFolder, makeClip } from './media'
 import { dropFiles } from './page'
-import { dialogNamed, folders, place, preview } from './steps'
+import { dialogNamed, folders, openFresh, place, preview } from './steps'
 
 const j = harness({ name: 'c2-board', state: 'sorted', viewport: { width: 1400, height: 1000 } })
 const { see, quiet, open } = j
@@ -47,7 +47,7 @@ describe('the toolbar and the status bar', () => {
     const settings = j.page.getByRole('group', { name: 'Settings' })
     await settings.getByRole('group', { name: 'Theme' }).waitFor()
     await settings.getByRole('group', { name: 'Language' }).waitFor()
-    for (const name of ['Templates…', 'Film templates…', 'Work folder…'])
+    for (const name of ['Film templates…', 'Work folder…'])
       await settings.getByRole('button', { name, exact: true }).waitFor()
     await j.page.getByRole('button', { name: 'Settings' }).click()
     await j.page.getByText('Connect the storage').waitFor()
@@ -116,7 +116,7 @@ describe('what the board says', () => {
 
   test('says a refusal as an alert, in the colour of something still owed, and it can be dismissed', async () => {
     fs.writeFileSync(notes(), 'not footage')
-    await place(j.page, /Fresh files/).click()
+    await openFresh(j.page)
     await dropFiles(j.page, [notes()])
     const alert = j.page.getByRole('alert')
     await alert.getByText('Nothing in that drop is a video or a photo SkyDock can show.').waitFor()
@@ -215,7 +215,7 @@ describe('dialogs', () => {
   })
 
   test('closes the question about putting files in the bin with Escape and with a click outside, Cancel first and what it does last', async () => {
-    await place(j.page, /Fresh files/).click()
+    await openFresh(j.page)
     await j.page.getByRole('button', { name: /^Loose files,/ }).click()
     await j.page.getByRole('button', { name: 'Pick', exact: true }).first().click()
     const remove = hint(/Remove…/)
@@ -255,7 +255,7 @@ describe('dialogs', () => {
   })
 
   test('closes the question about resetting Fresh files and the one asking a montage’s name with Escape and with a click outside', async () => {
-    await place(j.page, /Fresh files/).click()
+    await openFresh(j.page)
     await closesWithEscapeAndOutsideClick('Reset Fresh files', async () => {
       await hint('More').click()
       await hint('Reset Fresh files…').click()

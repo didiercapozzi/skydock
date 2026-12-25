@@ -3,12 +3,14 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { keepLanguage, spokenNow } from '../helpers/language'
 import type { Language } from '../helpers/language'
+import { Bar } from './bar'
 import { Seg } from './buttons'
 import { FindAnything } from './find-anything'
 import type { Found } from './find-anything'
 import { WindowControls } from './window-bar'
 import { Spinner } from './pending'
 import { Icon } from './icons'
+import type { IconName } from './icons'
 import { MenuItem, SettingsMenu, SettingsRow, TOOL } from './settings-menu'
 import { setFileView, useFileView } from '../hooks/useFileView'
 import { useJobs } from '../hooks/liveStore'
@@ -46,7 +48,7 @@ const said = <T extends string>(options: readonly (readonly [T, MessageDescripto
 
 type NasLink = {
   label: string
-  mark?: string
+  icon?: IconName
   title?: string
   disabled?: boolean
   onClick: () => void
@@ -74,7 +76,6 @@ const BoardHeader = ({
   const view = useFileView()
   const tileSize = useTileSize()
   const theme = useTheme()
-  const language = spokenNow()
   const speakIn = (next: Language) => {
     keepLanguage(next)
     window.location.reload()
@@ -147,58 +148,36 @@ const BoardHeader = ({
         />
       </button>
       <SettingsMenu>
-        {(close) => (
-          <>
-            <SettingsRow label={t`Theme`}>
-              <Seg
-                label={t`Theme`}
-                value={theme}
-                options={said(THEMES)}
-                onPick={setTheme}
-              />
-            </SettingsRow>
-            <SettingsRow label={t`Language`}>
-              <Seg
-                label={t`Language`}
-                value={language}
-                options={LANGUAGE_NAMES}
-                onPick={speakIn}
-              />
-            </SettingsRow>
-            <div className='flex flex-col border-t border-line-2 pt-2'>
-              <MenuItem
-                title={t`The titles and music a film is started from — make one, or tidy them`}
-                onClick={() => {
-                  close()
-                  onFilmTemplates()
-                }}>
-                {t`Film templates…`}
-              </MenuItem>
-              <MenuItem
-                title={t`The folder SkyDock keeps its work in — the originals, what is handed over, the board — and another one to work in`}
-                onClick={() => {
-                  close()
-                  onWorkFolder()
-                }}>
-                {t`Work folder…`}
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  close()
-                  onShortcuts()
-                }}>
-                {t`Keyboard shortcuts…`}
-              </MenuItem>
-              <MenuItem
-                onClick={() => {
-                  close()
-                  onAbout()
-                }}>
-                {t`About SkyDock…`}
-              </MenuItem>
-            </div>
-          </>
-        )}
+        <SettingsRow label={t`Theme`}>
+          <Seg
+            label={t`Theme`}
+            value={theme}
+            options={said(THEMES)}
+            onPick={setTheme}
+          />
+        </SettingsRow>
+        <SettingsRow label={t`Language`}>
+          <Seg
+            label={t`Language`}
+            value={spokenNow()}
+            options={LANGUAGE_NAMES}
+            onPick={speakIn}
+          />
+        </SettingsRow>
+        <div className='flex flex-col border-t border-line-2 pt-2'>
+          <MenuItem
+            title={t`The titles and music a film is started from — make one, or tidy them`}
+            onClick={onFilmTemplates}>
+            {t`Film templates…`}
+          </MenuItem>
+          <MenuItem
+            title={t`The folder SkyDock keeps its work in — the originals, what is handed over, the board — and another one to work in`}
+            onClick={onWorkFolder}>
+            {t`Work folder…`}
+          </MenuItem>
+          <MenuItem onClick={onShortcuts}>{t`Keyboard shortcuts…`}</MenuItem>
+          <MenuItem onClick={onAbout}>{t`About SkyDock…`}</MenuItem>
+        </div>
       </SettingsMenu>
       <span className='mx-1.5 h-5 w-px bg-line' />
       <DetailsToggle />
@@ -282,29 +261,23 @@ const StatusBar = ({
           <button
             key={link.label}
             type='button'
-            aria-label={link.mark ? link.label : undefined}
+            aria-label={link.icon && link.label}
             title={link.title ?? link.label}
             disabled={link.disabled}
             onClick={link.onClick}
             className={
-              link.mark
+              link.icon
                 ? 'grid size-mark place-items-center rounded-corner text-ink-2 hover:bg-line hover:text-ink disabled:opacity-40'
                 : 'text-accent-ink hover:underline disabled:opacity-60 disabled:no-underline'
             }>
-            {link.mark === '⟳' ? (
+            {link.icon ? (
               <Icon
-                name='scan'
-                size={12}
-                weight={2}
-              />
-            ) : link.mark === '⏻' ? (
-              <Icon
-                name='eject'
+                name={link.icon}
                 size={12}
                 weight={2}
               />
             ) : (
-              (link.mark ?? link.label)
+              link.label
             )}
           </button>
         ))}
@@ -339,12 +312,10 @@ const StatusBar = ({
             className='text-accent'
           />
           {working.what}
-          <span className='ml-px h-1 w-20 flex-none overflow-hidden rounded-corner bg-line'>
-            <i
-              className='block h-full bg-accent'
-              style={{ width: `${Math.round(working.part * 100)}%` }}
-            />
-          </span>
+          <Bar
+            part={working.part}
+            className='ml-px h-1 w-20 bg-line'
+          />
         </span>
       )}
       {disk && disk.level !== 'ok' && (
@@ -376,12 +347,10 @@ const StatusBar = ({
           className={item}>
           <Spinner />
           {t`Marks found ${read}/${clips}`}
-          <span className='ml-px h-1 w-20 flex-none overflow-hidden rounded-corner bg-line'>
-            <i
-              className='block h-full bg-accent transition-[width] duration-500'
-              style={{ width: `${Math.round((read / clips) * 100)}%` }}
-            />
-          </span>
+          <Bar
+            part={read / clips}
+            className='ml-px h-1 w-20 bg-line'
+          />
         </span>
       )}
       {zoom && (

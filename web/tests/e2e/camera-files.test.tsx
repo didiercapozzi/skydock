@@ -261,6 +261,22 @@ describe('a camera plugged in', () => {
     await expect.poll(() => onNote.mock.calls.length).toBe(1)
   })
 
+  test('says the files were not copied when nothing answered, and keeps them picked', async () => {
+    stubServer()
+    const onNote = vi.fn()
+    await render(createElement(CameraFiles, { mount: MOUNT, stamp: 1, onNote, onCopyBack: () => {} }))
+    await userEvent.click(page.getByRole('button', { name: /DJI_0003\.MP4/ }).first())
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('gone')
+    })
+
+    await userEvent.click(page.getByRole('button', { name: 'Copy 1 file selected' }))
+
+    await expect.element(page.getByText('The files could not be copied.')).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Copy 1 file selected' })).toBeEnabled()
+    expect(onNote).not.toHaveBeenCalled()
+  })
+
   test('deletes a picked file from the camera only once it is confirmed', async () => {
     stubServer()
     const onNote = vi.fn()

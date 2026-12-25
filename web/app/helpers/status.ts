@@ -1,6 +1,5 @@
-import { fileStatus, lastSegment, outputKeyOf, uploadGate } from '@skydock/scripts/client'
-import type { OutputFact, RemoteListing } from '@skydock/scripts'
-import type { ManifestFile } from '../components/types'
+import { fileStatus, lastSegment } from '@skydock/scripts/client'
+import type { ManifestFile, OutputFact, RemoteListing } from '@skydock/scripts'
 
 const fileFacts = ({
   outputs,
@@ -10,14 +9,13 @@ const fileFacts = ({
   remote: RemoteListing | null
 }) => {
   const statusContext = (file: ManifestFile) => ({
-    output: outputs[outputKeyOf(file)],
+    output: outputs[file.id],
     remote
   })
   const statusOf = (file: ManifestFile) => fileStatus(file, statusContext(file))
-  const gateFor = (files: ManifestFile[]) => uploadGate(files, statusContext)
   const deliveredName = (file: ManifestFile) =>
     file.processed && statusOf(file) !== 'local' ? lastSegment(file.processed.path) : null
-  return { statusContext, statusOf, gateFor, deliveredName }
+  return { statusContext, statusOf, deliveredName }
 }
 
 export { fileFacts }

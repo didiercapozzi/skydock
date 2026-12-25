@@ -1,215 +1,110 @@
-import { mkdir, readFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import { z } from 'zod'
-import { outputKeyOf } from './fileStatus'
-import { pathExists, statOrNull, writeJsonAtomic } from './lib/fs'
+import { editsOf } from './boardChange'
+import { pathExists, statOrNull, writeJsonIfChanged } from './lib/fs'
 import { jsonText } from './lib/json'
-import { groupsFileSchema, manifestSchema } from './types'
-import type { GroupsFile, Manifest, ManifestFile } from './types'
+import { inTurns } from './lib/turns'
+import { messageOf } from './lib/words'
+import { groupsFileSchema, manifestFileSchema, manifestSchema } from './types'
+import type { Manifest, ManifestFile } from './types'
+import { mapWithLimit } from './utils'
+
+const MANIFEST_VERSION = 3
 
 const getGroupsPath = (manifestPath: string) => path.join(path.dirname(manifestPath), 'groups.json')
 
-class UnreadableGroups extends Error {}
-
-const groupsTextSchema = jsonText.pipe(groupsFileSchema)
+const storedFileSchema = manifestFileSchema
+  .extend({ id: z.string().optional(), proxy: z.string().optional() })
+  .omit({ filename: true })
+  .transform(({ proxy, ...file }) => ({
+    ...file,
+    id: file.id ?? file.path,
+    filename: path.basename(file.path),
+    ...(proxy === file.path ? { small: true as const } : {})
+  }))
 
 const storedManifestSchema = jsonText.pipe(
   manifestSchema.omit({ groups: true }).extend({
     version: manifestSchema.shape.version.default(1),
-    createdAt: manifestSchema.shape.createdAt.default(() => new Date().toISOString()),
-    files: manifestSchema.shape.files.default([])
+    files: z.array(storedFileSchema).default([])
   })
 )
 
-const parseGroups = (groupsPath: string, text: string) => {
-  const parsed = groupsTextSchema.safeParse(text)
-  if (!parsed.success)
-    throw new UnreadableGroups(
-      `${groupsPath} cannot be read as a jumps file, so it will not be read as having none:\n${z.prettifyError(parsed.error)}`
+const storedGroupsSchema = jsonText.pipe(
+  z.object({
+    groups: z.array(
+      groupsFileSchema.shape.groups.element
+        .extend({ publish: z.object({ shareUrl: z.string() }).optional() })
+        .transform(({ label, publish, uploaded, ...group }) => ({
+          ...group,
+          label: label ?? group.id,
+          ...(uploaded ? { uploaded: { ...publish, ...uploaded } } : {})
+        }))
     )
-  return parsed.data
-}
+  })
+)
 
 const readTextOrNull = (file: string) => readFile(file, 'utf-8').catch(() => null)
 
-const resolveGroups = (files: ManifestFile[], groupsFile: GroupsFile | null) => {
-  if (!groupsFile) return []
-  const byId = new Map<string, ManifestFile>()
-  for (const f of files) if (f.id) byId.set(f.id, f)
-  let dangling = 0
-  const groups = groupsFile.groups.map((g) => ({
-    ...g,
-    processed: g.processed ?? undefined,
-    passenger: g.passenger ?? undefined,
-    publish: g.publish ?? undefined,
-    destination: g.destination ?? undefined,
-    files: g.files
-      .map((ref) => {
-        const base = byId.get(ref.id)
-        if (!base) {
-          dangling++
-          return null
-        }
-        const resolved: ManifestFile = { ...base }
-        if (ref.cropStart !== undefined) resolved.cropStart = ref.cropStart
-        else delete resolved.cropStart
-        if (ref.cropEnd !== undefined) resolved.cropEnd = ref.cropEnd
-        else delete resolved.cropEnd
-        if (ref.frame !== undefined) resolved.frame = ref.frame
-        else delete resolved.frame
-        if (ref.rotation !== undefined) resolved.rotation = ref.rotation
-        else delete resolved.rotation
-        if (ref.reframe !== undefined) resolved.reframe = ref.reframe
-        else delete resolved.reframe
-        if (ref.follow !== undefined) resolved.follow = ref.follow
-        else delete resolved.follow
-        return resolved
-      })
-      .filter((f) => f !== null)
-  }))
-  if (dangling > 0) console.log(`[Manifest] Dropped ${dangling} dangling group file ref(s).`)
-  return groups
+const readGroups = async (groupsPath: string) => {
+  const text = await readTextOrNull(groupsPath)
+  if (text === null) return []
+  const parsed = storedGroupsSchema.safeParse(text)
+  if (parsed.success) return parsed.data.groups
+  throw new Error(
+    `${groupsPath} cannot be read as a jumps file, so it will not be read as having none:\n${z.prettifyError(parsed.error)}`
+  )
 }
 
-const MANIFEST_VERSION = 2
+type StoredGroups = z.infer<typeof storedGroupsSchema>['groups']
 
-const FOLDERS = /^(.*?)\/(original_files|processed|proxies|\.send|\.trash)\/(.+)$/
-const PATH_KEYS = new Set(['path', 'localPath', 'proxy'])
+const withFiles = (groups: StoredGroups, files: ManifestFile[], version: number) => {
+  const byId = new Map(files.map((file) => [file.id, file]))
+  return groups.map((group) => ({
+    ...group,
+    files: group.files.flatMap(({ id, ...edits }) => {
+      const file = byId.get(id)
+      if (file && version < 3) Object.assign(file, editsOf(edits))
+      return file ?? []
+    })
+  }))
+}
+
+const FOLDERS = /^(.*?)[\\/](original_files|processed|proxies|\.send|\.trash)[\\/](.+)$/
+const PATH_KEYS = new Set(['path', 'localPath'])
 
 const rebaseOnto = async (value: unknown, root: string, seen = new Set<unknown>()) => {
   if (value === null || typeof value !== 'object' || seen.has(value)) return
   seen.add(value)
   const holder = value as Record<string, unknown>
   for (const [key, inside] of Object.entries(holder)) {
-    if (typeof inside === 'string' && PATH_KEYS.has(key) && !inside.startsWith(`${root}/`)) {
+    if (typeof inside === 'string' && PATH_KEYS.has(key) && !inside.startsWith(root + path.sep)) {
       const found = FOLDERS.exec(inside)
       if (!found || (await pathExists(inside))) continue
-      const here = `${root}/${found[2]}/${found[3]}`
+      const here = path.join(root, found[2]!, found[3]!)
       if (await pathExists(here)) holder[key] = here
     } else await rebaseOnto(inside, root, seen)
   }
-}
-
-const assemble = async (manifestPath: string, text: string, groupsFile: GroupsFile | null) => {
-  const stored = storedManifestSchema.safeParse(text)
-  if (!stored.success) return null
-  const manifest: Manifest = {
-    ...stored.data,
-    groups: resolveGroups(stored.data.files, groupsFile)
-  }
-  await rebaseOnto(manifest, path.dirname(manifestPath))
-  return manifest
-}
-
-const readPair = async (manifestPath: string, groupsPath: string) => {
-  const text = await readTextOrNull(manifestPath)
-  if (text === null) return null
-  const groupsText = await readTextOrNull(groupsPath)
-  return assemble(
-    manifestPath,
-    text,
-    groupsText === null ? null : parseGroups(groupsPath, groupsText)
-  )
 }
 
 const RECORD_UNREADABLE =
   'The board’s record could not be read — nothing was changed. Mend or put back manifest.json in the work folder.'
 
 const readRecordAsync = async (manifestPath: string) => {
-  const manifest = await readPair(manifestPath, getGroupsPath(manifestPath))
-  return { manifest, unreadable: manifest === null && (await pathExists(manifestPath)) }
+  const text = await readTextOrNull(manifestPath)
+  if (text === null) return { manifest: null, unreadable: await pathExists(manifestPath) }
+  const groups = await readGroups(getGroupsPath(manifestPath))
+  const stored = storedManifestSchema.safeParse(text)
+  if (!stored.success) return { manifest: null, unreadable: true }
+  const { files, version } = stored.data
+  const manifest: Manifest = { ...stored.data, groups: withFiles(groups, files, version) }
+  await rebaseOnto(manifest, path.dirname(manifestPath))
+  return { manifest, unreadable: false }
 }
 
 const loadManifestAsync = async (manifestPath: string) =>
   (await readRecordAsync(manifestPath)).manifest
-
-const BATCH_MS = 500
-
-type BoardChange = (board: Manifest) => void | Promise<void>
-
-type Waiting = {
-  changes: Map<string, BoardChange>
-  timer: NodeJS.Timeout | null
-  chain: Promise<void>
-}
-
-declare global {
-  var skydockBoardChanges: Map<string, Waiting> | undefined
-}
-
-const waitingFor = (manifestPath: string) => {
-  const all = (globalThis.skydockBoardChanges ??= new Map())
-  let waiting = all.get(manifestPath)
-  if (!waiting) {
-    waiting = { changes: new Map(), timer: null, chain: Promise.resolve() }
-    all.set(manifestPath, waiting)
-  }
-  return waiting
-}
-
-let unnamed = 0
-
-const flushBoardChanges = (manifestPath: string) => {
-  const waiting = waitingFor(manifestPath)
-  if (waiting.timer) clearTimeout(waiting.timer)
-  waiting.timer = null
-  if (waiting.changes.size === 0) return waiting.chain
-  const changes = [...waiting.changes.values()]
-  waiting.changes.clear()
-  waiting.chain = waiting.chain.then(async () => {
-    try {
-      await inTurn(manifestPath, async () => {
-        const board = await loadManifestAsync(manifestPath)
-        if (!board) return
-        for (const change of changes) await change(board)
-        await writeManifest(manifestPath, board)
-      })
-    } catch (e) {
-      console.warn(
-        '[Manifest] could not record what was waiting:',
-        e instanceof Error ? e.message : e
-      )
-    }
-  })
-  return waiting.chain
-}
-
-const flushAllBoardChanges = () =>
-  Promise.all([...(globalThis.skydockBoardChanges?.keys() ?? [])].map(flushBoardChanges))
-
-const changeBoardSoon = (manifestPath: string, change: BoardChange, key?: string) => {
-  const waiting = waitingFor(manifestPath)
-  waiting.changes.set(key ?? `#${unnamed++}`, change)
-  waiting.timer ??= setTimeout(() => void flushBoardChanges(manifestPath), BATCH_MS)
-}
-
-const recordPass = (
-  manifestPath: string,
-  pass: Manifest,
-  merge: (file: ManifestFile, found: ManifestFile) => void | Promise<void>,
-  key: string
-) =>
-  changeBoardSoon(
-    manifestPath,
-    async (current) => {
-      const found = new Map(pass.files.map((file) => [outputKeyOf(file), file]))
-      for (const file of current.files) {
-        const done = found.get(outputKeyOf(file))
-        if (done) await merge(file, done)
-      }
-    },
-    key
-  )
-
-const statProcessedOutputs = async (manifest: Manifest) => {
-  const outputs: Record<string, { exists: boolean; size: number }> = {}
-  for (const file of manifest.files) {
-    if (!file.processed) continue
-    const stat = await statOrNull(file.processed.path)
-    outputs[outputKeyOf(file)] = { exists: stat !== null, size: stat?.size ?? 0 }
-  }
-  return outputs
-}
 
 const stampOfFile = async (target: string) => {
   const stat = await statOrNull(target)
@@ -221,74 +116,139 @@ const pairStamp = async (manifestPath: string) =>
 
 declare global {
   var skydockManifestWritten: Map<string, string> | undefined
+  var skydockManifestTurns: Map<string, ReturnType<typeof inTurns>> | undefined
+  var skydockBoardChanges: Map<string, Waiting> | undefined
 }
 
 const writtenHere = () => (globalThis.skydockManifestWritten ??= new Map())
 
-const turnsOf = new Map<string, Promise<void>>()
+const writeManifest = async (manifestPath: string, manifest: Manifest) => {
+  const { groups, files, ...rest } = manifestSchema.parse(manifest)
+  await mkdir(path.dirname(manifestPath), { recursive: true })
+  await writeJsonIfChanged(getGroupsPath(manifestPath), {
+    groups: groups.map(({ label, ...group }) => ({
+      ...group,
+      ...(label === group.id ? {} : { label }),
+      files: group.files.map(({ id }) => ({ id }))
+    }))
+  })
+  await writeJsonIfChanged(manifestPath, {
+    ...rest,
+    version: MANIFEST_VERSION,
+    files: files.map(({ filename: _filename, ...file }) => file)
+  })
+  writtenHere().set(manifestPath, await pairStamp(manifestPath))
+}
 
-const inTurn = (manifestPath: string, work: () => Promise<void>) => {
-  const turn = (turnsOf.get(manifestPath) ?? Promise.resolve()).then(work)
-  turnsOf.set(
-    manifestPath,
-    turn.catch(() => {})
-  )
-  return turn
+const turns = () =>
+  (globalThis.skydockManifestTurns ??= new Map<string, ReturnType<typeof inTurns>>())
+
+const inTurn = <T>(manifestPath: string, work: () => Promise<T>) => {
+  const turn = turns().get(manifestPath) ?? inTurns()
+  turns().set(manifestPath, turn)
+  return turn(work)
 }
 
 const saveManifest = (manifestPath: string, manifest: Manifest) =>
   inTurn(manifestPath, () => writeManifest(manifestPath, manifest))
 
-const writeManifest = async (manifestPath: string, manifest: Manifest) => {
-  manifestSchema.parse(manifest)
-  await mkdir(path.dirname(manifestPath), { recursive: true })
-
-  const groupsFile: GroupsFile = {
-    groups: manifest.groups.map((g) => ({
-      ...g,
-      processed: g.processed ?? undefined,
-      passenger: g.passenger ?? undefined,
-      publish: g.publish ?? undefined,
-      destination: g.destination ?? undefined,
-      files: g.files
-        .filter((f) => f.id)
-        .map((f) => ({
-          id: f.id!,
-          cropStart: f.cropStart ?? undefined,
-          cropEnd: f.cropEnd ?? undefined,
-          frame: f.frame ?? undefined,
-          rotation: f.rotation || undefined,
-          reframe: f.reframe ?? undefined,
-          follow: f.follow ?? undefined
-        }))
-    }))
-  }
-  groupsFileSchema.parse(groupsFile)
-  await writeJsonAtomic(getGroupsPath(manifestPath), groupsFile)
-
-  const raw = {
-    version: manifest.version,
-    createdAt: manifest.createdAt,
-    files: manifest.files,
-    destinations: manifest.destinations ?? undefined
-  }
-  manifestSchema.omit({ groups: true }).parse(raw)
-  await writeJsonAtomic(manifestPath, raw)
-  writtenHere().set(manifestPath, await pairStamp(manifestPath))
+const readBoard = async (manifestPath: string, begin?: () => Manifest) => {
+  const { manifest, unreadable } = await readRecordAsync(manifestPath)
+  const board = manifest ?? (unreadable ? undefined : begin?.())
+  if (!board)
+    throw new Error(unreadable ? RECORD_UNREADABLE : 'No manifest found. Run a scan first.')
+  return board
 }
 
+const keepFormer = (manifestPath: string, version: number) =>
+  Promise.all(
+    [manifestPath, getGroupsPath(manifestPath)].map((file) =>
+      copyFile(file, file.replace(/json$/, `v${version}.json`)).catch(() => {})
+    )
+  )
+
+type BoardChange<T> = (board: Manifest) => T | Promise<T>
+
+const changeInTurn = <T>(manifestPath: string, change: BoardChange<T>, begin?: () => Manifest) =>
+  inTurn(manifestPath, async () => {
+    const board = await readBoard(manifestPath, begin)
+    const { version } = board
+    const answer = await change(board)
+    if (version < MANIFEST_VERSION) await keepFormer(manifestPath, version)
+    await writeManifest(manifestPath, board)
+    return { board, answer }
+  })
+
+const changeBoard = async <T>(
+  manifestPath: string,
+  change: BoardChange<T>,
+  begin?: () => Manifest
+) => {
+  await flushBoardChanges(manifestPath)
+  return changeInTurn(manifestPath, change, begin)
+}
+
+const openBoard = async (manifestPath: string) => {
+  await flushBoardChanges(manifestPath)
+  return readBoard(manifestPath)
+}
+
+const BATCH_MS = 500
+
+type Waiting = { changes: BoardChange<unknown>[]; timer: NodeJS.Timeout }
+
+const waitingChanges = () => (globalThis.skydockBoardChanges ??= new Map())
+
+const flushBoardChanges = async (manifestPath: string) => {
+  const waiting = waitingChanges().get(manifestPath)
+  if (!waiting) return inTurn(manifestPath, async () => {})
+  waitingChanges().delete(manifestPath)
+  clearTimeout(waiting.timer)
+  await changeInTurn(manifestPath, async (board) => {
+    for (const change of waiting.changes) await change(board)
+  }).catch((e: unknown) => {
+    console.warn('[Manifest] could not record what was waiting:', messageOf(e))
+  })
+}
+
+const flushAllBoardChanges = () =>
+  Promise.all([...new Set([...waitingChanges().keys(), ...turns().keys()])].map(flushBoardChanges))
+
+const changeBoardSoon = (manifestPath: string, change: BoardChange<unknown>) => {
+  const waiting = waitingChanges().get(manifestPath) ?? {
+    changes: [],
+    timer: setTimeout(() => void flushBoardChanges(manifestPath), BATCH_MS)
+  }
+  waitingChanges().set(manifestPath, waiting)
+  waiting.changes.push(change)
+}
+
+const statProcessedOutputs = async (manifest: Manifest) =>
+  Object.fromEntries(
+    await mapWithLimit(
+      manifest.files.flatMap(({ id, processed }) =>
+        processed ? [{ id, at: processed.path }] : []
+      ),
+      16,
+      async ({ id, at }) => {
+        const stat = await statOrNull(at)
+        return [id, { exists: stat !== null, size: stat?.size ?? 0 }] as const
+      }
+    )
+  )
+
 export {
+  changeBoard,
   changeBoardSoon,
-  pairStamp,
-  writtenHere,
   flushAllBoardChanges,
   flushBoardChanges,
   getGroupsPath,
   loadManifestAsync,
-  readRecordAsync,
-  recordPass,
   MANIFEST_VERSION,
-  RECORD_UNREADABLE,
+  openBoard,
+  pairStamp,
+  readRecordAsync,
   saveManifest,
-  statProcessedOutputs
+  statProcessedOutputs,
+  writtenHere
 }

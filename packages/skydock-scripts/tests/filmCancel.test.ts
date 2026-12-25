@@ -11,6 +11,7 @@ import {
   isRendering,
   renderFilm
 } from '../src/filmRender'
+import { job, subscribe } from '../src/live'
 import { filmNameOf } from '../src/montageNames'
 import { getGroupProcessedDir } from '../src/process'
 import type { ManifestGroup } from '../src/types'
@@ -24,7 +25,6 @@ const group: ManifestGroup = {
   day: '01.08.2026',
   montageJump: true,
   passenger: { firstname: 'Luc', lastname: 'Favre' },
-  processed: true,
   files: []
 }
 
@@ -145,27 +145,36 @@ describe('cancelling a render', () => {
     globalThis.skydockFormats = undefined
   })
 
-  it('starts afresh from what an older running server left behind', () => {
-    globalThis.skydockRendering = new Set(['g1']) as never
+  it('says on the board why a film could not be rendered', async () => {
+    globalThis.skydockFormats = Promise.resolve(['h264'])
+    const reasons: (string | undefined)[] = []
+    const stop = subscribe((event) => {
+      if (event.kind === 'job' && event.stage === 'failed') reasons.push(event.reason)
+    })
 
-    expect(isRendering(group.id)).toBe(false)
-    expect(cancelRendering()).toBe(false)
+    await renderFilm({
+      outputDir: dir,
+      group,
+      edit: { ...edit, output: { format: 'h265' } }
+    }).catch(() => undefined)
+    stop()
+
+    expect(reasons).toEqual([expect.stringMatching(/H\.?265/)])
+    globalThis.skydockFormats = undefined
   })
 
   it('stops only the montage named, and the other films go on rendering', () => {
-    const luc = new AbortController()
-    const marie = new AbortController()
-    globalThis.skydockRendering = new Map([
-      ['luc', luc],
-      ['marie', marie]
-    ])
+    const [luc, marie] = ['luc', 'marie'].map((id) =>
+      job({ type: 'render', label: id, scope: { groupIds: [id], destinations: [] } })
+    )
 
     expect(cancelRendering('marie')).toBe(true)
 
-    expect(marie.signal.aborted).toBe(true)
-    expect(luc.signal.aborted).toBe(false)
+    expect(marie?.signal.aborted).toBe(true)
+    expect(luc?.signal.aborted).toBe(false)
     expect(cancelRendering('someone else')).toBe(false)
-    globalThis.skydockRendering = undefined
+    luc?.finish()
+    marie?.finish()
   })
 
   it('says nothing is rendering when nothing is', () => {

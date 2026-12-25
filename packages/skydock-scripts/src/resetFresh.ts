@@ -1,21 +1,22 @@
 import { rm } from 'node:fs/promises'
-import { dayOfFiles, freshIds, groupFromFiles, splitByGap } from './clustering'
+import { NO_EDITS } from './boardChange'
+import { dropFiles, filesAmong } from './boardFiles'
+import { dayOfFiles, freshIds, regroupLooseFiles } from './clustering'
 import { shotTimes } from './scan'
 import { isFiled } from './filed'
+import { idsOf } from './lib/words'
 import type { Manifest } from './types'
-
-const isFreshIn = (fresh: Set<string>) => (f: { id?: string }) => Boolean(f.id && fresh.has(f.id))
+import { sortFilesByMtime } from './utils'
 
 const resetFreshTimes = async (manifest: Manifest) => {
   const fresh = freshIds(manifest)
   if (fresh.size === 0) return null
-  const isFresh = isFreshIn(fresh)
-  const times = await shotTimes(manifest.files.filter(isFresh).map((f) => f.path))
+  const files = filesAmong(manifest, fresh)
+  const times = await shotTimes(files.map((f) => f.path))
+  for (const file of files) file.mtime = times.get(file.path) || file.mtime
   const jumps = manifest.groups.filter((g) => !isFiled(g))
-  for (const file of [...manifest.files, ...jumps.flatMap((g) => g.files)])
-    if (isFresh(file)) file.mtime = times.get(file.path) || file.mtime
   for (const jump of jumps) {
-    jump.files.sort((a, b) => a.mtime - b.mtime)
+    jump.files = sortFilesByMtime(jump.files)
     jump.day = dayOfFiles(jump.files)
   }
   return { files: fresh.size, jumps: jumps.length }
@@ -24,36 +25,21 @@ const resetFreshTimes = async (manifest: Manifest) => {
 const resetFresh = async (manifest: Manifest) => {
   const fresh = freshIds(manifest)
   if (fresh.size === 0) return null
-  const isFresh = isFreshIn(fresh)
+  const files = filesAmong(manifest, fresh)
+  for (const { processed } of files)
+    if (processed) await rm(processed.path, { force: true }).catch(() => undefined)
 
-  for (const file of manifest.files) {
-    const made = isFresh(file) ? file.processed?.path : undefined
-    if (made) await rm(made, { force: true }).catch(() => undefined)
-  }
-
-  const kept = manifest.files.filter((f) => !(isFresh(f) && f.copyOf))
-  const times = await shotTimes(kept.filter(isFresh).map((f) => f.path))
-  manifest.files = kept.map((file) => {
-    if (!isFresh(file)) return file
-    const {
-      cropStart: _start,
-      cropEnd: _end,
-      frame: _frame,
-      rotation: _rotation,
-      reframe: _reframe,
-      follow: _follow,
-      processed: _processed,
-      uploaded: _uploaded,
-      ...asShot
-    } = file
-    return { ...asShot, mtime: times.get(file.path) || file.mtime }
-  })
-
+  const originals = files.filter((f) => !f.copyOf)
+  const times = await shotTimes(originals.map((f) => f.path))
   manifest.groups = manifest.groups.filter(isFiled)
-  const again = manifest.files.filter(isFresh)
-  const jumps = splitByGap(again).filter((run) => run.length > 1)
-  for (const run of jumps) groupFromFiles(manifest, run)
-  return { files: again.length, jumps: jumps.length }
+  dropFiles(manifest, new Set(idsOf(files.filter((f) => f.copyOf))))
+  for (const file of originals)
+    Object.assign(file, NO_EDITS, {
+      mtime: times.get(file.path) || file.mtime,
+      processed: undefined,
+      uploaded: undefined
+    })
+  return { files: originals.length, jumps: regroupLooseFiles(manifest) }
 }
 
 export { resetFresh, resetFreshTimes }

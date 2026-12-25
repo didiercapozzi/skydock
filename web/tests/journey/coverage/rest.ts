@@ -13,6 +13,10 @@ const exempt: Record<string, string> = {
     'the length, the small copy, the start and the frame of a clip the board changed are walked by the scripts tests of the montage’s clips and of the render, which cut and render real clips; the journey has no clip changed on the board in its film',
   'A square drawn on the timeline picks what it touches':
     'the square and what it picks are walked by the editor tests of the film editor, which press and drag on the timeline; the journey does not draw one',
+  "A clip's speed":
+    'the speed of a clip and how long its part then lasts are walked by the browser tests of the part of a clip, and the picture and sound it gives by the scripts tests of the render; the journey changes no speed',
+  'Sending picked files':
+    'arranging picked files and sending them are walked by the browser tests of sending files, and what goes up by the scripts tests of the upload; the journey sends whole destinations and montages',
   'A montage hands over its origins':
     'what is sent of a file changed on the board and of one left alone is walked by the scripts tests of the upload and of freeing; the journey sends no file the board changed',
   'A montage is finished when the person says so':

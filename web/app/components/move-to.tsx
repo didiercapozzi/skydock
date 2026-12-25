@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro'
+import { placeKey } from '../helpers/places'
 import type { Place } from '../helpers/places'
 import { Menu, MenuItem } from './settings-menu'
 
@@ -13,10 +14,6 @@ const MoveTo = ({
   montages: string[]
   onMove: (to: Place) => void
 }) => {
-  const isHere = (to: Place) =>
-    here !== null &&
-    here.kind === to.kind &&
-    ('name' in here ? here.name : '') === ('name' in to ? to.name : '')
   const choices: [Place, string][] = [
     [{ kind: 'sort' }, t`Fresh files`],
     ...destinations.map((name): [Place, string] => [{ kind: 'dz', name }, name]),
@@ -28,22 +25,17 @@ const MoveTo = ({
       label={t`Move to…`}
       lead='moveTo'
       side='left'>
-      {(close) => (
-        <span className='flex flex-col'>
-          {choices
-            .filter(([to]) => !isHere(to))
-            .map(([to, name]) => (
-              <MenuItem
-                key={`${to.kind}:${'name' in to ? to.name : ''}`}
-                onClick={() => {
-                  close()
-                  onMove(to)
-                }}>
-                {name}
-              </MenuItem>
-            ))}
-        </span>
-      )}
+      <span className='flex flex-col'>
+        {choices
+          .filter(([to]) => !here || placeKey(to) !== placeKey(here))
+          .map(([to, name]) => (
+            <MenuItem
+              key={placeKey(to)}
+              onClick={() => onMove(to)}>
+              {name}
+            </MenuItem>
+          ))}
+      </span>
     </Menu>
   )
 }

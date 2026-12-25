@@ -13,6 +13,7 @@ import {
 } from './copy'
 import type { Copied, CopyProgress } from './copy'
 import { computeFileId } from './fileId'
+import { nowSeconds } from './lib/clock'
 import { watchGrowth } from './lib/growing'
 import { kioReader } from './kio'
 import type { KioFile, KioReader } from './kio'
@@ -111,7 +112,7 @@ const copyOverKio = async ({
   const clips = await clipsUnder(reader, `${camera}/DCIM`)
   const here = await hereAlready(outputDir)
   const known = manifest === undefined ? await loadBoard(outputDir) : manifest
-  const board = known ? [...known.files, ...known.groups.flatMap((g) => g.files)] : []
+  const board = known?.files ?? []
   const progress: CopyProgress = { done: 0, total: clips.length, copied: 0, skipped: 0 }
   onProgress?.({ ...progress, files: clips.map((clip) => ({ name: clip.name, size: 0 })) })
 
@@ -191,7 +192,7 @@ const fetchInto = async (
     await rm(partial, { force: true })
     return { copied: false, at: twin.path, size, shot: 0 }
   }
-  const shot = (await shotTimes([partial])).get(partial) ?? Math.floor(Date.now() / 1000)
+  const shot = (await shotTimes([partial])).get(partial) ?? nowSeconds()
   const dest = await landingFor(outputDir, clip.name, shot)
   await rename(partial, dest)
   await here.add(dest)

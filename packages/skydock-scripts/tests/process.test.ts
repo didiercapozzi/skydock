@@ -2,12 +2,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { subscribe } from '../src/live'
-import type { LiveEvent } from '../src/live'
+import { jobsUnderWay, subscribe } from '../src/live'
+import type { JobRowPatch, LiveEvent } from '../src/liveShape'
 import { fileStatus } from '../src/fileStatus'
 import { loadManifestAsync, pairStamp, saveManifest } from '../src/manifest'
-import { copyFiles } from '../src/moveFiles'
-import { cancelProcessing, processingAll, processingNow, processJumps } from '../src/process'
+import { copyFiles, copyIntoMontage } from '../src/moveFiles'
+import { cancelProcessing, processJumps } from '../src/process'
 import { setProxyEncoder } from '../src/proxy'
 import type { Manifest, ManifestFile, ManifestGroup } from '../src/types'
 import { createTmpDir, execSyncMock, fakeTools, tellTools } from './fixtures'
@@ -40,7 +40,6 @@ const write = async (group: Partial<ManifestGroup> & { files: ManifestFile[] }) 
   const full: ManifestGroup = { id: 'g1', label: 'jump', day: DAY, ...group }
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-08',
     files: full.files,
     groups: [full],
     destinations: [{ name: 'Passengers' }, { name: 'Yverdon' }]
@@ -482,7 +481,6 @@ describe('while a processing is running', () => {
 
     const after = (await loadManifestAsync(manifestPath))!
     expect(after.destinations?.map((d) => d.name)).toContain('Colombier')
-    expect(after.groups[0]?.processed).toBe(true)
     expect(after.files[0]?.processed?.path).toMatch(/luc_favre_20260808_090909\.mp4$/)
   })
 
@@ -504,7 +502,7 @@ describe('while a processing is running', () => {
 
     await processJumps({ manifestPath, outputDir })
 
-    expect((await loadManifestAsync(manifestPath))!.groups[0]?.processed).not.toBe(true)
+    expect(fileStatus((await loadManifestAsync(manifestPath))!.files[0]!)).toBe('local')
   })
 
   it('says what it is working on, and a second one asked for waits for it, then runs', async () => {
@@ -515,14 +513,14 @@ describe('while a processing is running', () => {
     })
 
     const first = processJumps({ manifestPath, outputDir, groupIds: ['g1'] })
-    expect(processingNow()).toEqual({ groupIds: ['g1'], destinations: [] })
+    expect(jobsUnderWay('process')[0]).toMatchObject({ groupIds: ['g1'], destinations: [] })
     const second = processJumps({ manifestPath, outputDir })
-    expect(processingAll()).toHaveLength(2)
-    expect(processingNow()).toEqual({ groupIds: ['g1'], destinations: [] })
+    expect(jobsUnderWay('process')).toHaveLength(2)
+    expect(jobsUnderWay('process')[0]).toMatchObject({ groupIds: ['g1'], destinations: [] })
     await first
     await expect(second).resolves.toMatchObject({ processedGroups: 1 })
 
-    expect(processingNow()).toBeNull()
+    expect(jobsUnderWay('process')).toEqual([])
   })
 
   it('takes the same run asked for again while it waits as the one already waiting', async () => {
@@ -535,7 +533,7 @@ describe('while a processing is running', () => {
     const first = processJumps({ manifestPath, outputDir, groupIds: ['g1'] })
     const second = processJumps({ manifestPath, outputDir })
     const again = processJumps({ manifestPath, outputDir })
-    expect(processingAll()).toHaveLength(2)
+    expect(jobsUnderWay('process')).toHaveLength(2)
     await Promise.all([first, second, again])
   })
 
@@ -699,10 +697,12 @@ describe('changing the picture on an Intel or AMD card', () => {
 
 describe('processing, said as it happens', () => {
   const listening = () => {
-    const heard: LiveEvent[] = []
-    const stop = subscribe(
-      (event) => event.kind !== 'job' && event.kind !== 'board' && heard.push(event)
-    )
+    const heard: JobRowPatch[] = []
+    const stop = subscribe((event) => {
+      if (event.kind !== 'job') return
+      const said = [...(event.rows ?? []), ...(event.row ? [event.row] : [])]
+      heard.push(...said.filter(({ at }) => at !== 'later'))
+    })
     return { heard, stop }
   }
 
@@ -717,18 +717,12 @@ describe('processing, said as it happens', () => {
     await processJumps({ manifestPath, outputDir })
     stop()
 
-    const said = heard.map((e) =>
-      e.kind === 'file-done'
-        ? `file-done ${e.fileId} ${e.ok}`
-        : e.kind === 'file'
-          ? `file ${e.fileId}`
-          : e.kind
-    )
+    const said = heard.map(({ key, at }) => `${key} ${at}`)
     expect(said.filter((one, at) => one !== said[at - 1])).toEqual([
-      'file id0',
-      'file-done id0 true',
-      'file id1',
-      'file-done id1 true'
+      'id0 now',
+      'id0 done',
+      'id1 now',
+      'id1 done'
     ])
   })
 
@@ -743,8 +737,8 @@ describe('processing, said as it happens', () => {
     await processJumps({ manifestPath, outputDir })
     stop()
 
-    expect(heard[0]).toEqual({ kind: 'file', work: 'process', fileId: 'id0', percent: 0 })
-    expect(heard.at(-1)).toEqual({ kind: 'file-done', work: 'process', fileId: 'id0', ok: true })
+    expect(heard[0]).toEqual({ key: 'id0', at: 'now', part: 0 })
+    expect(heard.at(-1)).toEqual({ key: 'id0', at: 'done' })
   })
 
   it('says so when a file could not be processed, and nothing is left reading as under way', async () => {
@@ -762,7 +756,7 @@ describe('processing, said as it happens', () => {
     await processJumps({ manifestPath, outputDir }).catch(() => undefined)
     stop()
 
-    expect(heard.at(-1)).toEqual({ kind: 'file-done', work: 'process', fileId: 'id0', ok: false })
+    expect(heard.at(-1)).toMatchObject({ key: 'id0', at: 'failed' })
     const late = listening()
     late.stop()
     expect(late.heard).toEqual([])
@@ -775,7 +769,6 @@ describe('processing a clip that two jumps hold', () => {
     const ana = clip('GX010009.MP4', 7200)
     const manifest: Manifest = {
       version: 1,
-      createdAt: '2026-08-08',
       files: [plane, ana],
       groups: [
         {
@@ -816,6 +809,25 @@ describe('processing a clip that two jumps hold', () => {
   })
 })
 
+describe('processing a loose clip of a dropzone that a montage holds too', () => {
+  it('writes the dropzone its copy as well', async () => {
+    const plane = clip('GX010001.MP4', 0)
+    const manifest: Manifest = {
+      version: 1,
+      files: [{ ...plane, destination: 'Yverdon' }],
+      groups: [],
+      destinations: [{ name: 'Yverdon' }]
+    }
+    copyIntoMontage(manifest, new Set(['id0']), { firstname: 'Luc', lastname: 'Favre' })
+    const manifestPath = path.join(outputDir, 'manifest.json')
+    await saveManifest(manifestPath, manifest)
+
+    await processJumps({ manifestPath, outputDir, destination: 'Yverdon' })
+
+    expect(delivered()).toEqual([path.join('Yverdon', 'yverdon_20260808_090909.mp4')])
+  })
+})
+
 describe('cancelling what is being processed', () => {
   it('stops the run, leaves no half-written copy, and records nothing as processed', async () => {
     const { manifestPath } = await write({
@@ -828,8 +840,8 @@ describe('cancelling what is being processed', () => {
 
     await expect(run).rejects.toThrow(/cancelled/)
     expect(delivered()).toEqual([])
-    expect((await loadManifestAsync(manifestPath))?.groups[0]?.processed).toBeFalsy()
-    expect(processingNow()).toBeNull()
+    expect((await loadManifestAsync(manifestPath))?.files.some((f) => f.processed)).toBe(false)
+    expect(jobsUnderWay('process')).toEqual([])
   })
 
   it('stops one run by the id of its task, and leaves the others going', async () => {

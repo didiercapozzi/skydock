@@ -33,12 +33,12 @@ import type {
   TextFont
 } from './filmEditShape'
 import { isWholeFrame, ROTATE_FILTER } from './frameCrop'
-import { inJob } from './live'
+import { inJob, jobsUnderWay, stopJobs } from './live'
+import type { Job, RunningJob } from './live'
 import { filmNameOf } from './montageNames'
-import { getGroupProcessedDir, recodeVideo } from './process'
-import { videoShape } from './proxy'
+import { getGroupProcessedDir, recodeVideo, shownShape } from './process'
 import { n, quoted, reframeCommands, reframed } from './reframeFilter'
-import { lastComplaint, run, runWatched, stoppable } from './tools'
+import { lastComplaint, run, runWatched } from './tools'
 import type { ManifestGroup } from './types'
 import { ffmpegPath, hasCommand } from './utils'
 import { passengerOf } from './workspace'
@@ -344,15 +344,8 @@ const fontFile = async (font: TextFont) => {
 }
 
 const filmShape = async (first: EditSource | undefined) => {
-  const shape = first && !first.origin ? await videoShape(first.path) : null
-  const upright = first?.origin
-    ? first.origin.upright
-    : shape
-      ? shape.turned
-        ? shape.width > shape.height
-        : shape.height > shape.width
-      : false
-  return upright
+  const shape = first && first.upright === undefined ? await shownShape(first.path) : null
+  return (first?.upright ?? (shape !== null && shape.height > shape.width))
     ? { width: SHORT_SIDE, height: LONG_SIDE }
     : { width: LONG_SIDE, height: SHORT_SIDE }
 }
@@ -360,7 +353,6 @@ const filmShape = async (first: EditSource | undefined) => {
 declare global {
   var skydockFormats: Promise<Array<(typeof OUTPUT_FORMATS)[number]>> | undefined
   var skydockFilters: Promise<string> | undefined
-  var skydockRendering: Map<string, AbortController> | undefined
 }
 
 const availableFormats = () =>
@@ -389,20 +381,12 @@ const formatRefusal = async (edit: FilmEdit) => {
     : `This computer's ffmpeg cannot make ${format.toUpperCase()}: choose H.264.`
 }
 
-const renderingNow = () => {
-  if (!(globalThis.skydockRendering instanceof Map)) globalThis.skydockRendering = new Map()
-  return globalThis.skydockRendering
-}
+const rendersOf = (groupId?: string) => (one: Job) =>
+  one.type === 'render' && (groupId === undefined || one.groupIds?.includes(groupId) === true)
 
-const isRendering = (groupId: string) => renderingNow().has(groupId)
+const isRendering = (groupId: string) => jobsUnderWay().some(rendersOf(groupId))
 
-const cancelRendering = (groupId?: string) => {
-  const going = [...renderingNow()].flatMap(([id, stop]) =>
-    groupId === undefined || id === groupId ? [stop] : []
-  )
-  for (const stop of going) stop.abort()
-  return going.length > 0
-}
+const cancelRendering = (groupId?: string) => stopJobs(rendersOf(groupId))
 
 /* A clip whose frame cannot be done inside the film's own filters is made apart first, as the board has it. */
 const separately = async (sources: EditSource[], edit: FilmEdit, folder: string) => {
@@ -426,6 +410,8 @@ const separately = async (sources: EditSource[], edit: FilmEdit, folder: string)
   )
 }
 
+const CANCELLED = 'Render cancelled — the film is as it was before.'
+
 const renderFilm = async ({
   outputDir,
   group,
@@ -438,88 +424,79 @@ const renderFilm = async ({
   if (isRendering(group.id)) throw new Error('This film is already being rendered.')
   if (edit.clips.length === 0) throw new Error('The film has no clips.')
   const { dir, baseName } = getGroupProcessedDir(outputDir, group)
-  const filmPath = path.join(dir, filmNameOf(baseName))
-  const partPath = path.join(dir, `.${baseName}.rendering`)
   const name = filmNameOf(baseName)
-  const stop = new AbortController()
-  renderingNow().set(group.id, stop)
-  let scratch: string | undefined
-  try {
+  const filmPath = path.join(dir, name)
+  const partPath = path.join(dir, `.${baseName}.rendering`)
+  const render = async (rendering: RunningJob, folder: string) => {
     if (!(await hasCommand('ffmpeg'))) throw new Error('ffmpeg is not installed.')
     const refused = await formatRefusal(edit)
     if (refused) throw new Error(refused)
-    const folder = await mkdtemp(path.join(os.tmpdir(), 'skydock-render-'))
-    scratch = folder
     await mkdir(dir, { recursive: true })
-    return await inJob(
-      {
-        type: 'render',
-        label: passengerOf(group).trim() || group.label,
-        total: 1,
-        scope: { groupIds: [group.id], destinations: [] }
-      },
-      async (rendering) => {
-        rendering.rows([{ key: 'film', name, size: 0 }])
-        rendering.row({ key: 'film', at: 'now', part: 0 })
-        const pictures = await imageSources(outputDir)
-        const sources = sourcesByName(
-          pictures,
-          await separately(await editSources(outputDir, group, { waiting: true }), edit, folder)
-        )
-        const music = new Map((await musicSources(outputDir)).map((one) => [one.name, one]))
-        const images = new Map(pictures.map((one) => [one.name, one]))
-        const used = [...new Set(edit.texts.map((text) => text.font))]
-        const fonts = Object.fromEntries(
-          await Promise.all(used.map(async (font) => [font, await fontFile(font)] as const))
-        )
-        await Promise.all(
-          edit.texts.map((text) => writeFile(path.join(folder, `${text.id}.txt`), text.text))
-        )
-        const shape = await filmShape(sources.get(edit.clips[0]!.name))
-        await Promise.all(
-          edit.clips.flatMap((clip) =>
-            clip.reframe
-              ? [
-                  writeFile(
-                    path.join(folder, `${clip.id}.cmd`),
-                    reframeCommands(clip, { fps: edit.output?.fps ?? DEFAULT_FPS, ...shape })
-                  )
-                ]
-              : []
-          )
-        )
-        const args = filmArgs({
-          edit,
-          sources,
-          images,
-          music,
-          ...shape,
-          fonts,
-          textFileOf: (id) => path.join(folder, `${id}.txt`),
-          commandsFileOf: (id) => path.join(folder, `${id}.cmd`),
-          out: partPath
-        })
-        const ran = await stoppable().run(stop.signal, async () =>
-          runWatched(
-            await ffmpegPath(),
-            args,
-            (percent) => rendering.row({ key: 'film', at: 'now', part: percent / 100 }),
-            timelineEnd(edit)
-          )
-        )
-        if (stop.signal.aborted) throw new Error('Render cancelled — the film is as it was before.')
-        if (!ran.ok) throw new Error(lastComplaint(ran.stderr))
-        await rename(partPath, filmPath)
-        rendering.row({ key: 'film', at: 'done', size: (await stat(filmPath)).size })
-        rendering.step()
-        return { filmPath }
-      }
+    rendering.rows([{ key: 'film', name, size: 0, at: 'now', part: 0 }])
+    const pictures = await imageSources(outputDir)
+    const sources = sourcesByName(
+      pictures,
+      await separately(await editSources(outputDir, group, { waiting: true }), edit, folder)
     )
-  } finally {
-    renderingNow().delete(group.id)
-    if (scratch) await rm(scratch, { recursive: true, force: true })
-    await rm(partPath, { force: true })
+    const used = [...new Set(edit.texts.map((text) => text.font))]
+    const shape = await filmShape(sources.get(edit.clips[0]!.name))
+    const args = filmArgs({
+      edit,
+      sources,
+      images: new Map(pictures.map((one) => [one.name, one])),
+      music: new Map((await musicSources(outputDir)).map((one) => [one.name, one])),
+      ...shape,
+      fonts: Object.fromEntries(
+        await Promise.all(used.map(async (font) => [font, await fontFile(font)] as const))
+      ),
+      textFileOf: (id) => path.join(folder, `${id}.txt`),
+      commandsFileOf: (id) => path.join(folder, `${id}.cmd`),
+      out: partPath
+    })
+    await Promise.all([
+      ...edit.texts.map(({ id, text }) => writeFile(path.join(folder, `${id}.txt`), text)),
+      ...edit.clips.flatMap((clip) =>
+        clip.reframe
+          ? [
+              writeFile(
+                path.join(folder, `${clip.id}.cmd`),
+                reframeCommands(clip, { fps: edit.output?.fps ?? DEFAULT_FPS, ...shape })
+              )
+            ]
+          : []
+      )
+    ])
+    const ran = await runWatched(
+      await ffmpegPath(),
+      args,
+      (percent) => rendering.row({ key: 'film', at: 'now', part: percent / 100 }),
+      timelineEnd(edit)
+    )
+    if (!ran.ok) throw new Error(lastComplaint(ran.stderr))
+    await rename(partPath, filmPath)
+    rendering.row({ key: 'film', at: 'done', size: (await stat(filmPath)).size })
+    return { filmPath }
   }
+  return inJob(
+    {
+      type: 'render',
+      label: passengerOf(group).trim() || group.label,
+      scope: { groupIds: [group.id], destinations: [] }
+    },
+    async (rendering) => {
+      const folder = await mkdtemp(path.join(os.tmpdir(), 'skydock-render-'))
+      try {
+        return await render(rendering, folder)
+      } catch (e) {
+        if (!rendering.signal.aborted) throw e
+        rendering.fail(CANCELLED)
+        throw new Error(CANCELLED)
+      } finally {
+        await rm(folder, { recursive: true, force: true })
+        await rm(partPath, { force: true })
+      }
+    }
+  )
 }
 
 export {
@@ -533,6 +510,5 @@ export {
   isRendering,
   musicLevel,
   reframeCommands,
-  renderFilm,
-  renderingNow
+  renderFilm
 }

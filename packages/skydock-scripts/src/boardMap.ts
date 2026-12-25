@@ -18,6 +18,8 @@ type MappedIntent = {
   reaches: Reach[]
 }
 
+type Answered = { symbol: string; file: string | null; writes: boolean }
+
 type BoardMap = { intents: MappedIntent[]; trouble: string[] }
 
 const tidy = (comment: string) =>
@@ -63,13 +65,16 @@ const intentFiles = (api: string) => {
     for (const symbol of (line[1] ?? '').split(','))
       if (symbol.trim()) from.set(symbol.trim(), `web/app/routes/${line[2]}.ts`)
 
-  const opens = api.indexOf('const intents')
-  if (opens === -1) return new Map<string, { symbol: string; file: string | null }>()
-  const table = api.slice(api.indexOf('{', opens) + 1, api.indexOf('\n}', opens))
-  const answered = new Map<string, { symbol: string; file: string | null }>()
-  for (const found of table.matchAll(/'?([a-z][a-z-]*)'?\s*(?::\s*(\w+))?\s*(?:,|$)/gm)) {
-    const symbol = found[2] ?? found[1] ?? ''
-    answered.set(found[1] ?? '', { symbol, file: from.get(symbol) ?? null })
+  const answered = new Map<string, Answered>()
+  for (const name of ['changes', 'intents']) {
+    const opens = api.indexOf(`const ${name} = {`)
+    if (opens === -1) continue
+    const table = api.slice(api.indexOf('{', opens) + 1, api.indexOf('\n}', opens))
+    for (const found of table.matchAll(/'?([a-z][a-z-]*)'?\s*(?::\s*(\w+))?\s*(?:,|$)/gm)) {
+      const symbol = found[2] ?? found[1] ?? ''
+      const file = from.get(symbol) ?? null
+      answered.set(found[1] ?? '', { symbol, file, writes: name === 'changes' })
+    }
   }
   return answered
 }
@@ -87,10 +92,10 @@ const bodyOf = (source: string, symbol: string): { at: number; text: string } | 
 }
 
 const REACHES: [RegExp, Reach][] = [
-  [/\bsaveManifest\(/, 'writes the record'],
-  [/\bensureNasSession\(/, 'needs the storage'],
-  [/\brecordOnStorage\(/, 'writes the storage’s list'],
-  [/\buploadReporter\(/, 'says how far it has got']
+  [/\bchangeBoard\(/, 'writes the record'],
+  [/\b(?:connectFirst|ensureNasSession)\(/, 'needs the storage'],
+  [/\b(?:recordMontage|changeListed)\(/, 'writes the storage’s list'],
+  [/\b(?:reportedUpload|inJob)\(/, 'says how far it has got']
 ]
 
 const refusalsIn = (body: string, known: Record<string, string>) => {
@@ -98,33 +103,33 @@ const refusalsIn = (body: string, known: Record<string, string>) => {
   const add = (said: string, sure: boolean) => {
     if (!refusals.some((r) => r.said === said)) refusals.push({ said, sure })
   }
-  for (const found of body.matchAll(/refuse\(\s*(?:'([^']*)'|`([^`${]*)`|([A-Za-z_$][\w$]*))/g)) {
-    const [, quoted, backticked, named] = found
-    if (quoted !== undefined || backticked !== undefined)
-      add((quoted ?? backticked) as string, true)
-    else if (named === 'connectFirst') continue
-    else if (named && known[named]) add(known[named], true)
-    else add('whatever went wrong underneath, in its own words', false)
+  for (const [, said, named] of body.matchAll(/refuse\(\s*(?:t`([^`${]*)`|(?!t`)(\w+))/g)) {
+    const sentence = said ?? known[named ?? '']
+    if (sentence !== undefined) add(sentence, true)
+    else if (named !== 'plural') add('whatever went wrong underneath, in its own words', false)
   }
-  if (/refuse\(\s*`[^`]*\$\{/.test(body)) add('a message naming the file or the jump', false)
-  for (const found of body.matchAll(/connectFirst\(\s*(?:'([^']*)')?\s*\)/g))
+  if (/refuse\(\s*(?:t`[^`]*\$\{|plural\()/.test(body))
+    add('a message naming the file or the jump', false)
+  for (const found of body.matchAll(/connectFirst\(\s*(?:t`([^`]*)`)?\s*\)/g))
     add(`Connect the storage first${found[1] ? ` — ${found[1]}` : ''}.`, true)
-  if (/\brefuseBusy\(/.test(body))
+  if (/\brefuse(?:Busy|While)\(/.test(body))
     for (const said of [
       'It is being processed — wait for it to finish.',
       'It is being uploaded — wait for the upload to finish.',
       'Its film is being rendered — wait for the render to finish, or cancel it.'
     ])
       add(said, true)
-  if (/\brefuseFrozen\(/.test(body))
-    for (const said of [known.FREED_LOCKED]) if (said) add(said, true)
+  if (/\brefuseFrozen\(/.test(body) && known.whyFrozen) add(known.whyFrozen, true)
+  for (const [, what = ''] of body.matchAll(/\bthe(File|Jump|Montage)\(/g))
+    add(`That ${what.toLowerCase()} is no longer on the board.`, true)
+  for (const found of body.matchAll(/theFile\([^`]*t`([^`]*)`/g)) add(found[1]!, true)
   return refusals
 }
 
 const readIntent = (
   name: string,
   said: string | null,
-  answered: { symbol: string; file: string | null } | undefined,
+  answered: Answered | undefined,
   source: string | null,
   known: Record<string, string>
 ): MappedIntent => {
@@ -132,7 +137,11 @@ const readIntent = (
   if (!source || !answered) return { ...bare, about: null, rule: null, refusals: [], reaches: [] }
   const body = bodyOf(source, answered.symbol)
   const about = body ? commentAbove(source, body.at) : null
-  const reaches = REACHES.flatMap(([looks, reach]) => (looks.test(body?.text ?? '') ? [reach] : []))
+  const reaches = REACHES.flatMap(([looks, reach]) =>
+    looks.test(body?.text ?? '') || (answered.writes && reach === 'writes the record')
+      ? [reach]
+      : []
+  )
   if (/from '(?:\.\.\/)+packages\/skydock-scripts\/src\//.test(source))
     reaches.push('works outside the record')
   return {

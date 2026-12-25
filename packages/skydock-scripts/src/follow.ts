@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { corners, flowOf, pyramidOf } from './flow'
 import type { Grey } from './flow'
 import { smoothPath } from './recentre'
-import { lookingAt } from './sphere'
+import { clampPitch, lookingAt, wrapped } from './sphere'
 import { ffmpegPath } from './utils'
 
 const WIDTH = 1536
@@ -181,7 +181,7 @@ const trackFrames = async ({
       { yaw: from.yaw, pitch: from.pitch, roll: 0, fov },
       1
     )
-    return { yaw: moved.lon, pitch: Math.max(-89, Math.min(89, moved.lat)) }
+    return { yaw: moved.lon, pitch: clampPitch(moved.lat) }
   }
   for await (const frame of frames) {
     if (!anchorView || !previous) {
@@ -191,8 +191,8 @@ const trackFrames = async ({
       const ahead =
         missed > 0
           ? {
-              yaw: ((spot.yaw + speed.yaw + 540) % 360) - 180,
-              pitch: Math.max(-89, Math.min(89, spot.pitch + speed.pitch))
+              yaw: wrapped(spot.yaw + speed.yaw),
+              pitch: clampPitch(spot.pitch + speed.pitch)
             }
           : spot
       const before = pyramidOf(greyOf(viewOf(previous, ahead, fov)))
@@ -249,7 +249,7 @@ const trackFrames = async ({
       } else {
         missed = 0
         speed = {
-          yaw: (((next.yaw - spot.yaw + 540) % 360) - 180) * 0.5 + speed.yaw * 0.5,
+          yaw: wrapped(next.yaw - spot.yaw) * 0.5 + speed.yaw * 0.5,
           pitch: (next.pitch - spot.pitch) * 0.5 + speed.pitch * 0.5
         }
         spot = next

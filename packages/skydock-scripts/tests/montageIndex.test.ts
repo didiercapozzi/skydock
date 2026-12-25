@@ -77,6 +77,28 @@ describe('the storage’s list of montages', () => {
     }
   })
 
+  it('keeps both of two changes made at the same moment', async () => {
+    const storage = await startStorage('missing')
+    try {
+      await Promise.all(
+        ['Luc', 'Ana'].map((name) =>
+          updateMontageIndex(storage.session, DIR, (index) =>
+            upsert(index, entry(`${DIR}/${name} Favre`, name, 200))
+          )
+        )
+      )
+
+      expect(
+        storage
+          .held()
+          ?.montages.map((t) => t.firstname)
+          .sort()
+      ).toEqual(['Ana', 'Luc'])
+    } finally {
+      await storage.close()
+    }
+  })
+
   it('starts the list when there is none yet, however the storage says a file is missing', async () => {
     const storage = await startStorage('missing')
     try {

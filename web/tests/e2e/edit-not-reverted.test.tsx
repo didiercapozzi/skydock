@@ -48,6 +48,7 @@ describe('a jump filed under a destination just made', () => {
       }
     ])
     await render(createElement(Stub, { initialEntries: ['/'] }))
+    await userEvent.click(page.getByRole('button', { name: 'By jump' }))
 
     await userEvent.click(page.getByRole('button', { name: /Add a destination/ }))
     await userEvent.fill(page.getByPlaceholder('New destination'), 'Yverdon')
@@ -57,6 +58,7 @@ describe('a jump filed under a destination just made', () => {
       .getByRole('link', { name: /Yverdon/ })
     await expect.element(yverdon).toBeVisible()
     await userEvent.dragAndDrop(page.getByRole('button', { name: /^Jump 1, / }), yverdon)
+    await userEvent.click(yverdon)
     await expect.element(page.getByRole('heading', { level: 1, name: /^Yverdon/ })).toBeVisible()
 
     release()

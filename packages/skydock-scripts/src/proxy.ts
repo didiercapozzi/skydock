@@ -2,10 +2,10 @@ import { mkdir, readdir, rename, rm } from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import type { ProxyFact } from './boardAnswer'
-import { outputKeyOf } from './fileStatus'
-import { flushBoardChanges, loadManifestAsync, recordPass } from './manifest'
+import { filesAmong } from './boardFiles'
+import { changeBoard, loadManifestAsync } from './manifest'
 import type { Manifest, ManifestFile } from './types'
-import { following, job } from './live'
+import { inJob, publish } from './live'
 import { ORIGINAL_MISSING } from './proxyWait'
 import { lastComplaint, run, runWatched, stoppable } from './tools'
 import {
@@ -20,12 +20,14 @@ import {
 } from './utils'
 import { pathExists } from './lib/fs'
 import { untilQuiet } from './lib/quiet'
-import { singleFlight } from './lib/singleFlight'
-import { messageOf } from './lib/words'
+import { oneMorePass } from './lib/passes'
+import { idsOf, messageOf } from './lib/words'
 
 const PROXY_WIDTH = 640
 
 const PROXY_MIN_WIDTH = 1000
+
+const NO_FFMPEG = 'ffmpeg is not installed, so no small copy can be made'
 
 const CONTAINER_ARGS = [
   '-f',
@@ -130,10 +132,8 @@ const getProxyDir = (outputDir?: string) => path.join(outputDir || getOutputDir(
 const getCutProxyDir = (outputDir: string, groupId: string) =>
   path.join(getProxyDir(outputDir), 'cut', groupId)
 
-const getProxyPath = (file: ManifestFile, outputDir?: string) => {
-  const clip = file.copyOf ?? file.id
-  return clip ? path.join(getProxyDir(outputDir), `${clip}.mp4`) : null
-}
+const getProxyPath = (file: ManifestFile, outputDir?: string) =>
+  path.join(getProxyDir(outputDir), `${file.copyOf ?? file.id}.mp4`)
 
 const videoShape = async (src: string) => {
   if (!(await hasCommand('ffprobe'))) return null
@@ -165,45 +165,37 @@ const videoShape = async (src: string) => {
 const shownWidth = (shape: { width: number; height: number; turned: boolean }) =>
   shape.turned ? shape.height : shape.width
 
-const scaleFilter = (shape: { turned: boolean } | null, hardware: boolean) => {
-  if (!hardware) return `scale=${PROXY_WIDTH}:-2`
-  return shape?.turned
-    ? `scale_vaapi=w=-2:h=${PROXY_WIDTH}:format=nv12`
-    : `scale_vaapi=w=${PROXY_WIDTH}:h=-2:format=nv12`
+const SCALED = `scale=${PROXY_WIDTH}:-2`
+
+const scaledOnCard = (scaler: string, turned: boolean) =>
+  `${scaler}=${turned ? `w=-2:h=${PROXY_WIDTH}` : `w=${PROXY_WIDTH}:h=-2`}:format=nv12`
+
+const readingFor = ({ encoder, cardScales }: Detected, turned: boolean) => {
+  if (encoder === 'cpu') return { decode: [], filter: SCALED }
+  if (encoder === 'nvenc')
+    return {
+      decode: ['-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda'],
+      filter: scaledOnCard('scale_cuda', turned)
+    }
+  const device = ['-vaapi_device', DRI_DEVICE()]
+  return cardScales
+    ? {
+        decode: ['-hwaccel', 'vaapi', '-hwaccel_output_format', 'vaapi', ...device],
+        filter: scaledOnCard('scale_vaapi', turned)
+      }
+    : { decode: ['-hwaccel', 'vaapi', ...device], filter: `${SCALED},format=nv12,hwupload` }
 }
 
-const buildWith = async (
-  program: string,
-  pick: ProxyEncoder,
-  cardScales: boolean,
-  src: string,
-  dest: string,
-  shape: Awaited<ReturnType<typeof videoShape>>,
-  onPercent?: (percent: number) => void
-) => {
-  const vaapiHybrid = pick === 'vaapi' && !cardScales
-  const decode =
-    pick === 'nvenc'
-      ? ['-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda']
-      : vaapiHybrid
-        ? ['-hwaccel', 'vaapi', '-vaapi_device', DRI_DEVICE()]
-        : pick === 'vaapi'
-          ? ['-hwaccel', 'vaapi', '-hwaccel_output_format', 'vaapi', '-vaapi_device', DRI_DEVICE()]
-          : []
-  const filter =
-    pick === 'nvenc'
-      ? shape?.turned
-        ? `scale_cuda=w=-2:h=${PROXY_WIDTH}:format=nv12`
-        : `scale_cuda=w=${PROXY_WIDTH}:h=-2:format=nv12`
-      : vaapiHybrid
-        ? `${scaleFilter(shape, false)},format=nv12,hwupload`
-        : scaleFilter(shape, pick === 'vaapi')
+type Wanted = { src: string; dest: string; turned: boolean; onPercent: (percent: number) => void }
+
+const buildWith = async (way: Detected, { src, dest, turned, onPercent }: Wanted) => {
+  const { decode, filter } = readingFor(way, turned)
   const partial = `${dest}.${process.pid}.part`
   await mkdir(path.dirname(dest), { recursive: true })
   const cap =
-    pick === 'cpu' ? ['-threads', String(Math.max(1, Math.floor(os.cpus().length / 2)))] : []
+    way.encoder === 'cpu' ? ['-threads', String(Math.max(1, Math.floor(os.cpus().length / 2)))] : []
   const ran = await runWatched(
-    program,
+    way.program,
     [
       '-y',
       ...decode,
@@ -211,7 +203,7 @@ const buildWith = async (
       src,
       '-vf',
       filter,
-      ...ENCODER_ARGS[pick],
+      ...ENCODER_ARGS[way.encoder],
       ...cap,
       ...CONTAINER_ARGS,
       partial
@@ -232,18 +224,17 @@ const buildWith = async (
   return { ok: false as const, reason: lastComplaint(ran.stderr) }
 }
 
-const buildProxy = async (
-  src: string,
-  dest: string,
-  shape: Awaited<ReturnType<typeof videoShape>> = null,
-  onPercent?: (percent: number) => void
-) => {
-  if (!(await hasCommand('ffmpeg')))
-    return { ok: false as const, reason: 'ffmpeg is not installed' }
-  const { encoder, cardScales, program } = await detection()
-  const first = await buildWith(program, encoder, cardScales, src, dest, shape, onPercent)
-  if (first.ok || encoder === 'cpu') return first
-  const again = await buildWith(await ffmpegPath(), 'cpu', false, src, dest, shape, onPercent)
+const onProcessor = async (): Promise<Detected> => ({
+  encoder: 'cpu',
+  cardScales: false,
+  program: await ffmpegPath()
+})
+
+const buildProxy = async (wanted: Wanted) => {
+  const way = await detection()
+  const first = await buildWith(way, wanted)
+  if (first.ok || way.encoder === 'cpu') return first
+  const again = await buildWith(await onProcessor(), wanted)
   return again.ok ? again : first
 }
 
@@ -270,186 +261,142 @@ const cropProxy = async (
   return ran.ok
 }
 
-declare global {
-  var skydockProxyBuilds: Map<string, AbortController> | undefined
-  var skydockProxiesLeft: Set<string> | undefined
+const smallCopyOf = async (file: ManifestFile, outputDir?: string) => {
+  if (file.small) return file.path
+  const made = getProxyPath(file, outputDir)
+  return (await pathExists(made)) ? made : null
 }
 
-const proxyBuilds = () => (globalThis.skydockProxyBuilds ??= new Map())
+declare global {
+  var skydockProxyStops: Map<string, AbortController> | undefined
+  var skydockProxyFailures: Map<string, string> | undefined
+}
 
-const proxiesLeft = () => (globalThis.skydockProxiesLeft ??= new Set())
+const stops = () => (globalThis.skydockProxyStops ??= new Map<string, AbortController>())
+
+const failures = () => (globalThis.skydockProxyFailures ??= new Map<string, string>())
+
+const stopOf = (file: string) => {
+  const stop = stops().get(file) ?? new AbortController()
+  stops().set(file, stop)
+  return stop
+}
 
 const stopProxiesOf = (paths: string[]) => {
-  for (const file of paths) {
-    proxiesLeft().add(file)
-    proxyBuilds().get(file)?.abort()
+  for (const file of paths) stopOf(file).abort()
+  return () => {
+    for (const file of paths) stops().delete(file)
   }
 }
 
-const needsProxy = (file: ManifestFile) => isVideoFile(file.path) && !!file.id && !file.freed
+const needsProxy = (file: ManifestFile) => isVideoFile(file.path) && !file.freed
+
+const proxyFactOf = async (
+  file: ManifestFile,
+  outputDir: string | undefined,
+  canMake: boolean
+): Promise<ProxyFact> => {
+  const small = await smallCopyOf(file, outputDir)
+  if (small) return { state: file.small ? 'own' : 'ready', play: small }
+  const reason = (await pathExists(file.path))
+    ? (failures().get(file.path) ?? (canMake ? undefined : NO_FFMPEG))
+    : ORIGINAL_MISSING
+  return { state: 'none', play: file.path, ...(reason ? { reason } : {}) }
+}
+
+const statProxies = async (manifest: Manifest, outputDir?: string) => {
+  const canMake = await hasCommand('ffmpeg')
+  return Object.fromEntries(
+    await mapWithLimit(
+      manifest.files.filter(needsProxy),
+      16,
+      async (file) => [file.path, await proxyFactOf(file, outputDir, canMake)] as const
+    )
+  )
+}
+
+const tellProxy = async (file: ManifestFile, outputDir?: string) =>
+  publish({ kind: 'proxy', path: file.path, fact: await proxyFactOf(file, outputDir, true) })
+
+const clipsWithoutOne = async (manifest: Manifest, outputDir?: string) => {
+  const clips = manifest.files.filter(needsProxy)
+  const waiting = await mapWithLimit(
+    clips,
+    16,
+    async (file) => (await smallCopyOf(file, outputDir)) === null
+  )
+  return { clips, without: clips.filter((_, i) => waiting[i]) }
+}
+
+const lookedAt = async (files: ManifestFile[]) => {
+  await untilQuiet()
+  const found = await mapWithLimit(files, 4, async (file) =>
+    (await pathExists(file.path)) ? [{ file, shape: await videoShape(file.path) }] : []
+  )
+  return found.flat()
+}
 
 type ProxyReport = { built: number; skipped: number; failed: string[]; reason?: string }
 
 const ensureProxies = async (
   manifest: Manifest,
   outputDir?: string,
-  onProgress?: (done: number, total: number, filename: string) => void,
-  onBuilt?: () => void
+  onSmall?: (ids: Set<string>) => Promise<unknown>
 ) => {
-  const report: ProxyReport = { built: 0, skipped: 0, failed: [] }
-  const candidates = manifest.files.filter(needsProxy)
-  if (candidates.length === 0) return report
-  if (!(await hasCommand('ffmpeg'))) {
-    for (const file of candidates)
-      if (!(await pathExists(getProxyPath(file, outputDir) ?? '')) && file.proxy !== file.path)
-        proxyFailures().set(file.path, 'ffmpeg is not installed, so no small copy can be made')
-    return report
-  }
+  const { clips, without } = await clipsWithoutOne(manifest, outputDir)
+  const report: ProxyReport = { built: 0, skipped: clips.length - without.length, failed: [] }
+  if (without.length === 0 || !(await hasCommand('ffmpeg'))) return report
 
-  const missing = await mapWithLimit(candidates, 16, async (file) => {
-    const proxyPath = getProxyPath(file, outputDir)
-    return proxyPath !== null && !(await pathExists(proxyPath))
-  })
-  const toMake = candidates.filter((_, index) => missing[index])
-  const making = toMake.length > 0 ? job({ type: 'proxy', label: '', total: toMake.length }) : null
-  making?.rows(toMake.map((file) => ({ key: outputKeyOf(file), name: file.filename, size: 0 })))
-  try {
-    for (const [index, file] of candidates.entries()) {
-      onProgress?.(index, candidates.length, file.filename)
-      const proxyPath = getProxyPath(file, outputDir)
-      if (!proxyPath) continue
-      if (proxiesLeft().has(file.path)) {
-        making?.row({ key: outputKeyOf(file), at: 'skipped' })
-        making?.step()
-        continue
-      }
-      if (await pathExists(proxyPath)) {
-        if (file.proxy !== proxyPath) {
-          file.proxy = proxyPath
-          onBuilt?.()
-        }
-        report.skipped++
-        continue
-      }
-      if (!(await pathExists(file.path))) {
-        proxyFailures().set(file.path, ORIGINAL_MISSING)
-        making?.row({ key: outputKeyOf(file), at: 'failed', note: ORIGINAL_MISSING })
-        making?.step()
-        continue
-      }
+  const looked = await lookedAt(without)
+  const small = looked.flatMap(({ file, shape }) =>
+    shape !== null && shownWidth(shape) <= PROXY_MIN_WIDTH ? [file] : []
+  )
+  for (const file of small) file.small = true
+  if (small.length > 0) await onSmall?.(new Set(idsOf(small)))
+  await Promise.all(small.map((file) => tellProxy(file, outputDir)))
+  report.skipped += small.length
+
+  const toMake = [
+    ...new Map(
+      looked.flatMap((one) => (one.file.small ? [] : [[getProxyPath(one.file, outputDir), one]]))
+    )
+  ]
+  if (toMake.length === 0) return report
+  const rows = toMake.map(([, { file }]) => ({ key: file.id, name: file.filename, size: 0 }))
+  return inJob({ type: 'proxy', label: '', rows }, async (making) => {
+    for (const [dest, { file, shape }] of toMake) {
+      const { id: key, path: src } = file
       await untilQuiet()
-      const shape = await videoShape(file.path)
-      if (shape !== null && shownWidth(shape) <= PROXY_MIN_WIDTH) {
-        if (file.proxy !== file.path) {
-          file.proxy = file.path
-          onBuilt?.()
-        }
-        report.skipped++
-        making?.row({ key: outputKeyOf(file), at: 'skipped' })
-        making?.step()
-        following('proxy', file.id).done(true, {
-          proxy: { path: file.path, fact: { state: 'own', play: file.path } }
-        })
+      if (stops().get(src)?.signal.aborted || !(await pathExists(src))) {
+        making.row({ key, at: 'skipped' })
         continue
       }
-      const live = following('proxy', file.id)
-      making?.row({ key: outputKeyOf(file), at: 'now', part: 0 })
-      const stopper = new AbortController()
-      proxyBuilds().set(file.path, stopper)
-      const built = await stoppable()
-        .run(stopper.signal, () =>
-          buildProxy(file.path, proxyPath, shape, (percent) => {
-            live.at(percent)
-            making?.row({ key: outputKeyOf(file), at: 'now', part: percent / 100 })
-          })
-        )
-        .finally(() => proxyBuilds().delete(file.path))
-      if (stopper.signal.aborted) {
-        await rm(proxyPath, { force: true })
-        making?.row({ key: outputKeyOf(file), at: 'skipped' })
-        making?.step()
-        continue
-      }
-      making?.row(
-        built.ok
-          ? { key: outputKeyOf(file), at: 'done' }
-          : { key: outputKeyOf(file), at: 'failed', note: built.reason }
+      const { signal } = stopOf(src)
+      const onPercent = (percent: number) => making.row({ key, at: 'now', part: percent / 100 })
+      onPercent(0)
+      const built = await stoppable().run(signal, () =>
+        buildProxy({ src, dest, turned: shape?.turned ?? false, onPercent })
       )
-      making?.step()
+      if (signal.aborted) {
+        await rm(dest, { force: true })
+        making.row({ key, at: 'skipped' })
+        continue
+      }
+      stops().delete(src)
       if (built.ok) {
-        proxyFailures().delete(file.path)
-        file.proxy = proxyPath
+        failures().delete(src)
         report.built++
-        onBuilt?.()
-        live.done(true, { proxy: { path: file.path, fact: { state: 'ready', play: proxyPath } } })
+        making.row({ key, at: 'done' })
       } else {
-        delete file.proxy
-        proxyFailures().set(file.path, built.reason)
+        failures().set(src, built.reason)
         report.failed.push(file.filename)
         report.reason ??= built.reason
-        live.done(false, {
-          proxy: {
-            path: file.path,
-            fact: { state: 'none', play: file.path, reason: built.reason }
-          }
-        })
+        making.row({ key, at: 'failed', note: built.reason })
       }
+      await tellProxy(file, outputDir)
     }
-    onProgress?.(candidates.length, candidates.length, '')
-    making?.finish()
     return report
-  } catch (e) {
-    making?.fail(e instanceof Error ? e.message : String(e))
-    throw e
-  }
-}
-
-const recordProxies = (manifestPath: string, pass: Manifest) =>
-  recordPass(
-    manifestPath,
-    pass,
-    async (file, done) => {
-      if (done.proxy) file.proxy = done.proxy
-      else if (file.proxy && !(await pathExists(file.proxy))) delete file.proxy
-    },
-    'proxies'
-  )
-
-const buildMissingProxies = singleFlight(async (outputDir?: string) => {
-  const dir = outputDir || getOutputDir()
-  const manifestPath = getManifestPath(dir)
-  const report: ProxyReport = { built: 0, skipped: 0, failed: [] }
-  for (;;) {
-    proxiesLeft().clear()
-    const manifest = await loadManifestAsync(manifestPath)
-    if (!manifest) break
-    const pass = await ensureProxies(manifest, dir, undefined, () =>
-      recordProxies(manifestPath, manifest)
-    )
-    await flushBoardChanges(manifestPath)
-    report.built += pass.built
-    report.skipped = pass.skipped
-    report.failed = [...new Set([...report.failed, ...pass.failed])]
-    report.reason ??= pass.reason
-    if (pass.built === 0) break
-  }
-  if (report.built > 0) {
-    const { encoder, cardScales } = await detection()
-    console.log(
-      `[Proxy] Built ${report.built} proxy file(s) in ${dir}/proxies using ${encoder}${
-        encoder === 'vaapi' && !cardScales ? ' (resized on the processor)' : ''
-      }`
-    )
-  }
-  if (report.failed.length > 0)
-    console.warn(
-      `[Proxy] Could not build ${report.failed.length} of ${report.failed.length + report.built + report.skipped}: ${report.reason}\n[Proxy] ${report.failed.join(', ')}`
-    )
-  return report
-})
-
-declare global {
-  var skydockProxiesResumed: boolean | undefined
+  })
 }
 
 const isBeingWritten = (name: string) => {
@@ -472,53 +419,55 @@ const clearHalfWritten = async (dir: string) => {
   )
 }
 
-const resumeProxies = (outputDir?: string) => {
-  const first = !globalThis.skydockProxiesResumed
-  globalThis.skydockProxiesResumed = true
-  void (async () => {
-    if (first) await clearHalfWritten(getProxyDir(outputDir))
-    await buildMissingProxies(outputDir)
-  })().catch((e: unknown) => {
-    console.error('[Proxy] resuming failed:', messageOf(e))
-  })
-}
-
-declare global {
-  var skydockProxyFailures: Map<string, string> | undefined
-}
-
-const proxyFailures = () => (globalThis.skydockProxyFailures ??= new Map())
-
-const statProxies = async (manifest: Manifest, outputDir?: string) => {
-  const files = manifest.files.filter(needsProxy)
-  const facts = await mapWithLimit(files, 16, async (file): Promise<ProxyFact> => {
-    const proxyPath = getProxyPath(file, outputDir)
-    if (file.proxy === file.path) return { state: 'own', play: file.path }
-    if (proxyPath && (await pathExists(proxyPath))) return { state: 'ready', play: proxyPath }
-    const reason =
-      proxyFailures().get(file.path) ??
-      ((await pathExists(file.path)) ? undefined : ORIGINAL_MISSING)
-    return { state: 'none', play: file.path, ...(reason ? { reason } : {}) }
-  })
-  const answer: Record<string, ProxyFact> = {}
-  for (const [index, file] of files.entries()) answer[file.path] = facts[index]
-  return answer
-}
+const buildMissingProxies = oneMorePass(async (outputDir: string = getOutputDir()) => {
+  const manifestPath = getManifestPath(outputDir)
+  const report: ProxyReport = { built: 0, skipped: 0, failed: [] }
+  await clearHalfWritten(getProxyDir(outputDir))
+  failures().clear()
+  for (;;) {
+    const manifest = await loadManifestAsync(manifestPath)
+    if (!manifest) break
+    const files = manifest.files.filter((file) => !failures().has(file.path))
+    const pass = await ensureProxies({ ...manifest, files }, outputDir, (ids) =>
+      changeBoard(manifestPath, (board) => {
+        for (const file of filesAmong(board, ids)) file.small = true
+      })
+    )
+    report.built += pass.built
+    report.skipped = pass.skipped
+    report.failed.push(...pass.failed)
+    report.reason ??= pass.reason
+    if (pass.built === 0) break
+  }
+  if (report.built > 0) {
+    const { encoder, cardScales } = await detection()
+    console.log(
+      `[Proxy] Built ${report.built} proxy file(s) in ${outputDir}/proxies using ${encoder}${
+        encoder === 'vaapi' && !cardScales ? ' (resized on the processor)' : ''
+      }`
+    )
+  }
+  if (report.failed.length > 0)
+    console.warn(
+      `[Proxy] Could not build ${report.failed.length} of ${report.failed.length + report.built + report.skipped}: ${report.reason}\n[Proxy] ${report.failed.join(', ')}`
+    )
+  return report
+})
 
 export {
-  ORIGINAL_MISSING,
   buildMissingProxies,
-  resumeProxies,
   cropProxy,
   DRI_DEVICE,
-  proxyEncoder,
-  setProxyEncoder,
-  videoShape,
   ensureProxies,
   getCutProxyDir,
   getProxyPath,
   needsProxy,
+  ORIGINAL_MISSING,
+  proxyEncoder,
+  setProxyEncoder,
+  smallCopyOf,
   statProxies,
-  stopProxiesOf
+  stopProxiesOf,
+  videoShape
 }
 export type { ProxyEncoder }

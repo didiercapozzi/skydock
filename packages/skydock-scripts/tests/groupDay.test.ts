@@ -30,7 +30,6 @@ describe('the day a jump is filed under', () => {
     const files = [older, file('b1', '2026-09-13T10:00:00'), file('b2', '2026-09-13T10:04:00')]
     const manifest: Manifest = {
       version: 1,
-      createdAt: '2026-09-13',
       files,
       groups: [group('gB', files.slice(1))],
       destinations: []
@@ -49,7 +48,6 @@ describe('the day a jump is filed under', () => {
 
     const manifest: Manifest = {
       version: 1,
-      createdAt: '2026-09-13',
       files,
       groups: [jump],
       destinations: []
@@ -66,7 +64,6 @@ describe('the day a jump is filed under', () => {
     const b = group('gE', still)
     const manifest: Manifest = {
       version: 1,
-      createdAt: '2026-09-13',
       files: [...moved, ...still],
       groups: [a, b],
       destinations: []

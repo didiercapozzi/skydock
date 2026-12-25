@@ -1,80 +1,57 @@
 import { editsOf } from './boardChange'
 import { readdir } from 'node:fs/promises'
 import * as path from 'node:path'
-import { outputKeyOf } from './fileStatus'
 import { getGroupProcessedDir } from './process'
 import type { Manifest, ManifestGroup } from './types'
 import { mtimeSeconds, statOrNull } from './lib/fs'
 import { mediaSeconds } from './lib/media'
-import { editNameOf, filmNameOf, FREED_LOCKED } from './montageNames'
+import { editNameOf, filmNameOf } from './montageNames'
 import { mapWithLimit } from './utils'
 import { hasCompletePassenger, isMontage } from './workspace'
 
 const isNamedMontage = (group: ManifestGroup) =>
   isMontage(group) && hasCompletePassenger(group.passenger)
 
-const durations = new Map<string, number | null>()
-const measuring = new Set<string>()
-
-const filmSeconds = (target: string, size: number, mtime: number) => {
-  const key = `${target}\0${size}\0${mtime}`
-  const known = durations.get(key)
-  if (known !== undefined) return known
-  if (!measuring.has(key)) {
-    measuring.add(key)
-    void mediaSeconds(target).then((exact) => {
-      durations.set(key, exact === null ? null : Math.round(exact))
-      measuring.delete(key)
-    })
-  }
-  return null
-}
-
 const montageArtifacts = async (outputDir: string, group: ManifestGroup) => {
   const { dir, baseName } = getGroupProcessedDir(outputDir, group)
   const entries: string[] = await readdir(dir).catch(() => [])
   const stat = await statOrNull(path.join(dir, filmNameOf(baseName)))
-  const edit = entries.includes(editNameOf(baseName))
   return {
     dir,
     baseName,
-    edit,
-    projectFiles: edit ? [path.join(dir, editNameOf(baseName))] : [],
+    edit: entries.includes(editNameOf(baseName)),
     film: stat ? { size: stat.size, mtime: mtimeSeconds(stat) } : null,
     strayFilms: entries.filter((e) => e.endsWith('.mp4') && e !== filmNameOf(baseName))
   }
 }
 
-const secondsOf = (found: Awaited<ReturnType<typeof montageArtifacts>>) =>
-  found.film
-    ? filmSeconds(
-        path.join(found.dir, filmNameOf(found.baseName)),
-        found.film.size,
-        found.film.mtime
-      )
-    : null
-
-type MontageLock = 'freed' | 'edit'
-
-const folderLock = async (outputDir: string, group: ManifestGroup) => {
-  if (!isNamedMontage(group)) return null
-  const found = await montageArtifacts(outputDir, group)
-  return found.edit ? 'edit' : null
-}
-
-const FROZEN_PARALLEL = 16
-
-const montageLocks = async (manifest: Manifest, outputDir: string) => {
-  const locks = await mapWithLimit(manifest.groups, FROZEN_PARALLEL, async (g) =>
-    g.freed ? ('freed' as const) : await folderLock(outputDir, g)
-  )
-  return new Map(
-    manifest.groups.flatMap((g, i) => {
-      const lock = locks[i]
-      return lock ? [[g.id, lock] as const] : []
-    })
+const sharingFolder = (manifest: Manifest, outputDir: string, group: ManifestGroup) => {
+  const { dir } = getGroupProcessedDir(outputDir, group)
+  return manifest.groups.filter(
+    (one) => isNamedMontage(one) && getGroupProcessedDir(outputDir, one).dir === dir
   )
 }
+
+type Artifacts = Awaited<ReturnType<typeof montageArtifacts>>
+
+const filmOf = ({ dir, baseName }: Artifacts) => path.join(dir, filmNameOf(baseName))
+
+const lengths = new Map<string, number | null>()
+
+const secondsOf = (found: Artifacts) => {
+  if (!found.film) return null
+  const key = `${filmOf(found)}\0${found.film.size}\0${found.film.mtime}`
+  if (!lengths.has(key)) {
+    lengths.set(key, null)
+    void mediaSeconds(filmOf(found)).then((exact) => lengths.set(key, exact && Math.round(exact)))
+  }
+  return lengths.get(key) ?? null
+}
+
+const hasEdit = async (outputDir: string, group: ManifestGroup) =>
+  isNamedMontage(group) && (await montageArtifacts(outputDir, group)).edit
+
+const LOOKED_AT_ONCE = 16
 
 const editedShape = (group: ManifestGroup) =>
   JSON.stringify({
@@ -84,40 +61,35 @@ const editedShape = (group: ManifestGroup) =>
     passenger: group.passenger
       ? [group.passenger.firstname.trim(), group.passenger.lastname.trim()]
       : null,
-    files: group.files.map((f) => [outputKeyOf(f), f.mtime, editsOf(f)])
+    files: group.files.map((f) => [f.id, f.mtime, editsOf(f)])
   })
 
 const sameEditedGroup = (a: ManifestGroup, b: ManifestGroup) => editedShape(a) === editedShape(b)
 
-const factOf = (found: Awaited<ReturnType<typeof montageArtifacts>>) => ({
+const factOf = (found: Artifacts) => ({
   edit: found.edit,
-  projectFiles: found.projectFiles,
-  film: found.film
-    ? {
-        ...found.film,
-        seconds: secondsOf(found),
-        path: path.join(found.dir, filmNameOf(found.baseName))
-      }
-    : null,
+  film: found.film && {
+    ...found.film,
+    seconds: secondsOf(found),
+    path: filmOf(found)
+  },
   baseName: found.baseName
 })
 
 const statMontageArtifacts = async (manifest: Manifest, outputDir: string) => {
   const named = manifest.groups.filter(isNamedMontage)
-  const founds = await mapWithLimit(named, FROZEN_PARALLEL, (g) => montageArtifacts(outputDir, g))
+  const founds = await mapWithLimit(named, LOOKED_AT_ONCE, (g) => montageArtifacts(outputDir, g))
   return Object.fromEntries(named.map((g, i) => [g.id, factOf(founds[i]!)]))
 }
 
 export {
   factOf,
   filmNameOf,
-  folderLock,
-  FREED_LOCKED,
+  hasEdit,
   isNamedMontage,
-  montageLocks,
   sameEditedGroup,
+  sharingFolder,
   statMontageArtifacts,
   montageArtifacts,
   secondsOf
 }
-export type { MontageLock }

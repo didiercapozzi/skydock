@@ -1,241 +1,230 @@
 import * as crypto from 'node:crypto'
-import { z } from 'zod'
-import type { proxyFactSchema } from './boardAnswer'
+import { isDeepStrictEqual } from 'node:util'
+import { messageOf } from './lib/words'
+import { stoppable } from './tools'
 import { recordTransfer } from './transfers'
 import type { Transfer } from './transfers'
-import { jobOutcomeSchema, jobTypeSchema, liveEventSchema, mergeRow, workSchema } from './liveShape'
-import type { JobRow, JobRowPatch, LiveEvent } from './liveShape'
-import type { jumpMomentsSchema } from './types'
+import { hasEnded, liveEventSchema, mergeRow } from './liveShape'
+import type { JobOutcome, JobRow, JobRowPatch, LiveEvent } from './liveShape'
+
+type Job = Extract<LiveEvent, { kind: 'job' }>
+
+type Recorded = {
+  kind: Transfer['kind']
+  outputDir?: string
+  quietIfIdle?: boolean
+  passOver?: boolean
+}
+
+type Said = Extract<LiveEvent, { kind: 'cameras' | 'disk' }>
+
+type Running = { now: Job & { rows: JobRow[] }; stop: AbortController; ended: Promise<void> }
 
 type Bus = {
   listeners: Set<(event: LiveEvent) => void>
-  underWay: Map<string, LiveEvent>
+  jobs: Map<string, Running>
+  latest: Map<Said['kind'], Said>
 }
 
 declare global {
   var skydockLive: Bus | undefined
 }
 
-const bus = () => (globalThis.skydockLive ??= { listeners: new Set(), underWay: new Map() })
+const bus = () =>
+  (globalThis.skydockLive ??= { listeners: new Set(), jobs: new Map(), latest: new Map() })
 
-const publish = (event: LiveEvent) => {
-  const { listeners, underWay } = bus()
-  if (event.kind === 'file') underWay.set(`${event.work}:${event.fileId}`, event)
-  if (event.kind === 'file-done') underWay.delete(`${event.work}:${event.fileId}`)
-  if (event.kind === 'cameras') underWay.set('cameras', event)
-  if (event.kind === 'disk') underWay.set('disk', event)
-  if (event.kind === 'job') {
-    const key = `job:${event.id}`
-    if (event.stage === 'done' || event.stage === 'failed') underWay.delete(key)
-    else {
-      const before = underWay.get(key)
-      const known = before?.kind === 'job' ? (before.rows ?? []) : []
-      underWay.set(key, {
-        ...event,
-        row: undefined,
-        rows: event.rows ?? (event.row ? mergeRow(known, event.row) : known)
-      })
-    }
+const lastSaid = (what: Said['kind']) => bus().latest.get(what)
+
+const tell = (event: LiveEvent) => {
+  for (const listener of bus().listeners) listener(event)
+}
+
+const publish = (event: Exclude<LiveEvent, Job>) => {
+  if (event.kind === 'cameras' || event.kind === 'disk') {
+    const { latest } = bus()
+    if (isDeepStrictEqual(latest.get(event.kind), event)) return
+    latest.set(event.kind, event)
   }
-  for (const listener of listeners) listener(event)
+  tell(event)
 }
 
 const subscribe = (listener: (event: LiveEvent) => void) => {
-  const { listeners, underWay } = bus()
-  for (const event of underWay.values()) listener(event)
+  const { listeners, jobs, latest } = bus()
+  for (const event of latest.values()) listener(event)
+  for (const { now } of jobs.values()) listener(now)
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
   }
 }
 
-const TAKES_UP_AGAIN = new Set<string>(['proxy', 'moments'])
+const runningJobs = (those: (job: Job) => boolean) =>
+  [...bus().jobs.values()].filter(({ now }) => those(now))
 
-const workUnderWay = () =>
-  [...bus().underWay.values()].flatMap((event) =>
-    event.kind === 'job' && !TAKES_UP_AGAIN.has(event.type)
-      ? [{ type: event.type, label: event.label }]
-      : []
-  )
+const jobsUnderWay = (type?: Job['type']) =>
+  runningJobs((one) => type === undefined || one.type === type).map(({ now }) => now)
+
+const stopJobs = (those: (job: Job) => boolean) => {
+  const going = runningJobs(those)
+  for (const { stop } of going) stop.abort()
+  return going.length > 0
+}
+
+const whenEnded = async (those: (job: Job) => boolean) => {
+  await Promise.all(runningJobs(those).map(({ ended }) => ended))
+}
 
 const STEP = 2
+const SOON_MS = 150
 
-const following = (work: z.infer<typeof workSchema>, fileId: string | undefined) => {
-  let last = -1
-  const at = (percent: number) => {
-    if (!fileId || percent <= last || (last >= 0 && percent < last + STEP)) return
-    last = percent
-    publish({ kind: 'file', work, fileId, percent })
-  }
-  at(0)
+const transferOf = (
+  { kind, quietIfIdle, passOver }: Recorded,
+  { label, stage, outcome, reason, rows }: Job & { rows: JobRow[] }
+) => {
+  const passed = passOver ? rows.filter((row) => row.at === 'skipped' && !row.note) : []
+  const listed = rows.filter((row) => !passed.includes(row))
+  if (quietIfIdle && stage === 'done' && listed.every((row) => row.at === 'later')) return null
   return {
-    at,
-    done: (
-      ok: boolean,
-      landed?: {
-        proxy?: { path: string; fact: z.infer<typeof proxyFactSchema> }
-        moments?: z.infer<typeof jumpMomentsSchema> | null
-      }
-    ) => {
-      if (fileId) publish({ kind: 'file-done', work, fileId, ok, ...landed })
-    }
+    kind,
+    label: rows[0]?.name ?? label,
+    state:
+      stage === 'failed'
+        ? ('failed' as const)
+        : outcome?.state === 'stopped'
+          ? ('cancelled' as const)
+          : ('done' as const),
+    ...(reason ? { reason } : {}),
+    items: listed.map((row) => ({
+      name: row.name,
+      size: row.size,
+      ...(row.note ? { note: row.note } : {}),
+      ...(row.to ? { to: row.to } : {}),
+      result: row.at === 'later' || row.at === 'now' ? ('left' as const) : row.at
+    })),
+    ...(passed.length > 0 ? { passedOver: passed.length } : {})
   }
 }
+
+type Listed = Pick<JobRow, 'key' | 'name' | 'size'> & Partial<JobRow>
+
+const listed = (row: Listed) => ({ at: 'later' as const, ...row })
+
+const STOPPED: JobOutcome = { state: 'stopped', copied: 0, skipped: 0 }
 
 const job = ({
   type,
   label,
-  total,
+  total = 0,
+  rows = [],
   record,
   scope
 }: {
-  type: z.infer<typeof jobTypeSchema>
+  type: Job['type']
   label: string
-  total: number
+  total?: number
+  rows?: Listed[]
   scope?: { groupIds: string[]; destinations: string[] }
-  record?: {
-    kind: Transfer['kind']
-    outputDir?: string
-    to?: string
-    label?: string
-    quietIfIdle?: boolean
-    passOver?: boolean
-  }
+  record?: Recorded
 }) => {
   const id = crypto.randomUUID()
-  let done = 0
-  let steps = total
-  let known: JobRow[] = []
-  let stage: 'checking' | 'working' = 'working'
-  let phase: string | undefined
-  let about = scope
-  const told = new Map<string, number>()
-  const keep = (state: 'done' | 'failed' | 'cancelled', reason?: string) => {
-    if (!record) return
-    const passed = record.passOver ? known.filter((row) => row.at === 'skipped' && !row.note) : []
-    const listed = known.filter((row) => !passed.includes(row))
-    if (record.quietIfIdle && state === 'done' && !listed.some((row) => row.at !== 'later')) return
-    void recordTransfer(
-      {
-        kind: record.kind,
-        label: record.label ?? known[0]?.name ?? label,
-        state,
-        ...(reason ? { reason } : {}),
-        items: listed.map((row) => ({
-          name: row.name,
-          size: row.size,
-          ...(row.note ? { note: row.note } : {}),
-          ...(row.to ? { to: row.to } : record.to && row.at === 'done' ? { to: record.to } : {}),
-          result:
-            row.at === 'done'
-              ? ('done' as const)
-              : row.at === 'skipped'
-                ? ('skipped' as const)
-                : row.at === 'failed'
-                  ? ('failed' as const)
-                  : ('left' as const)
-        })),
-        ...(passed.length > 0 ? { passedOver: passed.length } : {})
-      },
-      record.outputDir
-    ).catch(() => undefined)
+  const said = new Map<string, { at: number; part: number; phase?: string }>()
+  const stop = new AbortController()
+  let end = () => {}
+  const ended = new Promise<void>((resolve) => (end = resolve))
+  const running: Running = {
+    now: { kind: 'job', id, type, label, stage: 'working', done: 0, total, rows: [], ...scope },
+    stop,
+    ended
   }
-  const say = (
-    now: 'checking' | 'working' | 'done' | 'failed',
-    more: {
-      name?: string
-      reason?: string
-      phase?: string
-      rows?: JobRow[]
-      row?: JobRowPatch
-      outcome?: z.infer<typeof jobOutcomeSchema>
-    } = {}
-  ) => {
-    if (now === 'checking' || now === 'working') stage = now
-    if (more.phase) phase = more.phase
-    if (more.rows) known = more.rows
-    if (more.row) known = mergeRow(known, more.row)
-    if (record && (now === 'done' || now === 'failed'))
-      keep(
-        now === 'failed' ? 'failed' : more.outcome?.state === 'stopped' ? 'cancelled' : 'done',
-        more.reason
-      )
-    publish({
-      kind: 'job',
-      id,
-      type,
-      label,
-      stage: now,
-      done: Math.min(done, steps),
-      total: steps,
-      ...(more.name ? { name: more.name } : {}),
-      ...(more.reason ? { reason: more.reason } : {}),
-      ...(phase ? { phase } : {}),
-      ...(more.rows ? { rows: more.rows } : {}),
-      ...(more.row ? { row: more.row } : {}),
-      ...(more.outcome ? { outcome: more.outcome } : {}),
-      ...(about ? { groupIds: about.groupIds, destinations: about.destinations } : {})
-    })
+  bus().jobs.set(id, running)
+  const say = ({ row, ...news }: Partial<Job> = {}) => {
+    if (!bus().jobs.has(id)) return
+    const { name: _name, ...before } = running.now
+    const known = news.rows ?? before.rows
+    const rows = row ? mergeRow(known, row) : known
+    const counted =
+      rows.length > 0 ? { done: rows.filter(hasEnded).length, total: rows.length } : {}
+    const now = { ...before, ...news, ...counted, rows }
+    running.now = now
+    const over = now.stage === 'done' || now.stage === 'failed'
+    const transfer = over && record && transferOf(record, now)
+    if (transfer) void recordTransfer(transfer, record.outputDir).catch(() => undefined)
+    if (over) {
+      bus().jobs.delete(id)
+      end()
+    }
+    tell({ ...now, row, rows: news.rows })
   }
-  say('working')
+  say(rows.length > 0 ? { rows: rows.map(listed) } : {})
   return {
     id,
-    widen: (more: { groupIds: string[]; destinations: string[] }) => {
-      about = {
-        groupIds: [...new Set([...(about?.groupIds ?? []), ...more.groupIds])],
-        destinations: [...new Set([...(about?.destinations ?? []), ...more.destinations])]
-      }
-      say(stage)
-    },
-    checking: (name?: string) => say('checking', { name }),
-    phase: (phase: string, name?: string) => say(stage, { phase, name }),
-    working: (name?: string) => say('working', { name }),
+    signal: stop.signal,
+    rowsNow: () => running.now.rows,
+    widen: (groupIds: string[]) =>
+      say({ groupIds: [...new Set([...(running.now.groupIds ?? []), ...groupIds])] }),
+    checking: (name?: string) => say({ stage: 'checking', name }),
+    phase: (phase: string, name?: string) => say({ phase, name }),
+    working: (name?: string) => say({ stage: 'working', name }),
     step: () => {
-      done++
+      running.now.done++
     },
-    at: (steps_done: number) => {
-      done = steps_done
+    counted: (done: number, total: number) => {
+      Object.assign(running.now, { done, total })
     },
-    expect: (more: number) => {
-      steps = more
-    },
-    rows: (all: Array<Pick<JobRow, 'key' | 'name' | 'size'> & Partial<JobRow>>) =>
-      say(stage, { rows: all.map((one) => ({ at: 'later' as const, ...one })) }),
+    rows: (all: Listed[]) => say({ rows: all.map(listed) }),
     row: (patch: JobRowPatch) => {
-      if (patch.part !== undefined && patch.at === 'now' && !patch.phase) {
-        const last = told.get(patch.key) ?? -1
-        if (patch.part < 1 && last >= 0 && patch.part < last + STEP / 100) return
-        told.set(patch.key, patch.part)
+      if (patch.part !== undefined && patch.at === 'now') {
+        const { key, part, phase } = patch
+        const at = Date.now()
+        const last = said.get(key)
+        if (last && last.phase === phase && at - last.at < SOON_MS)
+          if (part < 1 && part < last.part + STEP / 100) return
+        said.set(key, { at, part, phase })
       }
-      say(stage, { row: patch })
+      say({ row: patch })
     },
-    finish: (ended?: { outcome?: z.infer<typeof jobOutcomeSchema>; reason?: string }) => {
-      done = steps
-      say('done', ended)
-    },
-    fail: (reason: string, outcome?: z.infer<typeof jobOutcomeSchema>) =>
-      say('failed', {
+    finish: (ended?: { outcome?: JobOutcome; reason?: string }) => say({ ...ended, stage: 'done' }),
+    fail: (reason: string, outcome?: JobOutcome) =>
+      say({
+        stage: 'failed',
         reason,
-        ...(outcome ? { outcome } : {}),
-        rows: known.map((row) => (row.at === 'now' ? { ...row, at: 'failed' as const } : row))
+        outcome,
+        rows: running.now.rows.map((row) =>
+          row.at === 'now' ? { ...row, at: 'failed' as const } : row
+        )
       })
   }
 }
 
+type RunningJob = ReturnType<typeof job>
+
 const inJob = async <T>(
   start: Parameters<typeof job>[0],
-  work: (running: ReturnType<typeof job>) => Promise<T>
+  work: (running: RunningJob) => Promise<T>
 ) => {
   const running = job(start)
   try {
-    const result = await work(running)
+    const result = await stoppable().run(running.signal, () => work(running))
     running.finish()
     return result
   } catch (e) {
-    running.fail(e instanceof Error ? e.message : String(e))
+    if (running.signal.aborted) running.finish({ outcome: STOPPED })
+    else running.fail(messageOf(e))
     throw e
   }
 }
 
-export { following, inJob, job, liveEventSchema, mergeRow, publish, subscribe, workUnderWay }
-export type { JobRow, LiveEvent }
+export {
+  inJob,
+  job,
+  jobsUnderWay,
+  lastSaid,
+  liveEventSchema,
+  mergeRow,
+  publish,
+  STOPPED,
+  stopJobs,
+  subscribe,
+  whenEnded
+}
+export type { Job, JobRow, LiveEvent, RunningJob }

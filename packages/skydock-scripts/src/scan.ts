@@ -1,372 +1,199 @@
-import * as fs from 'node:fs'
+import { mkdir, readFile, stat } from 'node:fs/promises'
 import * as path from 'node:path'
-import { getManifestPath, getOutputDir, isCliModule, mapWithLimit, sortFilesByMtime } from './utils'
+import { z } from 'zod'
+import { getManifestPath, getOutputDir, mapWithLimit, sortFilesByMtime } from './utils'
 import { readExifMap } from './lib/exif'
-import { job } from './live'
-import { MANIFEST_VERSION, readRecordAsync, RECORD_UNREADABLE, saveManifest } from './manifest'
+import { jsonText } from './lib/json'
+import { inJob } from './live'
+import { changeBoard, MANIFEST_VERSION } from './manifest'
 import { computeFileId, originalEntry } from './fileId'
 import {
   findMediaFilesAsync,
   mtimeSeconds,
   pathExists,
   statOrNull,
-  writeJsonAtomic
+  writeJsonIfChanged
 } from './lib/fs'
-import { z } from 'zod'
-import { groupNewFiles, reclusterGroups } from './clustering'
-import { catchUp } from './catchUp'
+import { dropFiles } from './boardFiles'
+import { groupNewFiles } from './clustering'
 import type { ScanResult } from './boardAnswer'
-import type { Manifest, ManifestFile, ManifestGroup } from './types'
-
-const parseDateTime = (raw: string) => {
-  const match = raw.match(/^(\d{4}):(\d{2}):(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/)
-  return match ? `${match[1]}-${match[2]}-${match[3]} ${match[4]}:${match[5]}:${match[6]}` : null
-}
-
-const TIME_TAGS = {
-  photoTags: ['-DateTimeOriginal', '-CreateDate', '-MediaCreateDate'],
-  videoTags: [
-    '-CreateDate',
-    '-MediaCreateDate',
-    '-TrackCreateDate',
-    '-DateTimeOriginal',
-    '-ModifyDate'
-  ],
-  parse: parseDateTime
-}
+import type { Manifest, ManifestFile } from './types'
 
 const getCaptureEpoch = (tag: string | undefined, onDisk: number) => {
-  if (tag) {
-    const datePart = tag.split(' ')[0].replace(/:/g, '-')
-    const timePart = tag.split(' ')[1]
-    const epoch = Math.floor(new Date(`${datePart}T${timePart}`).getTime() / 1000)
-    if (Number.isFinite(epoch)) return epoch
-  }
-  return onDisk
+  const read = /^(\d{4}):(\d{2}):(\d{2})\s+(\d{2}:\d{2}:\d{2})/.exec(tag ?? '')
+  if (!read) return onDisk
+  const epoch = Math.floor(new Date(`${read[1]}-${read[2]}-${read[3]}T${read[4]}`).getTime() / 1000)
+  return Number.isFinite(epoch) ? epoch : onDisk
 }
 
-const diskTimes = async (paths: string[]) =>
-  new Map(
-    await mapWithLimit(paths, 16, async (filepath) => {
-      const stat = await statOrNull(filepath)
-      return [filepath, stat ? mtimeSeconds(stat) : 0] as const
-    })
-  )
+type Stamp = { size: number; at: number }
 
-const shotsKnown = new Map<string, { size: number; at: number; shot: number }>()
+const stampOf = async (where: string) => {
+  const stat = await statOrNull(where)
+  return stat && { size: stat.size, at: stat.mtimeMs }
+}
+
+const sameStamp = <T extends Stamp>(kept: T | undefined, now: Stamp | null) =>
+  kept?.size === now?.size && kept?.at === now?.at ? kept : undefined
+
+const shotsKnown = new Map<string, Stamp & { shot: number }>()
 const SHOTS_KEPT = 20_000
 
 const shotTimes = async (paths: string[]) => {
-  const stamps = await Promise.all(
-    paths.map((filepath) =>
-      fs.promises.stat(filepath).then(
-        (stat) => ({ size: stat.size, at: stat.mtimeMs }),
-        () => null
-      )
-    )
-  )
-  const found = new Map<string, number>()
-  const unread: number[] = []
-  paths.forEach((filepath, i) => {
-    const kept = shotsKnown.get(filepath)
-    const stamp = stamps[i]
-    if (kept && stamp && kept.size === stamp.size && kept.at === stamp.at)
-      found.set(filepath, kept.shot)
-    else unread.push(i)
+  const files = await mapWithLimit(paths, 16, async (where) => {
+    const stamp = await stampOf(where)
+    return { where, stamp, shot: sameStamp(shotsKnown.get(where), stamp)?.shot }
   })
-  if (unread.length > 0) {
-    const timeMap = await readExifMap(
-      unread.map((i) => paths[i]!),
-      TIME_TAGS
-    )
-    if (shotsKnown.size > SHOTS_KEPT) shotsKnown.clear()
-    for (const i of unread) {
-      const filepath = paths[i]!
-      const stamp = stamps[i]
-      const shot = getCaptureEpoch(
-        timeMap.get(filepath),
-        stamp ? mtimeSeconds({ mtimeMs: stamp.at }) : 0
-      )
-      found.set(filepath, shot)
-      if (stamp && timeMap.has(filepath)) shotsKnown.set(filepath, { ...stamp, shot })
-    }
-  }
-  return new Map(paths.map((filepath) => [filepath, found.get(filepath)!]))
+  const unread = files.flatMap(({ where, shot }) => (shot === undefined ? [where] : []))
+  const tags = unread.length > 0 ? await readExifMap(unread) : new Map<string, string>()
+  if (shotsKnown.size > SHOTS_KEPT) shotsKnown.clear()
+  return new Map(
+    files.map(({ where, stamp, shot: known }) => {
+      const onDisk = stamp ? mtimeSeconds({ mtimeMs: stamp.at }) : 0
+      const shot = known ?? getCaptureEpoch(tags.get(where), onDisk)
+      if (stamp && tags.has(where)) shotsKnown.set(where, { ...stamp, shot })
+      return [where, shot]
+    })
+  )
 }
 
 const HASH_POOL_SIZE = 4
 
-const knownIdsSchema = z.record(
-  z.string(),
-  z.object({ size: z.number(), at: z.number(), id: z.string(), shot: z.number().optional() })
+const knownIdsSchema = jsonText.pipe(
+  z.record(
+    z.string(),
+    z.object({ size: z.number(), at: z.number(), id: z.string(), shot: z.number().optional() })
+  )
 )
-type KnownIds = z.infer<typeof knownIdsSchema>
 
-const NOTHING_KNOWN: KnownIds = {}
-
-const knownIdsPath = (originalDir: string) => path.join(path.dirname(originalDir), '.ids.json')
-
-const readKnownIds = async (originalDir: string) => {
-  try {
-    return knownIdsSchema.parse(
-      JSON.parse(await fs.promises.readFile(knownIdsPath(originalDir), 'utf8'))
-    )
-  } catch {
-    return NOTHING_KNOWN
-  }
+const readIds = async (originalDir: string, paths: string[]) => {
+  if (paths.length === 0) return new Map<string, string>()
+  return inJob(
+    { type: 'scan', label: path.basename(path.dirname(originalDir)), total: paths.length },
+    async (reading) =>
+      new Map(
+        await mapWithLimit(paths, HASH_POOL_SIZE, async (where) => {
+          reading.working(path.basename(where))
+          const id = await computeFileId(where)
+          reading.step()
+          return [where, id] as const
+        })
+      )
+  )
 }
 
 const scanFiles = async (originalDir: string) => {
-  const known = await readKnownIds(originalDir)
-  const seen: KnownIds = {}
-  const files = await findMediaFilesAsync(originalDir)
-  const manifestFiles: ManifestFile[] = new Array(files.length)
-  const stats = await Promise.all(files.map((filepath) => fs.promises.stat(filepath)))
-  const unchanged = (i: number) => {
-    const before = known[files[i] ?? '']
-    const stat = stats[i]
-    return before && stat && before.size === stat.size && before.at === stat.mtimeMs ? before : null
-  }
-  const timeMap = await readExifMap(
-    files.filter((_, i) => unchanged(i)?.shot === undefined),
-    TIME_TAGS
-  )
-  const toRead = files.filter((_, i) => !unchanged(i)).length
-  const reading =
-    toRead > 0
-      ? job({ type: 'scan', label: path.basename(path.dirname(originalDir)), total: toRead })
-      : null
-  let next = 0
-  const workers = Array.from(
-    { length: Math.min(HASH_POOL_SIZE, Math.max(files.length, 1)) },
-    async () => {
-      while (next < files.length) {
-        const i = next
-        next++
-        const filepath = files[i]
-        const stat = stats[i]
-        if (!filepath || !stat) continue
-        const before = unchanged(i)
-        if (!before) reading?.working(path.basename(filepath))
-        const id = before ? before.id : await computeFileId(filepath)
-        if (!before) reading?.step()
-        const shot = before?.shot ?? getCaptureEpoch(timeMap.get(filepath), mtimeSeconds(stat))
-        seen[filepath] = { size: stat.size, at: stat.mtimeMs, id, shot }
-        manifestFiles[i] = originalEntry({ path: filepath, id, mtime: shot, size: stat.size })
-      }
-    }
-  )
-  try {
-    await Promise.all(workers)
-  } catch (e) {
-    reading?.fail(e instanceof Error ? e.message : String(e))
-    throw e
-  }
-  reading?.finish()
-  try {
-    await writeJsonAtomic(knownIdsPath(originalDir), seen)
-  } catch {}
-
-  return sortFilesByMtime(manifestFiles)
-}
-
-const createFreshManifest = (files: ManifestFile[], createdAt: string) => {
-  const manifest: Manifest = { version: MANIFEST_VERSION, createdAt, files, groups: [] }
-
-  reclusterGroups(manifest)
-  return manifest
-}
-
-const mergeManifests = async (existing: Manifest, diskFiles: ManifestFile[]) => {
-  const existingByPath = new Map(existing.files.map((f) => [f.path, f]))
-  const diskByPath = new Map(diskFiles.map((f) => [f.path, f]))
-  const diskPathsById = new Map<string, string[]>()
-  for (const f of diskFiles) {
-    if (!f.id) continue
-    const list = diskPathsById.get(f.id) ?? []
-    list.push(f.path)
-    diskPathsById.set(f.id, list)
-  }
-  const existingPathsById = new Map<string, string[]>()
-  for (const f of existing.files) {
-    if (!f.id) continue
-    const list = existingPathsById.get(f.id) ?? []
-    list.push(f.path)
-    existingPathsById.set(f.id, list)
-  }
-
-  const claimedDiskPaths = new Set<string>()
-  const returnedIds = new Set<string>()
-  const keptFiles: ManifestFile[] = []
-  let removed = 0
-  let moved = 0
-  const here = ({ freed: _freed, ...rest }: ManifestFile) => rest
-  const kept = (f: ManifestFile, disk: ManifestFile) => ({
-    ...here(f),
-    ...disk,
-    ...(disk.id === f.id ? { mtime: f.mtime } : {})
+  const idsPath = path.join(path.dirname(originalDir), '.ids.json')
+  const known = knownIdsSchema.safeParse(await readFile(idsPath, 'utf-8').catch(() => '')).data
+  const files = await mapWithLimit(await findMediaFilesAsync(originalDir), 16, async (where) => {
+    const { size, mtimeMs: at } = await stat(where)
+    return { where, size, at, kept: sameStamp(known?.[where], { size, at }) }
   })
-  for (const f of existing.files) {
-    if (f.copyOf) continue
-    const disk = diskByPath.get(f.path)
-    if (disk) {
-      if (f.freed && f.id) returnedIds.add(f.id)
-      keptFiles.push(kept(f, disk))
-      continue
-    }
-    if (f.freed) {
-      const back = ((f.id && diskPathsById.get(f.id)) || []).filter(
-        (p) => !existingByPath.has(p) && !claimedDiskPaths.has(p)
-      )
-      const returned = back.length === 1 ? diskByPath.get(back[0]!) : undefined
-      if (!returned) {
-        keptFiles.push(f)
-        continue
-      }
-      claimedDiskPaths.add(returned.path)
-      if (f.id) returnedIds.add(f.id)
-      keptFiles.push(kept(f, returned))
-      continue
-    }
-    const candidates = (f.id && diskPathsById.get(f.id)) || []
-    const fresh = candidates.filter((p) => !existingByPath.has(p) && !claimedDiskPaths.has(p))
-    const siblings = (f.id && existingPathsById.get(f.id)) || []
-    const freshPath = fresh.length === 1 && siblings.length === 1 ? fresh[0] : undefined
-    const movedDisk = freshPath ? diskByPath.get(freshPath) : undefined
-    if (freshPath && movedDisk) {
-      claimedDiskPaths.add(freshPath)
-      keptFiles.push(kept(f, movedDisk))
-      moved++
-      continue
-    }
-    if (await pathExists(f.path)) {
-      keptFiles.push(f)
-      continue
-    }
-    removed++
-  }
-  for (const copy of existing.files) {
-    if (!copy.copyOf) continue
-    const original = keptFiles.find((k) => !k.copyOf && k.id === copy.copyOf)
-    if (original)
-      keptFiles.push({
-        ...(diskByPath.has(original.path) ? here(copy) : copy),
-        path: original.path,
-        filename: original.filename,
-        size: original.size
-      })
-    else removed++
-  }
-  const addedFiles = diskFiles.filter(
-    (f) => !existingByPath.has(f.path) && !claimedDiskPaths.has(f.path)
+  const missing = (what: 'id' | 'shot') =>
+    files.flatMap(({ where, kept }) => (kept?.[what] === undefined ? [where] : []))
+  const shots = await shotTimes(missing('shot'))
+  const ids = await readIds(originalDir, missing('id'))
+  const read = files.map(({ where, size, at, kept }) => ({
+    where,
+    size,
+    at,
+    id: kept?.id ?? ids.get(where)!,
+    shot: kept?.shot ?? shots.get(where)!
+  }))
+  const seen = Object.fromEntries(read.map(({ where, ...entry }) => [where, entry]))
+  await writeJsonIfChanged(idsPath, seen).catch(() => undefined)
+  return sortFilesByMtime(
+    read.map(({ where, size, id, shot }) => originalEntry({ path: where, id, mtime: shot, size }))
   )
+}
 
-  if (removed === 0 && addedFiles.length === 0 && moved === 0 && returnedIds.size === 0) {
-    return { manifest: existing, added: 0, removed: 0, moved: 0 }
-  }
+const emptyBoard = (): Manifest => ({
+  version: MANIFEST_VERSION,
+  files: [],
+  groups: []
+})
 
-  const updatedFiles = [...keptFiles, ...addedFiles]
-  const keptIds = new Set<string>()
-  for (const f of updatedFiles) if (f.id) keptIds.add(f.id)
-  const keptPaths = new Set(updatedFiles.map((f) => f.path))
+const pathsById = (files: ManifestFile[]) => {
+  const paths = new Map<string, string[]>()
+  for (const { id, path: where } of files) paths.set(id, [...(paths.get(id) ?? []), where])
+  return paths
+}
 
-  const keptGroups: ManifestGroup[] = []
-  for (const group of existing.groups) {
-    const filteredFiles = group.files.filter((f) =>
-      f.id ? keptIds.has(f.id) : keptPaths.has(f.path)
+const mergeFound = async (board: Manifest, found: ManifestFile[]) => {
+  const changes = { added: 0, changed: 0, moved: 0, removed: 0, returned: 0 }
+  const originals = board.files.filter((f) => !f.copyOf)
+  const byId = new Map(originals.map((f) => [f.id, f]))
+  const known = new Set(board.files.map((f) => f.path))
+  const onDisk = new Map(found.map((f) => [f.path, f]))
+  const diskPaths = pathsById(found)
+  const knownPaths = pathsById(originals)
+  const claimed = new Set<string>()
+  const back = new Set<ManifestFile>()
+  const gone = new Set<string>()
+
+  const newlyAt = ({ id, freed }: ManifestFile) => {
+    const [only, ...others] = (diskPaths.get(id) ?? []).filter(
+      (where) => !known.has(where) && !claimed.has(where)
     )
-    if (filteredFiles.length > 0) {
-      const returned = group.freed && filteredFiles.some((f) => f.id && returnedIds.has(f.id))
-      const { freed: _gone, ...rest } = group
-      keptGroups.push(
-        returned ? { ...rest, files: filteredFiles } : { ...group, files: filteredFiles }
-      )
-    }
+    const alone = freed || knownPaths.get(id)?.length === 1
+    return only && others.length === 0 && alone ? onDisk.get(only) : undefined
   }
 
-  const merged: Manifest = {
-    ...existing,
-    files: updatedFiles,
-    groups: keptGroups
+  for (const file of originals) {
+    const same = onDisk.get(file.path)
+    const disk = same ?? newlyAt(file)
+    if (disk) {
+      claimed.add(disk.path)
+      if (file.freed) back.add(file)
+      else if (!same) changes.moved++
+      else if (disk.id !== file.id) changes.changed++
+      const mtime = disk.id === file.id ? file.mtime : disk.mtime
+      Object.assign(file, disk, { mtime, freed: undefined })
+    } else if (!file.freed && !(await pathExists(file.path))) gone.add(file.id)
+  }
+  for (const copy of board.files) {
+    if (!copy.copyOf) continue
+    const original = byId.get(copy.copyOf)
+    if (original && !gone.has(original.id)) {
+      const { path: where, filename, size, id } = original
+      const freed = onDisk.has(where) ? undefined : copy.freed
+      Object.assign(copy, { path: where, filename, size, copyOf: id, freed })
+    } else if (!copy.freed) gone.add(copy.id)
   }
 
-  groupNewFiles(merged, addedFiles)
-
-  return { manifest: merged, added: addedFiles.length, removed, moved, returned: returnedIds.size }
+  dropFiles(board, gone)
+  for (const group of board.groups)
+    if (group.files.some((f) => back.has(f))) group.freed = undefined
+  const added = found.filter((f) => !known.has(f.path) && !claimed.has(f.path))
+  board.files.push(...added)
+  groupNewFiles(board, added)
+  return { ...changes, added: added.length, removed: gone.size, returned: back.size }
 }
 
 const scanMedia = async (options?: { outputDir?: string }) => {
   const outputDir = options?.outputDir || getOutputDir()
   const originalDir = path.join(outputDir, 'original_files')
-  const manifestPath = getManifestPath(outputDir)
+  await mkdir(originalDir, { recursive: true })
 
-  await fs.promises.mkdir(originalDir, { recursive: true })
-
-  const diskFiles = await scanFiles(originalDir)
-
-  const { manifest: existing, unreadable } = await readRecordAsync(manifestPath)
-  if (unreadable) throw new Error(RECORD_UNREADABLE)
-
-  if (!existing) {
-    const createdAt = new Date().toISOString()
-    const manifest = createFreshManifest(diskFiles, createdAt)
-    await saveManifest(manifestPath, manifest)
-
-    if (diskFiles.length === 0) {
-      console.log('[Scan] Nothing in original_files yet. Copy a camera off, then scan again.')
-      return { added: 0, removed: 0, moved: 0, unchanged: true, fileCount: 0, groupCount: 0 }
-    }
-
-    console.log(`[Scan] Found ${diskFiles.length} file(s) in ${manifest.groups.length} group(s).`)
-    console.log(`[Scan] Manifest: ${manifestPath}`)
-    return {
-      added: diskFiles.length,
-      removed: 0,
-      moved: 0,
-      unchanged: false,
-      fileCount: diskFiles.length,
-      groupCount: manifest.groups.length
-    }
-  }
-
-  const { manifest, added, removed, moved, returned } = await mergeManifests(existing, diskFiles)
-
-  if (added === 0 && removed === 0 && moved === 0 && returned === 0) {
-    console.log(`[Scan] No changes. ${existing.files.length} file(s) in manifest.`)
-    return {
-      added: 0,
-      removed: 0,
-      moved: 0,
-      unchanged: true,
-      fileCount: existing.files.length,
-      groupCount: existing.groups.length
-    }
-  }
-
-  console.log(
-    `[Scan] Merging: +${added} new, -${removed} removed, ~${moved} moved, ${returned} back, ${existing.files.length} existing.`
+  const found = await scanFiles(originalDir)
+  const { board, answer } = await changeBoard(
+    getManifestPath(outputDir),
+    (manifest) => mergeFound(manifest, found),
+    emptyBoard
   )
-  await saveManifest(manifestPath, manifest)
-
+  const { added, changed, moved, removed, returned } = answer
+  const unchanged = Object.values(answer).every((count) => count === 0)
+  const fileCount = board.files.length
+  const groupCount = board.groups.length
   console.log(
-    `[Scan] Manifest: ${manifest.files.length} file(s) in ${manifest.groups.length} group(s).`
+    fileCount === 0
+      ? '[Scan] Nothing in original_files yet. Copy a camera off, then scan again.'
+      : unchanged
+        ? `[Scan] No changes. ${fileCount} file(s) in manifest.`
+        : `[Scan] +${added} new, -${removed} removed, ~${moved} moved, ${changed} changed, ${returned} back: ${fileCount} file(s) in ${groupCount} group(s).`
   )
-  console.log(`[Scan] Manifest: ${manifestPath}`)
-  return {
-    added,
-    removed,
-    moved,
-    unchanged: false,
-    fileCount: manifest.files.length,
-    groupCount: manifest.groups.length
-  }
+  return { added, removed, moved, unchanged, fileCount, groupCount }
 }
 
-if (isCliModule('scan')) {
-  scanMedia()
-    .then(() => catchUp())
-    .catch(console.error)
-}
-
-export { diskTimes, shotTimes, scanMedia }
+export { shotTimes, scanMedia }
 export type { ScanResult }

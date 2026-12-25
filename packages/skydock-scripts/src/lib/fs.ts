@@ -10,6 +10,7 @@ import {
   mkdir,
   open,
   readdir,
+  readFile,
   rename,
   rm,
   rmdir,
@@ -32,6 +33,9 @@ const pathExists = (where: string) =>
   )
 
 const statOrNull = (where: string) => stat(where).catch(() => null)
+
+const isUnder = (file: string, dir: string) =>
+  path.resolve(file).startsWith(`${path.resolve(dir)}${path.sep}`)
 
 const incomingPartial = async (outputDir: string, filename: string) => {
   const incoming = path.join(outputDir, '.incoming')
@@ -138,12 +142,12 @@ const openToHost = async (dir: string, like: string) => {
   await walk(dir)
 }
 
-const writeJsonAtomic = async (target: string, value: unknown) => {
+const writeTextAtomic = async (target: string, text: string, mode?: number) => {
   const tmp = `${target}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`
   try {
-    const handle = await open(tmp, 'w')
+    const handle = await open(tmp, 'w', mode)
     try {
-      await handle.writeFile(JSON.stringify(value, null, 2))
+      await handle.writeFile(text)
       await handle.sync()
     } finally {
       await handle.close()
@@ -153,6 +157,17 @@ const writeJsonAtomic = async (target: string, value: unknown) => {
     await rm(tmp, { force: true })
     throw e
   }
+}
+
+const asJson = (value: unknown) => JSON.stringify(value, null, 2)
+
+const writeJsonAtomic = (target: string, value: unknown, mode?: number) =>
+  writeTextAtomic(target, asJson(value), mode)
+
+const writeJsonIfChanged = async (target: string, value: unknown) => {
+  const text = asJson(value)
+  if ((await readFile(target, 'utf-8').catch(() => null)) !== text)
+    await writeTextAtomic(target, text)
 }
 
 const moveFile = async (
@@ -198,6 +213,7 @@ export {
   findMediaFilesAsync,
   hashFile,
   incomingPartial,
+  isUnder,
   moveFile,
   mtimeSeconds,
   openToHost,
@@ -207,5 +223,6 @@ export {
   saveUploadedFiles,
   statOrNull,
   walkFiles,
-  writeJsonAtomic
+  writeJsonAtomic,
+  writeJsonIfChanged
 }

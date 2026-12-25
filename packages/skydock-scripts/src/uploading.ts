@@ -1,4 +1,6 @@
-import { stoppable } from './tools'
+import { inJob, jobsUnderWay, stopJobs, whenEnded } from './live'
+import type { Job, RunningJob } from './live'
+import { isStopped } from './tools'
 
 class UploadCancelled extends Error {
   override name = 'AbortError'
@@ -9,71 +11,50 @@ class UploadCancelled extends Error {
   }
 }
 
-type Upload = {
-  key: string
-  label: string
-  groupIds: string[]
-  done: Promise<unknown>
-  stop: AbortController
-}
+const isUpload = ({ type }: Job) => type === 'upload'
 
-declare global {
-  var skydockUpload: Upload | undefined
-}
+const uploadingNow = () => jobsUnderWay('upload')[0] ?? null
 
-const uploadingNow = () => {
-  const upload = globalThis.skydockUpload
-  return upload ? { key: upload.key, label: upload.label, groupIds: upload.groupIds } : null
-}
+const whenUploaded = () => whenEnded(isUpload)
 
-const whenUploaded = async () => {
-  await globalThis.skydockUpload?.done.catch(() => undefined)
-}
-
-const cancelUploading = () => {
-  const upload = globalThis.skydockUpload
-  if (!upload) return false
-  upload.stop.abort()
-  return true
-}
-
-const stopSignal = () => stoppable().getStore()
+const cancelUploading = () => stopJobs(isUpload)
 
 const stopIfUploadCancelled = () => {
-  if (stopSignal()?.aborted) throw new UploadCancelled()
+  if (isStopped()) throw new UploadCancelled()
 }
 
-const pastCancelling = <T>(work: () => Promise<T>) => stoppable().exit(work)
-
 const runUpload = async <T>(
-  { key, label, groupIds = [] }: { key: string; label: string; groupIds?: string[] },
-  work: () => Promise<T>
+  {
+    label,
+    groupIds = [],
+    destinations = [],
+    outputDir
+  }: { label: string; groupIds?: string[]; destinations?: string[]; outputDir?: string },
+  work: (sending: RunningJob) => Promise<T>
 ) => {
-  const going = globalThis.skydockUpload
+  const going = uploadingNow()
   if (going) throw new Error(`Already uploading ${going.label} — wait for it, or cancel it, first.`)
-  const job: Upload = { key, label, groupIds, done: Promise.resolve(), stop: new AbortController() }
-  const done = stoppable().run(job.stop.signal, async () => {
-    try {
-      return await work()
-    } catch (e) {
-      throw job.stop.signal.aborted ? new UploadCancelled() : e
+  return inJob(
+    {
+      type: 'upload',
+      label,
+      record: { kind: 'upload', outputDir },
+      scope: { groupIds, destinations }
+    },
+    async (sending) => {
+      try {
+        return await work(sending)
+      } catch (e) {
+        throw sending.signal.aborted ? new UploadCancelled() : e
+      }
     }
-  })
-  job.done = done
-  globalThis.skydockUpload = job
-  try {
-    return await done
-  } finally {
-    if (globalThis.skydockUpload === job) globalThis.skydockUpload = undefined
-  }
+  )
 }
 
 export {
   cancelUploading,
-  pastCancelling,
   runUpload,
   stopIfUploadCancelled,
-  stopSignal,
   UploadCancelled,
   uploadingNow,
   whenUploaded

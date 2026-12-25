@@ -27,7 +27,7 @@ const clip = (name: string, at: number): ManifestFile => {
   const proxy = path.join(outputDir, 'proxies', `${name}.mp4`)
   fs.mkdirSync(path.dirname(proxy), { recursive: true })
   fs.writeFileSync(proxy, Buffer.from('proxy'))
-  return { path: source, size: 32, mtime: at, filename: name, id: name, proxy }
+  return { path: source, size: 32, mtime: at, filename: name, id: name }
 }
 
 const prepare = async (files: ManifestFile[], group?: Partial<ManifestGroup>) => {
@@ -42,7 +42,6 @@ const prepare = async (files: ManifestFile[], group?: Partial<ManifestGroup>) =>
   }
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-08',
     files,
     groups: [full],
     destinations: [{ name: 'Passengers' }, { name: 'Yverdon' }]

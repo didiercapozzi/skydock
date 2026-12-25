@@ -8,7 +8,7 @@ import {
   connectStorage,
   details,
   folders,
-  openPlace,
+  openFresh,
   openSion,
   preview,
   showDetails,
@@ -31,21 +31,10 @@ const showTransfers = async () => {
   await transfers().waitFor()
 }
 
-describe('the small copies of the clips', () => {
-  test('are made in view in a window of their own, which goes when every clip has its copy', async () => {
-    await open()
-    const window = j.page.getByRole('complementary', { name: 'Making small copies' })
-    await window.waitFor()
-    expect(await window.innerText()).toMatch(/\d+ of 8 clips made/)
-    await window.getByRole('progressbar').first().waitFor()
-    await window.waitFor({ state: 'detached', timeout: 60_000 })
-    await quiet()
-  })
-})
-
 describe('everything with a bar is in transfers too', () => {
   test('lists an upload going now at the head of the transfers, with a window of its own in the corner', async () => {
     const storage = fake.get()
+    await open()
     await openSion(j.page)
     await see('3 files are ready to upload')
     await connectStorage(j.page, storage)
@@ -60,7 +49,7 @@ describe('everything with a bar is in transfers too', () => {
     await going.getByText('Uploading Sion').waitFor()
     await going.getByRole('progressbar').waitFor()
 
-    await openPlace(j.page, /Fresh files/)
+    await openFresh(j.page)
     await corner.waitFor()
     await going.getByText('Uploading Sion').waitFor()
     await corner.waitFor({ state: 'detached', timeout: 120_000 })
@@ -155,7 +144,7 @@ describe('share links', () => {
   test('makes the folder’s link on asking, shows it with Copy link, and takes it away leaving the folder and its files', async () => {
     const storage = fake.get()
     await j.context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    await openPlace(j.page, /Fresh files/)
+    await openFresh(j.page)
     await openSion(j.page)
     await showDetails(j.page)
     const panel = details(j.page)
@@ -188,7 +177,7 @@ describe('a link of its own for one file', () => {
 
   test('is made from the row, shown there by a mark that copies it, and taken away from the same place', async () => {
     const storage = fake.get()
-    await openPlace(j.page, /Fresh files/)
+    await openFresh(j.page)
     await openSion(j.page)
     await j.page.getByRole('button', { name: 'On the storage', exact: true }).click()
     await row().waitFor()
@@ -251,7 +240,7 @@ describe('a link of its own for one file', () => {
 
 describe('uploaded is the end of editing', () => {
   test('shows a lock with the reason in the preview of a file that is up there, and no way to trim, frame or turn it', async () => {
-    await openPlace(j.page, /Fresh files/)
+    await openFresh(j.page)
     await openSion(j.page)
     await j.page.getByRole('button', { name: 'Local', exact: true }).click()
     await j.page.getByRole('button', { name: /Saturday 5 September 2026/ }).click()
@@ -289,7 +278,7 @@ describe('noticing deletions', () => {
   })
 
   test('stops counting a file the storage no longer holds when a place is opened, leaving the local file', async () => {
-    await openPlace(j.page, /Fresh files/)
+    await openFresh(j.page)
     await openSion(j.page)
     await see('2 of 3 on the storage')
     await quiet()
@@ -315,12 +304,12 @@ describe('noticing deletions', () => {
 })
 
 describe('being listed can take a claim away, never grant one', () => {
-  test('demotes nothing when the storage cannot be reached: what the record says went up still reads as up', async () => {
+  test('demotes nothing when the storage cannot be reached: what was last proved to be up still reads as up', async () => {
     await fake.get().admin.unreachable(true)
     await open()
     await openSion(j.page)
-    await see('3 of 3 on the storage')
-    await see('Everything is on the storage')
+    await see('1 of 3 on the storage')
+    await see('2 files are ready to upload')
     expect(fs.readdirSync(sion()).sort()).toEqual(FILES.filter((name) => name.endsWith('000.mp4')))
     await fake.get().admin.unreachable(false)
     await quiet()
@@ -359,7 +348,6 @@ describe('never held', () => {
     await j.page.getByText('Checking the storage…').waitFor()
     await folders(j.page).getByRole('link', { name: /Sion/ }).waitFor()
     await openSion(j.page)
-    await j.page.getByRole('button', { name: /Saturday 5 September 2026/ }).click()
     await j.page.getByText('sion_20260905_100000.mp4').first().waitFor()
     expect(Date.now() - began, 'the board waited for the storage').toBeLessThan(10_000)
     await storage.admin.latency(0)
@@ -370,7 +358,7 @@ describe('never held', () => {
     await fake.get().admin.latency(60_000)
     await open()
     await j.page.getByText('Checking the storage…').waitFor({ state: 'detached', timeout: 20_000 })
-    await j.page.getByRole('button', { name: 'Connect the storage' }).waitFor()
+    await j.page.getByRole('button', { name: 'Connect the storage', exact: true }).waitFor()
     await fake.get().admin.latency(0)
     await quiet()
   })

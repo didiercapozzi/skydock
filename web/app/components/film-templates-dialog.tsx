@@ -1,13 +1,19 @@
 import { plural, t } from '@lingui/core/macro'
-import { filmTemplatesAnswerSchema } from '@skydock/scripts/client'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { z } from 'zod'
 import { filmTemplateHref } from '../helpers/places'
-import { useLoaded } from '../hooks/useLoaded'
-import { Go, Mini } from './buttons'
-import { askFilmTemplates, MissingMusic, NameForm, summaryOf } from './film-template-modals'
+import { routingEngine } from '../helpers/routing'
+import { Go, Mini, MINI } from './buttons'
+import {
+  askFilmTemplates,
+  MissingMusic,
+  NameForm,
+  summaryOf,
+  useFilmTemplates
+} from './film-template-modals'
 import { ERROR, Modal, Spacer } from './modal'
+import { PickFiles } from './pick-files'
 
 const DeleteAsk = ({
   name,
@@ -17,36 +23,56 @@ const DeleteAsk = ({
   name: string
   onDelete: () => void
   onKeep: () => void
-}) => {
-  const keep = useRef<HTMLSpanElement>(null)
-  useEffect(() => keep.current?.querySelector('button')?.focus(), [])
-  return (
-    <div className='flex flex-col gap-2'>
-      <p className='m-0 text-body font-semibold text-ink'>{t`Delete this film template?`}</p>
-      <p className='m-0 text-body text-ink-2'>
-        {t`${name} goes. Films already made with it stay as they are.`}
-      </p>
-      <span className='flex gap-1.5'>
-        <Go onClick={onDelete}>{t`Delete it`}</Go>
-        <span ref={keep}>
-          <Mini onClick={onKeep}>{t`Keep it`}</Mini>
-        </span>
-      </span>
-    </div>
-  )
-}
+}) => (
+  <div className='flex flex-col gap-2'>
+    <p className='m-0 text-body font-semibold text-ink'>{t`Delete this film template?`}</p>
+    <p className='m-0 text-body text-ink-2'>
+      {t`${name} goes. Films already made with it stay as they are.`}
+    </p>
+    <span className='flex gap-1.5'>
+      <Go onClick={onDelete}>{t`Delete it`}</Go>
+      <Mini
+        autoFocus
+        onClick={onKeep}>
+        {t`Keep it`}
+      </Mini>
+    </span>
+  </div>
+)
 
-type Doing = { kind: 'rename' | 'delete'; name: string }
+type Doing = { kind: 'rename' | 'delete'; name: string } | { kind: 'create' } | null
+type Outcome = { refused: string } | { said: string } | null
 
 const importedSchema = z.object({
-  ok: z.boolean(),
-  error: z.string().optional(),
-  name: z.string().default(''),
-  renamed: z.boolean().default(false),
-  added: z.number().default(0),
-  kept: z.array(z.string()).default([]),
-  missing: z.array(z.string()).default([])
+  ok: z.literal(true),
+  name: z.string(),
+  renamed: z.boolean(),
+  added: z.number(),
+  kept: z.array(z.string()),
+  missing: z.array(z.string())
 })
+const answerSchema = z.discriminatedUnion('ok', [
+  importedSchema,
+  z.object({ ok: z.literal(false), error: z.string() })
+])
+
+const whatCame = ({ name, renamed, added, kept, missing }: z.infer<typeof importedSchema>) => {
+  const left = kept.join(', ')
+  const absent = missing.join(', ')
+  return [
+    t`Imported ${name}.`,
+    added > 0 &&
+      plural(added, {
+        one: '# picture or piece of music brought in.',
+        other: '# pictures and pieces of music brought in.'
+      }),
+    renamed && t`A film template of that name was already here, so it is kept as ${name}.`,
+    left && t`Left as they were, since other files of the same names are already here: ${left}.`,
+    absent && t`Not in the zip: ${absent}.`
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
 
 const exportIt = (name: string) => {
   const link = document.createElement('a')
@@ -57,68 +83,38 @@ const exportIt = (name: string) => {
 
 const FilmTemplatesDialog = ({ onClose }: { onClose: () => void }) => {
   const navigate = useNavigate()
-  const [again, setAgain] = useState(0)
-  const [doing, setDoing] = useState<Doing | null>(null)
-  const [adding, setAdding] = useState(false)
-  const [refused, setRefused] = useState<string | null>(null)
-  const [said, setSaid] = useState<string[]>([])
-  const picker = useRef<HTMLInputElement>(null)
-  const { data, problem } = useLoaded('/api/film-templates', filmTemplatesAnswerSchema, {
-    failed: t`The film templates could not be read.`,
-    deps: [again]
-  })
+  const [doing, setDoing] = useState<Doing>(null)
+  const [outcome, setOutcome] = useState<Outcome>(null)
+  const { data, problem, again } = useFilmTemplates()
 
   const ask = async (call: Parameters<typeof askFilmTemplates>[0]) => {
-    const answer = await askFilmTemplates(call)
-    setRefused(answer.said)
-    if (answer.said === null) {
-      setDoing(null)
-      setAdding(false)
-      setAgain((n) => n + 1)
-    }
-    return answer
+    const { said, name } = await askFilmTemplates(call)
+    setOutcome(said === null ? null : { refused: said })
+    if (said !== null) return null
+    setDoing(null)
+    again()
+    return name
   }
 
-  const importIt = async (file: File) => {
-    setRefused(null)
-    setSaid([])
+  const importIt = async ([file]: File[]) => {
+    if (!file) return
+    setOutcome(null)
     const body = new FormData()
     body.append('file', file)
-    const answer = await fetch('/api/film-template-import', { method: 'POST', body })
-      .then((res) => res.json())
-      .then((json) => importedSchema.safeParse(json))
+    const answer = await routingEngine
+      .upload({ url: '/api/film-template-import', body })
       .catch(() => null)
-    if (!answer?.success || !answer.data.ok) {
-      setRefused(
-        (answer?.success && answer.data.error) || t`That film template could not be imported.`
-      )
-      return
-    }
-    const { name, renamed, added, kept, missing } = answer.data
-    const left = kept.join(', ')
-    const absent = missing.join(', ')
-    setSaid([
-      t`Imported ${name}.`,
-      ...(added > 0
-        ? [
-            plural(added, {
-              one: '# picture or piece of music brought in.',
-              other: '# pictures and pieces of music brought in.'
-            })
-          ]
-        : []),
-      ...(renamed
-        ? [t`A film template of that name was already here, so it is kept as ${name}.`]
-        : []),
-      ...(kept.length > 0
-        ? [t`Left as they were, since other files of the same names are already here: ${left}.`]
-        : []),
-      ...(missing.length > 0 ? [t`Not in the zip: ${absent}.`] : [])
-    ])
-    setAgain((n) => n + 1)
+    const { data: made } = answerSchema.safeParse(answer)
+    if (!made?.ok)
+      return setOutcome({
+        refused: made?.error ?? t`That film template could not be imported.`
+      })
+    setOutcome({ said: whatCame(made) })
+    again()
   }
 
   const templates = data?.templates ?? []
+  const asking = doing?.kind === 'create' ? null : doing
 
   return (
     <Modal
@@ -150,7 +146,7 @@ const FilmTemplatesDialog = ({ onClose }: { onClose: () => void }) => {
               <b className='text-body font-semibold text-ink'>{name}</b>
               <span className='text-small text-ink-3'>{summaryOf(template)}</span>
               <Spacer />
-              {!doing && (
+              {!asking && (
                 <>
                   <Mini
                     label={t`Edit ${name}`}
@@ -182,7 +178,7 @@ const FilmTemplatesDialog = ({ onClose }: { onClose: () => void }) => {
               )}
             </span>
             <MissingMusic names={missing} />
-            {doing?.name === name && doing.kind === 'rename' && (
+            {asking?.name === name && asking.kind === 'rename' && (
               <NameForm
                 initial={name}
                 submitLabel={() => t`Rename`}
@@ -192,7 +188,7 @@ const FilmTemplatesDialog = ({ onClose }: { onClose: () => void }) => {
                 onCancel={() => setDoing(null)}
               />
             )}
-            {doing?.name === name && doing.kind === 'delete' && (
+            {asking?.name === name && asking.kind === 'delete' && (
               <DeleteAsk
                 name={name}
                 onDelete={() => void ask({ intent: 'delete', name })}
@@ -210,7 +206,7 @@ const FilmTemplatesDialog = ({ onClose }: { onClose: () => void }) => {
             <b className='text-body font-semibold text-ink'>{name}</b>
             <span className='text-small text-ink-3'>{t`This file cannot be read as a film template.`}</span>
             <Spacer />
-            {!doing && (
+            {!asking && (
               <Mini
                 label={t`Delete ${name}`}
                 onClick={() => setDoing({ kind: 'delete', name })}>
@@ -218,7 +214,7 @@ const FilmTemplatesDialog = ({ onClose }: { onClose: () => void }) => {
               </Mini>
             )}
           </span>
-          {doing?.name === name && (
+          {asking?.name === name && (
             <DeleteAsk
               name={name}
               onDelete={() => void ask({ intent: 'delete', name })}
@@ -227,50 +223,41 @@ const FilmTemplatesDialog = ({ onClose }: { onClose: () => void }) => {
           )}
         </div>
       ))}
-      {said.length > 0 && (
-        <p
-          role='status'
-          className='m-0 text-body text-ink-2'>
-          {said.join(' ')}
-        </p>
-      )}
-      {refused && (
-        <p
-          role='alert'
-          className={`m-0 ${ERROR}`}>
-          {refused}
-        </p>
-      )}
-      {adding ? (
+      {outcome &&
+        ('refused' in outcome ? (
+          <p
+            role='alert'
+            className={`m-0 ${ERROR}`}>
+            {outcome.refused}
+          </p>
+        ) : (
+          <p
+            role='status'
+            className='m-0 text-body text-ink-2'>
+            {outcome.said}
+          </p>
+        ))}
+      {doing?.kind === 'create' ? (
         <NameForm
           submitLabel={() => t`Create and open`}
           onSubmit={async (name) => {
             const made = await ask({ intent: 'create', name })
-            if (made.said === null) navigate(filmTemplateHref(made.name))
+            if (made !== null) await navigate(filmTemplateHref(made))
           }}
-          onCancel={() => setAdding(false)}
+          onCancel={() => setDoing(null)}
         />
       ) : (
         <span className='flex flex-wrap gap-1.5'>
-          <Go onClick={() => setAdding(true)}>{t`New film template`}</Go>
-          <Mini
-            title={t`Bring in a film template exported from SkyDock, with its pictures and music`}
-            onClick={() => picker.current?.click()}>
-            {t`Import…`}
-          </Mini>
-          <input
-            ref={picker}
-            type='file'
+          <Go onClick={() => setDoing({ kind: 'create' })}>{t`New film template`}</Go>
+          <PickFiles
+            one
             accept='.zip,application/zip'
-            aria-label={t`The zip of a film template`}
-            className='sr-only'
-            tabIndex={-1}
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              e.target.value = ''
-              if (file) void importIt(file)
-            }}
-          />
+            label={t`The zip of a film template`}
+            title={t`Bring in a film template exported from SkyDock, with its pictures and music`}
+            className={MINI}
+            onFiles={(files) => void importIt(files)}>
+            {t`Import…`}
+          </PickFiles>
         </span>
       )}
     </Modal>

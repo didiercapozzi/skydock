@@ -1,19 +1,67 @@
-export { boardAnswerSchema, importOutcomeSchema } from './boardAnswer'
-export { busyAmong } from './busyScope'
-export type { Busy, BusyScope, Work } from './busyScope'
+export { boardAnswerSchema, cameraCopiedSchema, storageLookSchema } from './boardAnswer'
+export { handedOver, reshapedOnBoard, sameEdits } from './boardChange'
+export { busyAmong, workOf } from './busyScope'
+export type { Work } from './busyScope'
 export { groupableCount, offGap, startOfFiles } from './clustering'
-export { MOMENTS, nameOfMoment } from './moments'
-export { springStep } from './recentre'
-export { lookingAt, seenAt } from './sphere'
-export {
-  UPLOADED_LOCKED,
-  copiesOwed,
-  fileChanged,
-  fileStatus,
-  outputKeyOf,
-  uploadGate
-} from './fileStatus'
 export { isFiled, isMontage } from './filed'
+export { fileChanged, fileStatus } from './fileStatus'
+export {
+  cameraWith,
+  clipFrom,
+  clipLength,
+  clipLevelAt,
+  CRF_RANGE,
+  DEFAULT_FPS,
+  DUCK_RAMP,
+  editAnswerSchema,
+  estimatedBytes,
+  estimateKey,
+  fadeInOf,
+  fadeInto,
+  fadeOutOf,
+  filmLength,
+  heardSpans,
+  imageAsStill,
+  layerFadesOf,
+  musicCrossfadeOf,
+  musicFadesOf,
+  musicLevelAt,
+  OUTPUT_CRF,
+  OUTPUT_FPS,
+  POP,
+  rampAt,
+  sizeWords,
+  sourcesByName,
+  speedOf,
+  TEXT_FADE,
+  textFadesOf,
+  textLookAt,
+  timelineEnd
+} from './filmEditShape'
+export type {
+  EditClip,
+  EditLayer,
+  EditMarker,
+  EditMusic,
+  EditSource,
+  EditText,
+  FilmEdit,
+  ImageSource,
+  MusicSource,
+  ReframeKey,
+  TextEffect,
+  TextFont
+} from './filmEditShape'
+export {
+  applyTemplate,
+  captureTemplate,
+  DAY_TOKEN,
+  filmTemplatesAnswerSchema,
+  NAME_TOKEN,
+  SLOT,
+  slotEdit
+} from './filmTemplate'
+export type { FilmTemplate } from './filmTemplate'
 export {
   containCrop,
   cropToPixels,
@@ -25,92 +73,20 @@ export {
   turnedSize,
   withRatio
 } from './frameCrop'
-export {
-  cameraAt,
-  cameraWith,
-  followFromFile,
-  reframeFromFile,
-  clipLength,
-  DEFAULT_FPS,
-  SPEED,
-  sourcesByName,
-  speedOf,
-  DUCK_RAMP,
-  duckAt,
-  editAnswerSchema,
-  clipLevelAt,
-  fadeInOf,
-  fadeInto,
-  fadeOutOf,
-  filmEditSchema,
-  filmLength,
-  heardSpans,
-  layerFadesOf,
-  musicCrossfadeOf,
-  musicFadesOf,
-  musicLevelAt,
-  POP,
-  rampAt,
-  CRF_RANGE,
-  editLayerSchema,
-  IMAGE_EXTENSIONS,
-  estimateKey,
-  estimatedBytes,
-  imageAsStill,
-  sampleWindows,
-  sizeAtCrf,
-  sizeWords,
-  OUTPUT_CRF,
-  OUTPUT_FORMATS,
-  OUTPUT_FPS,
-  STILL_SECONDS,
-  TEXT_EFFECTS,
-  TEXT_FADE,
-  TEXT_FONTS,
-  textFadesOf,
-  textLookAt,
-  timelineEnd,
-  UNDER_SOUND
-} from './filmEditShape'
-export type {
-  EditClip,
-  ReframeKey,
-  EditLayer,
-  EditMarker,
-  ImageSource,
-  EditMusic,
-  EditSource,
-  EditText,
-  FilmEdit,
-  MusicSource,
-  TextEffect,
-  TextFont
-} from './filmEditShape'
-export {
-  applyTemplate,
-  captureTemplate,
-  DAY_TOKEN,
-  filmTemplateSchema,
-  filmTemplatesAnswerSchema,
-  NAME_TOKEN,
-  SLOT,
-  slotEdit
-} from './filmTemplate'
-export type { FilmTemplate } from './filmTemplate'
 export { freeablePlace } from './freeable'
-export { goneFromStorage, goneSent } from './gone'
+export { goneFromStorage, goneSent, uploadedFiles } from './gone'
 export { cutFrom, jumpTrim } from './jumpMoments'
 export { jsonText } from './lib/json'
 export { idsOf } from './lib/words'
-export { liveEventSchema, mergeRow } from './liveShape'
+export { isTakenUpAgain, liveEventSchema, mergeRow } from './liveShape'
+export { MOMENTS } from './moments'
 export { folderOfUpload, lostOf } from './montageEntry'
-export { editNameOf, filmNameOf, FREED_LOCKED } from './montageNames'
-export { changedOnBoard, editsOf, handedOver } from './boardChange'
-export { furthestBehind, montageLockOf, montageSteps } from './montageSteps'
+export { filmNameOf } from './montageNames'
+export { furthestBehind, montageSteps } from './montageSteps'
 export {
+  asEmailHtml,
   DEFAULT_TEMPLATES,
   EMAIL_VARIABLES,
-  asEmailHtml,
   fillEmailTemplate,
   gmailComposeUrl,
   htmlOfText,
@@ -121,19 +97,21 @@ export {
   variablesOf
 } from './passengerEmail'
 export { lastSegment, parentOf } from './paths'
-export { getOutputDir, isVideoFile, isoDay } from './plain'
-export { ORIGINAL_MISSING, waitingForProxy } from './proxyWait'
+export { getOutputDir, isoDay, isVideoFile } from './plain'
+export { isWaited, ORIGINAL_MISSING, waitingForProxy } from './proxyWait'
+export { springStep } from './recentre'
 export {
   DEFAULT_PLAN,
-  PARTS,
   itemsFrom,
   partFileNames,
+  PARTS,
   projectFolderOf,
   slugOf,
   stemFor,
   stemOf,
   zipNameOf
 } from './sendNames'
+export { clampPitch, lookingAt, seenAt, wrapped } from './sphere'
 export { transfersFileSchema } from './transferShape'
 export {
   destinationSchema,
@@ -142,12 +120,11 @@ export {
   manifestGroupSchema,
   sendPlanSchema
 } from './types'
-export { montageUploadKey } from './uploadProgress'
 export {
-  MONTAGES_FOLDER,
   buildPassengerFolder,
   hasCompletePassenger,
-  passengerFrom,
+  MONTAGES_FOLDER,
+  passengerCalled,
   passengerName,
   passengerOf
 } from './workspace'

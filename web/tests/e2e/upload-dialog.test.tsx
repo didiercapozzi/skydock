@@ -39,7 +39,6 @@ const board = {
       day: '01.08.2026',
       montageJump: true,
       passenger: { firstname: 'Luc', lastname: 'Favre' },
-      processed: true,
       files
     }
   ],
@@ -129,6 +128,17 @@ describe('uploading a montage — the zips', () => {
     expect(requests).toEqual([])
   })
 
+  test('puts a zip made anew in Backup as the first one was, while nothing has been put anywhere by hand', async () => {
+    setSendPlan(DEFAULT_PLAN)
+    await renderBoard()
+    await userEvent.click(dialog().getByRole('button', { name: `Remove ${STEM}.full.zip` }))
+
+    await userEvent.click(dialog().getByLabelText('Original videos', { exact: true }))
+    await userEvent.fill(zip('videos').getByLabelText('Name ends with'), 'clips')
+
+    await expect.element(place('Backup').getByText(`${STEM}.clips.zip`)).toBeInTheDocument()
+  })
+
   test('puts a part dragged onto the drop area into a new zip, the same part in two zips', async () => {
     setSendPlan(DEFAULT_PLAN)
     await renderBoard()
@@ -175,6 +185,27 @@ describe('uploading a montage — the zips', () => {
     await expect
       .element(dialog().getByRole('region', { name: `${STEM}.zip` }))
       .toBeInTheDocument()
+  })
+
+  test('says when two zips end the same way, and the zip keeps the ending it had', async () => {
+    setSendPlan({
+      zips: [
+        { ending: 'full', parts: ['videos'] },
+        { ending: 'photos', parts: ['photos'] }
+      ],
+      placed: { 'zip:full': ['Backup'] }
+    })
+    await renderBoard()
+
+    await userEvent.fill(zip('photos').getByLabelText('Name ends with'), 'full')
+
+    await expect.element(dialog().getByText(/^Two zips end the same way/)).toBeVisible()
+    await expect.element(dialog().getByRole('button', { name: 'Upload', exact: true })).toBeDisabled()
+
+    await userEvent.click(dialog().getByLabelText('Project folder'))
+
+    await expect.element(zip('photos')).toBeInTheDocument()
+    await expect.element(dialog().getByRole('button', { name: 'Upload', exact: true })).toBeEnabled()
   })
 
   test('takes a part out of a zip, and a zip can be removed', async () => {
@@ -253,6 +284,32 @@ describe('uploading a montage — where it goes', () => {
     await expect
       .element(place('Passengers').getByText('luc-favre/', { exact: true }))
       .not.toBeInTheDocument()
+  })
+
+  test('leaves a zip where it goes when its ending is changed, even through the ending of another', async () => {
+    setSendPlan({
+      zips: [
+        { ending: 'full', parts: ['videos'] },
+        { ending: 'photos', parts: ['photos'] }
+      ],
+      placed: { 'zip:full': ['Backup'], 'zip:photos': ['Passengers'] }
+    })
+    await renderBoard()
+
+    const ending = zip('photos').getByLabelText('Name ends with')
+    await userEvent.clear(ending)
+    await userEvent.type(dialog().getByLabelText('Name ends with').nth(1), 'full-size')
+
+    await expect.element(place('Passengers').getByText(`${STEM}.full-size.zip`)).toBeInTheDocument()
+    await expect.element(place('Backup').getByText(`${STEM}.full.zip`)).toBeInTheDocument()
+    await expect.element(place('Backup').getByText(`${STEM}.full-size.zip`)).not.toBeInTheDocument()
+  })
+
+  test('counts as staying on this machine what goes up neither as it is nor inside a zip', async () => {
+    setSendPlan({ ...DEFAULT_PLAN, placed: { 'zip:full': ['Backup'] } })
+    await renderBoard()
+
+    await expect.element(dialog().getByText(/1 item stays on this machine/)).toBeVisible()
   })
 
   test('leaves out a remembered destination that no longer exists', async () => {
@@ -395,6 +452,21 @@ describe('freeing an uploaded montage', () => {
     await vi.waitFor(() =>
       expect(requests).toContainEqual({ intent: 'free-montage', groupId: 'g1' })
     )
+  })
+
+  test('counts a zip holding both the photos and the videos once in what is freed, and names it once', async () => {
+    const zip = { ...sent(`${dir}/luc_favre_20260801.full.zip`, 19 * GB), localPath: '/local/full.zip' }
+    const group = uploaded.groups[0]!
+    await renderBoard(
+      { ...uploaded, groups: [{ ...group, uploaded: { ...group.uploaded, photos: zip, rushes: zip } }] },
+      false
+    )
+    await userEvent.click(page.getByRole('button', { name: 'Free up space…' }).first())
+    const dialog = page.getByRole('dialog', { name: 'Free up space' })
+    await expect.element(dialog.getByRole('button', { name: 'Check and free about 54.0 GB' })).toBeInTheDocument()
+    await expect
+      .element(dialog.getByText('luc_favre_20260801.mp4, luc_favre_20260801.full.zip', { exact: true }))
+      .toBeInTheDocument()
   })
 
   test('is not offered before the montage is uploaded', async () => {
@@ -644,7 +716,10 @@ describe('a montage that is set as done', () => {
   })
 
   test('leaves the montages for Montages done, listed as kept on this machine', async () => {
-    const Stub = createRoutesStub([boardRoute(() => withDone(1_785_030_000))])
+    const Stub = createRoutesStub([
+      boardRoute(() => withDone(1_785_030_000)),
+      { path: '/api/remote-files', loader: () => ({ ok: false, reason: 'test' }) }
+    ])
     await render(createElement(Stub, { initialEntries: ['/'] }))
     const menu = page.getByRole('navigation', { name: 'Folders' })
 

@@ -1,46 +1,41 @@
-import { editsOf } from './boardChange'
 import { createWriteStream } from 'node:fs'
-import { mkdir, rename, rm, stat } from 'node:fs/promises'
+import { mkdir, rename, rm } from 'node:fs/promises'
 import * as path from 'node:path'
-import { Readable, Transform } from 'node:stream'
+import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as NodeWebStream } from 'node:stream/web'
-import { computeFileId } from './fileId'
+import { NO_EDITS } from './boardChange'
+import { counted } from './lib/counted'
+import { pathExists } from './lib/fs'
 import { dsmRequestUrl, normalizeNasPath } from './nas'
 import type { NasSession } from './nas'
-import type { Manifest, ManifestFile } from './types'
+import type { Manifest } from './types'
+import { sizeOf } from './utils'
 
 const fetchNasFile = async (
-  host: string,
-  sid: string,
+  { hostname, sessionId }: NasSession,
   filePath: string,
   localPath: string,
   onBytes?: (landed: number, total: number) => void
 ) => {
-  const url = dsmRequestUrl(host, {
+  const url = dsmRequestUrl(hostname, {
     api: 'SYNO.FileStation.Download',
     version: '2',
     method: 'download',
     path: JSON.stringify([normalizeNasPath(filePath)]),
     mode: 'download',
-    _sid: sid
+    _sid: sessionId
   })
   const res = await fetch(url.toString())
   if (!res.ok || !res.body) throw new Error(`The storage answered ${res.status} for ${filePath}.`)
   const partial = `${localPath}.part`
   await mkdir(path.dirname(localPath), { recursive: true })
+  const total = Number(res.headers.get('content-length') ?? 0)
+  const bytes = counted((landed) => onBytes?.(landed, total))
   try {
-    const total = Number(res.headers.get('content-length') ?? 0)
-    let landed = 0
     await pipeline(
       Readable.fromWeb(res.body as NodeWebStream<Uint8Array>),
-      new Transform({
-        transform(chunk: Buffer, _encoding, done) {
-          landed += chunk.length
-          onBytes?.(landed, total)
-          done(null, chunk)
-        }
-      }),
+      bytes.through,
       createWriteStream(partial)
     )
     await rename(partial, localPath)
@@ -48,42 +43,26 @@ const fetchNasFile = async (
     await rm(partial, { force: true })
     throw e
   }
-  return localPath
+  return { id: bytes.id(), size: await sizeOf(localPath) }
 }
-
-const sameFileBack = (entry: ManifestFile, id: string, size: number): ManifestFile => ({
-  ...entry,
-  freed: undefined,
-  id,
-  size
-})
-
-const copyBack = (entry: ManifestFile, id: string, size: number): ManifestFile => ({
-  ...entry,
-  freed: undefined,
-  id,
-  size,
-  ...editsOf<Partial<ManifestFile>>({}),
-  processed: undefined
-})
 
 const restored = (
   board: Manifest,
   fileId: string,
-  id: string,
-  size: number,
-  original: boolean,
+  found: { id: string; size: number },
   reviving = true
 ) => {
-  const put = (file: ManifestFile) =>
-    file.id === fileId ? (original ? sameFileBack : copyBack)(file, id, size) : file
-  board.files = board.files.map(put)
-  board.groups = board.groups.map((group) => {
-    const files = group.files.map(put)
-    return reviving && group.freed && files.some((f) => f.id === id)
-      ? { ...group, files, freedBefore: group.freed, freed: undefined }
-      : { ...group, files }
-  })
+  const file = board.files.find((f) => f.id === fileId)
+  if (!file) return board
+  const original = found.id === file.id
+  Object.assign(
+    file,
+    found,
+    { freed: undefined },
+    original ? {} : { ...NO_EDITS, processed: undefined }
+  )
+  if (reviving)
+    for (const group of board.groups) if (group.files.includes(file)) group.freed = undefined
   return board
 }
 
@@ -91,33 +70,25 @@ const bringBack = async ({
   manifest,
   session,
   fileId,
-  latest = () => manifest,
   onStart,
   onBytes
 }: {
   manifest: Manifest
   session: NasSession
   fileId: string
-  latest?: () => Manifest | Promise<Manifest>
   onStart?: (name: string, size: number) => void
   onBytes?: (landed: number, total: number) => void
 }) => {
-  const entry = [...manifest.files, ...manifest.groups.flatMap((g) => g.files)].find(
-    (f) => f.id === fileId
-  )
+  const entry = manifest.files.find((f) => f.id === fileId)
   if (!entry) throw new Error('That file is no longer on the board.')
   const sent = entry.uploaded
   if (!sent) throw new Error(`${entry.filename} was never uploaded, so there is nothing to fetch.`)
-  if (await stat(entry.path).catch(() => null))
-    throw new Error(`${entry.filename} is already on this machine.`)
+  if (await pathExists(entry.path)) throw new Error(`${entry.filename} is already on this machine.`)
 
   onStart?.(entry.filename, sent.size)
-  await fetchNasFile(session.hostname, session.sessionId, sent.remotePath, entry.path, onBytes)
-  const id = await computeFileId(entry.path)
-  const { size } = await stat(entry.path)
-  const original = id === entry.id
-  const board = restored(await latest(), fileId, id, size, original)
-  return { filename: entry.filename, original, size, board }
+  const found = await fetchNasFile(session, sent.remotePath, entry.path, onBytes)
+  restored(manifest, fileId, found)
+  return { filename: entry.filename, original: found.id === fileId, found }
 }
 
 export { bringBack, restored }

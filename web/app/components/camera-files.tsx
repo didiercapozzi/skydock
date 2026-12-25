@@ -1,23 +1,24 @@
 import { i18n } from '@lingui/core'
 import { msg, plural, t } from '@lingui/core/macro'
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import {
   cameraDeletedSchema,
   camerasAnswerSchema
 } from '../../../packages/skydock-scripts/src/cameraEntry'
-import type { CameraFile, CameraListing } from '../../../packages/skydock-scripts/src/cameraEntry'
-import { isVideoFile } from '@skydock/scripts/client'
+import type { CameraFile } from '../../../packages/skydock-scripts/src/cameraEntry'
 import { routingEngine } from '../helpers/routing'
 import { forgetJobsOf, useJobRow, useJobRows } from '../hooks/liveStore'
+import { useLoaded } from '../hooks/useLoaded'
 import { usePicked } from '../hooks/usePicked'
-import { refusalSchema } from '../hooks/useBoardState'
+import { refusalOf, whyNot } from '../../../packages/ui/forms'
 import { CameraPreview, previewable } from './camera-preview'
+import { Bar } from './bar'
 import { Go, Mini, ToBin } from './buttons'
-import { Empty, Looking, Problem } from './blurbs'
-import { FileRow, State, Thumb } from './file-row'
+import { Aside, Empty, Looking, Problem } from './blurbs'
+import { FileRow, FileThumb, pickLabel, State } from './file-row'
 import { Icon } from './icons'
 import { Modal, Spacer } from './modal'
-import { dateLabel, formatFilmSize, formatSize, getThumbUrl, hhmm } from './utils'
+import { dateLabel, formatFilmSize, formatSize, hhmm } from './utils'
 
 const STANDING = {
   missing: {
@@ -55,12 +56,9 @@ const STATES = ['missing', 'copied', 'binned', 'stored'] as const
 
 const LOOKING_POLL_MS = 1000
 
-const pickLabel = (name: string) => t`Pick ${name}`
-
 const DeleteBar = ({ path }: { path: string }) => {
   const live = useJobRow('camera-delete', path)
   const part = live?.part ?? 0
-  const percent = Math.round(part * 100)
   const word =
     live?.phase === 'moving'
       ? t`Moving to the bin`
@@ -68,23 +66,16 @@ const DeleteBar = ({ path }: { path: string }) => {
         ? t`Checked — waiting to move`
         : t`Checking`
   return (
-    <span
-      role='progressbar'
-      aria-label={t`Deleting ${path}`}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={percent}
-      className='flex w-full flex-col gap-1'>
+    <span className='flex w-full flex-col gap-1'>
       <span className='flex items-center justify-between text-micro font-bold text-accent-ink'>
         <span>{word}</span>
-        <span className='tabular-nums'>{percent}%</span>
+        <span className='tabular-nums'>{Math.round(part * 100)}%</span>
       </span>
-      <span className='block h-1.5 overflow-hidden rounded-full bg-well'>
-        <span
-          className={`block h-full rounded-full bg-accent transition-[width] duration-150`}
-          style={{ width: `${percent}%` }}
-        />
-      </span>
+      <Bar
+        part={part}
+        label={t`Deleting ${path}`}
+        className='h-1.5 bg-well'
+      />
     </span>
   )
 }
@@ -138,50 +129,28 @@ const CameraFiles = ({
   onNote: (note: string) => void
   onCopyBack: (paths: string[]) => void
 }) => {
-  const [answered, setAnswered] = useState<{ mount: string; listing: CameraListing | null } | null>(
-    null
-  )
-  const [problem, setProblem] = useState<string | null>(null)
+  const cameras = useLoaded({
+    load: () => routingEngine.loader({ url: '/api/camera' }),
+    schema: camerasAnswerSchema,
+    failed: t`What is on the camera could not be read.`,
+    stamp
+  })
+  const [refused, setRefused] = useState<string | null>(null)
   const { picked, setPicked, toggle } = usePicked()
   const [asking, setAsking] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [copying, setCopying] = useState(false)
   const [previewing, setPreviewing] = useState<string | null>(null)
-  const [readAgain, setReadAgain] = useState(0)
 
-  useEffect(() => {
-    let cancelled = false
-    routingEngine
-      .loader({ url: '/api/camera' })
-      .then((raw) => {
-        const parsed = camerasAnswerSchema.safeParse(raw)
-        if (cancelled) return
-        if (!parsed.success) {
-          setProblem(t`What is on the camera could not be read.`)
-          return
-        }
-        setProblem(null)
-        setAnswered({
-          mount,
-          listing: parsed.data.cameras.find((c) => c.mount === mount) ?? null
-        })
-      })
-      .catch(() => {
-        if (!cancelled) setProblem(t`What is on the camera could not be read.`)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [mount, stamp, readAgain])
-
-  const listing = answered?.mount === mount ? answered.listing : undefined
-
+  const problem = refused ?? cameras.problem
+  const listing = cameras.data?.cameras.find((c) => c.mount === mount)
   const looking = listing?.looking === true
+  const lookAgain = useEffectEvent(cameras.again)
   useEffect(() => {
     if (!looking) return
-    const again = setTimeout(() => setReadAgain((n) => n + 1), LOOKING_POLL_MS)
+    const again = setTimeout(() => lookAgain(), LOOKING_POLL_MS)
     return () => clearTimeout(again)
-  }, [looking, answered])
+  }, [looking, cameras.data])
   const gone = new Set(
     useJobRows('camera-delete').flatMap((row) => (row.at === 'done' ? [row.key] : []))
   )
@@ -200,88 +169,52 @@ const CameraFiles = ({
   const lookingAt = lookable.findIndex((f) => f.path === previewing)
   const backCount = toCopyBack.length
   const picks = chosen.length
+  const everyNew = chosenToCopy.length === missing.length
+  const pick = (some: CameraFile[]) => setPicked(new Set([...picked, ...some.map((f) => f.path)]))
+  const unpick = (some: CameraFile[]) =>
+    setPicked(new Set([...picked].filter((path) => !some.some((f) => f.path === path))))
 
-  const copyAgain = async () => {
+  const copy = async (some?: CameraFile[]) => {
     setCopying(true)
-    setProblem(null)
-    const raw = await routingEngine
-      .action({ url: '/api/camera', actionArgs: { copy: mount } })
-      .catch(() => null)
-    setCopying(false)
-    const refused = refusalSchema.safeParse(raw)
-    if (refused.success)
-      setProblem(refused.data.globalErrors?.[0] ?? t`The camera could not be copied.`)
-    else {
-      const camera = listing?.camera ?? t`the camera`
-      onNote(t`Copying ${camera} — the header shows how far it has got.`)
-    }
-  }
-
-  const copyOne = async (file: CameraFile) => {
-    setPreviewing(null)
-    setCopying(true)
-    setProblem(null)
-    const raw = await routingEngine
-      .action({ url: '/api/camera', actionArgs: { copyFiles: { mount, paths: [file.path] } } })
-      .catch(() => null)
-    setCopying(false)
-    const refused = refusalSchema.safeParse(raw)
-    if (refused.success)
-      setProblem(refused.data.globalErrors?.[0] ?? t`The files could not be copied.`)
-    else {
-      const camera = listing?.camera ?? t`the camera`
-      onNote(t`Copying ${camera} — the header shows how far it has got.`)
-    }
-  }
-
-  const copyChosen = async () => {
-    setCopying(true)
-    setProblem(null)
-    const raw = await routingEngine
+    setRefused(null)
+    const answer = await routingEngine
       .action({
         url: '/api/camera',
-        actionArgs: { copyFiles: { mount, paths: chosenToCopy.map((f) => f.path) } }
+        actionArgs: some
+          ? { copyFiles: { mount, paths: some.map((f) => f.path) } }
+          : { copy: mount }
       })
       .catch(() => null)
     setCopying(false)
-    const refused = refusalSchema.safeParse(raw)
-    if (refused.success)
-      setProblem(refused.data.globalErrors?.[0] ?? t`The files could not be copied.`)
-    else {
-      setPicked(new Set())
-      const camera = listing?.camera ?? t`the camera`
-      onNote(t`Copying ${camera} — the header shows how far it has got.`)
-    }
+    const why = refusalOf(
+      answer,
+      some ? t`The files could not be copied.` : t`The camera could not be copied.`
+    )
+    if (why) return setRefused(why)
+    if (some) unpick(some)
+    const camera = listing?.camera ?? t`the camera`
+    onNote(t`Copying ${camera} — the header shows how far it has got.`)
   }
 
   const deleteChosen = async () => {
     setAsking(false)
     setDeleting(true)
-    setProblem(null)
-    const raw = await routingEngine
+    setRefused(null)
+    const answer = await routingEngine
       .action({ url: '/api/camera', actionArgs: { paths: chosen.map((f) => f.path) } })
       .catch(() => null)
     setDeleting(false)
     forgetJobsOf('camera-delete')
-    const done = cameraDeletedSchema.safeParse(raw)
-    if (done.success) {
-      setAnswered({ mount, listing: done.data.cameras.find((c) => c.mount === mount) ?? null })
-      setPicked(new Set())
-      const deleted = done.data.deleted.count
-      const size = formatFilmSize(done.data.deleted.bytes)
-      onNote(
-        t`${plural(deleted, { one: '# file', other: '# files' })} deleted from the camera — ${size} — and put in the bin.`
-      )
-      const stayed = done.data.deleted.stayed ?? []
-      if (stayed.length > 0) setProblem(stayed.map((s) => s.why).join('; '))
-      return
-    }
-    const refused = refusalSchema.safeParse(raw)
-    setProblem(
-      refused.success
-        ? (refused.data.globalErrors?.[0] ?? t`Nothing was deleted.`)
-        : t`Nothing was deleted.`
+    const done = cameraDeletedSchema.safeParse(answer)
+    if (!done.success) return setRefused(whyNot(answer, t`Nothing was deleted.`))
+    cameras.change(() => done.data)
+    setPicked(new Set())
+    const { count: deleted, bytes, stayed = [] } = done.data.deleted
+    const size = formatFilmSize(bytes)
+    onNote(
+      t`${plural(deleted, { one: '# file', other: '# files' })} deleted from the camera — ${size} — and put in the bin.`
     )
+    if (stayed.length > 0) setRefused(stayed.map(({ why }) => why).join('; '))
   }
 
   return (
@@ -309,14 +242,14 @@ const CameraFiles = ({
                 <Go
                   disabled={copying}
                   title={t`Copy only the files picked — the rest of what is new stays on the card`}
-                  onClick={() => void copyChosen()}>
+                  onClick={() => void copy(chosenToCopy)}>
                   {t`Copy ${plural(chosenToCopy.length, { one: '# file', other: '# files' })} selected`}
                 </Go>
               )}
               <Go
                 disabled={copying}
                 title={t`Copy what is not on this machine yet, without unplugging the camera — what is here already is passed over`}
-                onClick={() => void copyAgain()}>
+                onClick={() => void copy()}>
                 {copying
                   ? t`Asking…`
                   : t`Copy ${plural(toCopy, { one: '# file', other: '# files' })} here`}
@@ -354,25 +287,14 @@ const CameraFiles = ({
         {missing.length > 0 && (
           <Mini
             title={t`Tick every file not copied yet, to copy them all — or tick the ones wanted one by one`}
-            onClick={() => {
-              const every = missing.every((f) => picked.has(f.path))
-              setPicked(
-                every
-                  ? new Set([...picked].filter((p) => !missing.some((f) => f.path === p)))
-                  : new Set([...picked, ...missing.map((f) => f.path)])
-              )
-            }}>
-            {missing.every((f) => picked.has(f.path))
-              ? t`Pick no new file`
-              : t`Pick every new file`}
+            onClick={() => (everyNew ? unpick(missing) : pick(missing))}>
+            {everyNew ? t`Pick no new file` : t`Pick every new file`}
           </Mini>
         )}
         {pickable.length > 0 && !looking && (
           <Mini
             onClick={() =>
-              setPicked(
-                picks === pickable.length ? new Set() : new Set(pickable.map((f) => f.path))
-              )
+              setPicked(new Set(picks === pickable.length ? [] : pickable.map((f) => f.path)))
             }>
             {picks === pickable.length ? t`Pick none` : t`Pick every file that can go`}
           </Mini>
@@ -383,7 +305,7 @@ const CameraFiles = ({
             onClick={() => {
               onCopyBack(toCopyBack.map((f) => f.path))
               setPicked(new Set())
-              setReadAgain((n) => n + 1)
+              cameras.again()
             }}>
             <Icon
               name='back'
@@ -405,12 +327,7 @@ const CameraFiles = ({
         )}
       </div>
       {listing && (
-        <p className='m-0 flex items-center gap-2.5 rounded-corner bg-well px-3 py-2 text-body font-medium text-ink-2'>
-          <Icon
-            name='lock'
-            size={14}
-            className='text-ink-3'
-          />
+        <Aside icon='lock'>
           {listing.deletable ? (
             <span>
               {t`Pick a file not copied yet to copy just that one. Only a file already copied here, uploaded or not, or one whose copy here went in the bin, can be deleted — deleted files go to the bin, never erased.`}
@@ -421,14 +338,14 @@ const CameraFiles = ({
               {t`copied off and listed here — delete on the camera itself`}
             </span>
           )}
-        </p>
+        </Aside>
       )}
       {problem && <Problem>{problem}</Problem>}
-      {answered === null && !problem ? (
-        <Looking>{t`Reading the camera…`}</Looking>
-      ) : listing === null ? (
+      {!cameras.data ? (
+        !problem && <Looking>{t`Reading the camera…`}</Looking>
+      ) : !listing ? (
         <Problem>{t`This camera is not plugged in any more.`}</Problem>
-      ) : files.length === 0 && listing ? (
+      ) : files.length === 0 ? (
         <Empty>
           {looking
             ? t`Going over the camera — its files appear here as they are reached.`
@@ -447,7 +364,7 @@ const CameraFiles = ({
                   ? { label: pickLabel(file.name), onPick: () => toggle(file.path) }
                   : undefined
               }
-              picture={<Thumb src={getThumbUrl(file.path, isVideoFile(file.path) ? 1 : 0, 64)} />}
+              picture={<FileThumb path={file.path} />}
               name={file.name}
               meta={
                 <span className='tabular-nums'>
@@ -496,7 +413,10 @@ const CameraFiles = ({
           at={lookingAt}
           onStep={(to) => setPreviewing(lookable[to]?.path ?? null)}
           onClose={() => setPreviewing(null)}
-          onCopy={(file) => void copyOne(file)}
+          onCopy={(file) => {
+            setPreviewing(null)
+            void copy([file])
+          }}
         />
       )}
       {asking && listing && (

@@ -7,7 +7,7 @@ import {
   passengerOf
 } from '@skydock/scripts/client'
 import { z } from 'zod'
-import type { ManifestFile, ManifestGroup } from '../components/types'
+import type { ManifestFile, ManifestGroup } from '@skydock/scripts'
 import { routingEngine } from './routing'
 import type { BoardView } from './view'
 
@@ -47,15 +47,6 @@ const placeLabel = (place: Place) =>
             : place.kind === 'camera'
               ? cameraLabel(place.name)
               : place.name
-
-const familyOf = (place: Place) =>
-  place.kind === 'sort'
-    ? 'sort'
-    : place.kind === 'dz'
-      ? 'dz'
-      : place.kind === 'camera' || place.kind === 'bin' || place.kind === 'delivered'
-        ? 'storage'
-        : 'montages'
 
 const groupsIn = (place: Place, groups: ManifestGroup[]) => {
   switch (place.kind) {
@@ -107,6 +98,15 @@ const placeOfGroup = (g: ManifestGroup): Place =>
 
 const placeOfLoose = (f: ManifestFile): Place =>
   f.destination ? { kind: 'dz', name: f.destination } : { kind: 'sort' }
+
+const takenInto = (place: Place, montage?: ManifestGroup) =>
+  place.kind === 'sort'
+    ? 'sort'
+    : place.kind === 'dz'
+      ? `dest:${place.name}`
+      : montage && !montage.freed
+        ? `group:${montage.id}`
+        : null
 
 const PLACE_WORDS = {
   sort: 'fresh',
@@ -168,7 +168,6 @@ const placeNameProblem = (name: string) => {
 export {
   placeOfGroup,
   placeOfLoose,
-  familyOf,
   fileHref,
   filesIn,
   groupsIn,
@@ -182,6 +181,7 @@ export {
   placeKey,
   placeLabel,
   placeNameProblem,
-  stillHere
+  stillHere,
+  takenInto
 }
 export type { Place }

@@ -4,6 +4,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deleteFromCameras, listCameras, lookAtCameras } from '../src/cameraFiles'
+import { cameras } from '../src/cameraMemory'
 import { copyCamera } from '../src/copy'
 import { subscribe } from '../src/live'
 import { readTransfers } from '../src/transfers'
@@ -12,7 +13,7 @@ import { computeFileId } from '../src/fileId'
 import { saveManifest } from '../src/manifest'
 import { trashUnsorted } from '../src/trashUnsorted'
 import type { Manifest, ManifestFile, ManifestGroup } from '../src/types'
-import { cameraWatching, createTmpDir, nasStubs, stubFetch } from './fixtures'
+import { createTmpDir, nasStubs, stubFetch } from './fixtures'
 
 let media: string
 let outputDir: string
@@ -71,7 +72,6 @@ const dropzone = (files: ManifestFile[]): ManifestGroup => ({
 
 const board = (groups: ManifestGroup[]): Manifest => ({
   version: 1,
-  createdAt: 'x',
   files: groups.flatMap((g) => g.files),
   groups
 })
@@ -85,7 +85,7 @@ beforeEach(() => {
   media = createTmpDir('skydock-card-')
   outputDir = createTmpDir('skydock-card-out-')
   trashDir = path.join(outputDir, 'bin')
-  globalThis.skydockCameraWatch = undefined
+  globalThis.skydockCameras = undefined
 })
 
 afterEach(() => {
@@ -121,6 +121,26 @@ describe('what is on a camera', () => {
       ['GX04.MP4', 'binned'],
       ['GX05.MP4', 'missing']
     ])
+  })
+})
+
+describe('the page of a camera, looked at again', () => {
+  it('says a file is copied once it was copied again after its copy here went missing', async () => {
+    const root = card({ 'GX01.MP4': 1 })
+    const copy = () => copyCamera({ cameraDir: path.join(root, 'DCIM'), outputDir })
+    const state = async () =>
+      (await lookAtCameras(outputDir, [root], trashDir))[0]?.files.map((f) => f.state)
+    await copy()
+    await saveManifest(path.join(outputDir, 'manifest.json'), {
+      ...board([]),
+      files: [await entry('GX01.MP4')]
+    })
+    fs.rmSync(original('GX01.MP4'))
+    expect(await state()).toEqual(['missing'])
+
+    await copy()
+
+    expect(await state()).toEqual(['copied'])
   })
 })
 
@@ -411,7 +431,7 @@ describe('deleting from a camera', () => {
     const storage: Record<string, string> = {}
     const manifest = board([dropzone([sentAsCopy(file, storage)])])
     withStorage(storage)
-    cameraWatching({ copying: true })
+    cameras().copying = { mount: root }
 
     await expect(remove(root, manifest)).rejects.toThrow(/being copied/)
   })

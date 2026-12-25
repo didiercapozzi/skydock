@@ -11,6 +11,15 @@ const place = (page: Page, name: string | RegExp) =>
   folders(page).getByRole('link', { name: typeof name === 'string' ? new RegExp(name) : name })
 
 const fresh = (page: Page) => place(page, /Fresh files/)
+const BY_JUMP = `/fresh?q=${encodeURIComponent(JSON.stringify({ by: 'jump' }))}`
+
+const openFresh = async (page: Page) => {
+  const byJump = { name: 'By jump', exact: true }
+  await fresh(page).click()
+  await page.getByRole('button', byJump).click()
+  await page.getByRole('button', { ...byJump, pressed: true }).waitFor()
+}
+
 const sionLink = (page: Page) => place(page, /Sion/)
 
 const openPlace = (page: Page, name: string | RegExp) => place(page, name).click()
@@ -72,7 +81,7 @@ const fillConnection = async (
 }
 
 const connectStorage = async (page: Page, storage: FakeStorage) => {
-  await page.getByRole('button', { name: 'Connect the storage' }).click()
+  await page.getByRole('button', { name: 'Connect the storage', exact: true }).click()
   const dialog = await fillConnection(page, storage)
   await dialog.waitFor({ state: 'detached' })
   await page.getByText(`${USER} @ 127.0.0.1`).first().waitFor({ state: 'visible', timeout: 15_000 })
@@ -136,6 +145,7 @@ const eventually = <T>(check: () => T | Promise<T>) => expect.poll(check, { time
 
 export {
   addDestination,
+  BY_JUMP,
   cardOf,
   chooseFolder,
   closeClip,
@@ -149,6 +159,7 @@ export {
   folders,
   fresh,
   openClip,
+  openFresh,
   openPlace,
   openSion,
   PASSWORD,

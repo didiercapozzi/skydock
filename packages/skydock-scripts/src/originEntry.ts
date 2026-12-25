@@ -36,9 +36,9 @@ const sameSizeUnknown = (index: OriginIndex, size: number) =>
 
 const originsOf = (manifest: Manifest) => {
   const origins = new Map<string, { from?: string; cut?: [number, number] }>()
-  for (const file of [...manifest.files, ...manifest.groups.flatMap((g) => g.files)]) {
+  for (const file of manifest.files) {
     const own = file.copyOf ?? file.id
-    if (own) origins.set(file.path, { from: own })
+    origins.set(file.path, { from: own })
     const made = file.processed
     if (made)
       origins.set(made.path, {

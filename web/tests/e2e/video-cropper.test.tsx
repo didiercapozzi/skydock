@@ -111,6 +111,23 @@ describe('trimming — dragging the ends', () => {
   })
 })
 
+describe('trimming — an end dragged onto the other', () => {
+  const cropped = (fn: ReturnType<typeof vi.fn>) =>
+    lastCall<{ cropStart: number; cropEnd: number }>(fn)
+
+  test('stops half a second before it, so that something is always kept', async () => {
+    const { onCropChange } = await renderCropper({ cropStart: 2, cropEnd: 8 })
+    await userEvent.dragAndDrop(page.elementLocator(part('[data-crop-start-handle]')), page.elementLocator(bar()), {
+      targetPosition: at(9)
+    })
+    await expect.poll(() => cropped(onCropChange).cropStart).toBe(7.5)
+    await userEvent.dragAndDrop(page.elementLocator(part('[data-crop-end-handle]')), page.elementLocator(bar()), {
+      targetPosition: at(1)
+    })
+    await expect.poll(() => cropped(onCropChange).cropEnd).toBe(2.5)
+  })
+})
+
 describe('trimming — the ends are there from the start', () => {
   test('with nothing trimmed, both handles sit at the edges of the bar', async () => {
     await renderCropper({ cropStart: null, cropEnd: null })

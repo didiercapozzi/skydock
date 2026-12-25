@@ -1,36 +1,38 @@
 import { t } from '@lingui/core/macro'
-import { cameraAt, layerFadesOf, rampAt, textLookAt } from '@skydock/scripts/client'
-import type { EditClip, EditLayer, EditText, FilmEdit, TextFont } from '@skydock/scripts/client'
-import { getFileUrl } from './utils'
-import { useState } from 'react'
+import {
+  cameraWith,
+  clipLength,
+  layerFadesOf,
+  musicLevelAt,
+  rampAt,
+  speedOf,
+  textLookAt
+} from '@skydock/scripts/client'
+import type {
+  EditClip,
+  EditLayer,
+  EditMusic,
+  EditSource,
+  EditText,
+  FilmEdit,
+  ImageSource,
+  MusicSource
+} from '@skydock/scripts/client'
+import { useEffect, useRef, useState } from 'react'
+import { boundaries, clockOf, heardIn } from '../helpers/filmTimeline'
+import type { Grouped, Selected } from '../helpers/filmTimeline'
+import { markName } from '../helpers/moments'
+import { followPointer } from '../helpers/pointer'
+import type { FilmPlayer } from '../hooks/useFilmPlayer'
+import { Mini } from './buttons'
+import { FONT_LOOK } from './film-fields'
+import { Icon } from './icons'
 import { ReframeView } from './reframe-view'
+import { getFileUrl } from './utils'
 
 const CENTRE_PULL = 0.02
-
-const FONT_LOOK: Record<TextFont, string> = {
-  clean: 'font-sans font-medium',
-  bold: 'font-sans font-bold',
-  elegant: 'font-serif italic',
-  hand: 'film-hand'
-}
-
-const dragPointer = (
-  e: React.PointerEvent<HTMLElement>,
-  move: (event: PointerEvent) => void,
-  end?: () => void
-) => {
-  const target = e.currentTarget
-  target.setPointerCapture(e.pointerId)
-  const done = () => {
-    end?.()
-    target.removeEventListener('pointermove', move)
-    target.removeEventListener('pointerup', done)
-    target.removeEventListener('pointercancel', done)
-  }
-  target.addEventListener('pointermove', move)
-  target.addEventListener('pointerup', done)
-  target.addEventListener('pointercancel', done)
-}
+const DRIFT = 0.3
+const PICKED_OPACITY = 0.55
 
 const dragOnStage = (
   e: React.PointerEvent<HTMLElement>,
@@ -43,7 +45,7 @@ const dragOnStage = (
   e.preventDefault()
   e.stopPropagation()
   onPick()
-  dragPointer(
+  followPointer(
     e,
     (move) =>
       onPoint((move.clientX - stage.left) / stage.width, (move.clientY - stage.top) / stage.height),
@@ -69,8 +71,7 @@ const TextOnFilm = ({
   onGuides: (guides: { x: boolean; y: boolean }) => void
 }) => {
   const look = textLookAt(text, at)
-  const showing = look.opacity > 0 || picked
-  if (!showing) return null
+  if (look.opacity <= 0 && !picked) return null
   const grab = (e: React.PointerEvent<HTMLDivElement>) =>
     dragOnStage(
       e,
@@ -94,7 +95,7 @@ const TextOnFilm = ({
         top: `${(text.y + look.dy) * 100}%`,
         fontSize: `${text.size * 100}cqh`,
         color: text.colour,
-        opacity: picked ? Math.max(look.opacity, 0.55) : look.opacity,
+        opacity: picked ? Math.max(look.opacity, PICKED_OPACITY) : look.opacity,
         transform: `translate(-50%, -50%) scale(${look.scale})`
       }}
       className={`film-text absolute cursor-move leading-title whitespace-pre ${FONT_LOOK[text.font]} ${
@@ -105,21 +106,16 @@ const TextOnFilm = ({
   )
 }
 
-const urlOfImage = (images: Array<{ name: string; path: string }>, name: string | undefined) => {
-  const found = images.find((one) => one.name === name)
-  return found ? getFileUrl(found.path) : null
-}
-
 const LayerOnFilm = ({
   layer,
-  url,
+  picture,
   at,
   picked,
   onPick,
   onMove
 }: {
   layer: EditLayer
-  url: string | null
+  picture: ImageSource | undefined
   at: number
   picked: boolean
   onPick: () => void
@@ -137,75 +133,168 @@ const LayerOnFilm = ({
         className='pointer-events-none absolute inset-0'
       />
     )
-  const grab = (e: React.PointerEvent<HTMLImageElement>) =>
-    dragOnStage(e, onPick, (x, y) => onMove(within(x), within(y)))
-  return url === null ? null : (
+  return picture ? (
     <img
       data-layer=''
-      src={url}
+      src={getFileUrl(picture.path)}
       alt=''
       draggable={false}
-      onPointerDown={grab}
+      onPointerDown={(e) => dragOnStage(e, onPick, (x, y) => onMove(within(x), within(y)))}
       style={{
         left: `${layer.x * 100}%`,
         top: `${layer.y * 100}%`,
         width: `${layer.width * 100}%`,
-        opacity: picked ? Math.max(opacity, 0.55) : opacity,
+        opacity: picked ? Math.max(opacity, PICKED_OPACITY) : opacity,
         transform: 'translate(-50%, -50%)'
       }}
       className={`absolute max-h-none max-w-none cursor-move ${picked ? 'outline-2 outline-offset-2 outline-pick outline-dashed' : ''}`}
     />
+  ) : null
+}
+
+const Deck = ({
+  video,
+  player,
+  clip,
+  opacity,
+  front
+}: {
+  video: React.RefObject<HTMLVideoElement | null>
+  player: FilmPlayer
+  clip: EditClip | null
+  opacity: number
+  front: boolean
+}) => {
+  const { reframe, follow } = clip ?? {}
+  const look = (seconds: number) => cameraWith(reframe!, follow, seconds)
+  const place = `absolute inset-0 h-full w-full ${front ? 'z-10' : ''}`
+  return (
+    <>
+      <video
+        ref={video}
+        playsInline
+        muted
+        preload='auto'
+        onSeeked={player.onFrame}
+        onError={player.onFrame}
+        onLoadedData={player.onFrame}
+        onLoadedMetadata={player.onSize}
+        style={{ opacity }}
+        className={`${place} object-contain ${clip && !reframe ? '' : 'invisible'}`}
+      />
+      {clip && reframe && (
+        <div
+          style={{ opacity }}
+          className={`pointer-events-none ${place}`}>
+          <ReframeView
+            video={video}
+            look={look(clip.start)}
+            lookAt={look}
+            aspect={player.upright ? 9 / 16 : 16 / 9}
+            className='h-full w-full'
+          />
+        </div>
+      )}
+    </>
   )
+}
+
+const PieceOfMusic = ({
+  src,
+  at,
+  volume,
+  playing
+}: {
+  src: string
+  at: number
+  volume: number
+  playing: boolean
+}) => {
+  const sound = useRef<HTMLAudioElement>(null)
+  useEffect(() => {
+    const player = sound.current
+    if (!player) return
+    if (!playing) return player.pause()
+    if (Math.abs(player.currentTime - at) > DRIFT) player.currentTime = at
+    player.volume = volume
+    if (player.paused) void player.play().catch(() => undefined)
+  }, [at, volume, playing])
+  return (
+    <audio
+      ref={sound}
+      src={src}
+      preload='auto'
+    />
+  )
+}
+
+const FilmMusic = ({
+  edit,
+  sources,
+  music,
+  player: { at, playing }
+}: {
+  edit: FilmEdit
+  sources: Map<string, EditSource>
+  music: MusicSource[]
+  player: FilmPlayer
+}) => {
+  const spans = heardIn(edit, sources)
+  return edit.music.map((piece) => {
+    const file = music.find((one) => one.name === piece.name)
+    const into = at - piece.at
+    return (
+      file && (
+        <PieceOfMusic
+          key={piece.id}
+          src={getFileUrl(file.path)}
+          at={piece.start + into}
+          volume={levelOf(edit, piece, spans, at)}
+          playing={playing && into >= 0 && into < clipLength(piece)}
+        />
+      )
+    )
+  })
+}
+
+const levelOf = (edit: FilmEdit, piece: EditMusic, spans: ReturnType<typeof heardIn>, at: number) =>
+  within(musicLevelAt(piece, edit.underSound, spans, at, edit.music))
+
+const heardWords = (edit: FilmEdit, sources: Map<string, EditSource>, { at, lead }: FilmPlayer) => {
+  const spans = heardIn(edit, sources)
+  const loudest = Math.max(
+    0,
+    ...edit.music
+      .filter((piece) => at >= piece.at && at < piece.at + clipLength(piece))
+      .map((piece) => levelOf(edit, piece, spans, at))
+  )
+  const percent = Math.round(loudest * 100)
+  const camera = lead?.clip.sound && sources.get(lead.clip.name)?.sound
+  if (camera) return percent > 0 ? t`Camera sound · music ${percent}%` : t`Camera sound`
+  return percent > 0 ? t`Music ${percent}%` : t`No sound`
 }
 
 const FilmPreview = ({
   edit,
-  at,
-  upright,
-  picked,
-  heard,
-  blank,
-  mix,
-  fading,
-  evenFront,
-  onReady,
-  framed,
-  videoRef,
-  underRef,
+  sources,
   images,
-  pickedLayer,
-  onPickText,
-  onMoveText,
-  onPickLayer,
-  onMoveLayer,
-  sourceAt,
-  onShape
+  player,
+  picked,
+  onPick,
+  onMove
 }: {
   edit: FilmEdit
-  at: number
-  upright: boolean
-  picked: string | null
-  heard: string
-  blank: boolean
-  mix: number
-  fading: boolean
-  evenFront: boolean
-  onReady: () => void
-  framed: boolean
-  videoRef: React.RefObject<HTMLVideoElement | null>
-  underRef: React.RefObject<HTMLVideoElement | null>
-  images: Array<{ name: string; path: string }>
-  pickedLayer: string | null
-  onPickText: (id: string) => void
-  onMoveText: (id: string, x: number, y: number) => void
-  onPickLayer: (id: string) => void
-  onMoveLayer: (id: string, x: number, y: number) => void
-  sourceAt: { clip: EditClip; seconds: number } | null
-  onShape: (upright: boolean) => void
+  sources: Map<string, EditSource>
+  images: ImageSource[]
+  player: FilmPlayer
+  picked: Selected | undefined
+  onPick: (item: Grouped) => void
+  onMove: (item: Grouped, x: number, y: number) => void
 }) => {
   const [guides, setGuides] = useState({ x: false, y: false })
-  const deck = (front: boolean) =>
-    `absolute inset-0 h-full w-full object-contain ${front ? (blank ? 'invisible' : 'z-10') : fading ? '' : 'invisible'}`
+  const { at, lead, blend, front, level, upright, decks } = player
+  const shown = lead && sources.has(lead.clip.name) ? lead.clip : null
+  const isPicked = (kind: Grouped['kind'], id: string) => picked?.kind === kind && picked.id === id
   return (
     <div className='film-room relative grid min-h-0 flex-1 place-items-center p-3'>
       <div
@@ -217,41 +306,18 @@ const FilmPreview = ({
         }}
         className='film-stage relative overflow-hidden rounded-corner bg-stage'>
         <div className='absolute inset-0 isolate'>
-          <video
-            ref={underRef}
-            playsInline
-            muted
-            preload='auto'
-            onSeeked={onReady}
-            onError={onReady}
-            onLoadedData={onReady}
-            style={{ opacity: evenFront ? 1 : mix }}
-            className={deck(!evenFront)}
-          />
-          <video
-            ref={videoRef}
-            playsInline
-            muted
-            preload='auto'
-            onSeeked={onReady}
-            onError={onReady}
-            onLoadedData={onReady}
-            style={{ opacity: evenFront ? mix : 1 }}
-            onLoadedMetadata={(e) =>
-              onShape(e.currentTarget.videoHeight > e.currentTarget.videoWidth)
-            }
-            className={deck(evenFront)}
-          />
+          {decks.map((video, deck) => (
+            <Deck
+              key={deck}
+              video={video}
+              player={player}
+              clip={deck === front ? shown : (blend?.out.clip ?? null)}
+              opacity={deck === front ? level : 1}
+              front={deck === front}
+            />
+          ))}
         </div>
-        {sourceAt?.clip.reframe && !blank && (
-          <ReframeView
-            video={evenFront ? videoRef : underRef}
-            look={cameraAt(sourceAt.clip.reframe.keys, sourceAt.seconds)}
-            aspect={upright ? 9 / 16 : 16 / 9}
-            className='pointer-events-none absolute inset-0 z-10 h-full w-full'
-          />
-        )}
-        {framed && <div className='film-safe pointer-events-none absolute' />}
+        {picked?.kind === 'text' && <div className='film-safe pointer-events-none absolute' />}
         {guides.x && (
           <div className='pointer-events-none absolute inset-y-0 left-1/2 w-px bg-pick' />
         )}
@@ -262,11 +328,11 @@ const FilmPreview = ({
           <LayerOnFilm
             key={layer.id}
             layer={layer}
-            url={urlOfImage(images, layer.name)}
+            picture={images.find((one) => one.name === layer.name)}
             at={at}
-            picked={pickedLayer === layer.id}
-            onPick={() => onPickLayer(layer.id)}
-            onMove={(x, y) => onMoveLayer(layer.id, x, y)}
+            picked={isPicked('layer', layer.id)}
+            onPick={() => onPick({ kind: 'layer', id: layer.id })}
+            onMove={(x, y) => onMove({ kind: 'layer', id: layer.id }, x, y)}
           />
         ))}
         {edit.texts.map((text) => (
@@ -274,9 +340,9 @@ const FilmPreview = ({
             key={text.id}
             text={text}
             at={at}
-            picked={picked === text.id}
-            onPick={() => onPickText(text.id)}
-            onMove={(x, y) => onMoveText(text.id, x, y)}
+            picked={isPicked('text', text.id)}
+            onPick={() => onPick({ kind: 'text', id: text.id })}
+            onMove={(x, y) => onMove({ kind: 'text', id: text.id }, x, y)}
             onGuides={setGuides}
           />
         ))}
@@ -286,11 +352,77 @@ const FilmPreview = ({
           </p>
         )}
         <span className='absolute top-3 left-3 rounded-full bg-scrim px-3 py-1 text-small font-semibold text-paper'>
-          {heard}
+          {heardWords(edit, sources, player)}
         </span>
       </div>
     </div>
   )
 }
 
-export { dragPointer, FilmPreview, FONT_LOOK }
+const ROUND =
+  'grid size-8 place-items-center rounded-full border border-line-strong bg-pane text-ink-2'
+
+const FilmControls = ({
+  edit,
+  sources,
+  player: { at, total, lead, playing, seek, toggle }
+}: {
+  edit: FilmEdit
+  sources: Map<string, EditSource>
+  player: FilmPlayer
+}) => {
+  const cuts = boundaries(edit)
+  const marks = (lead && sources.get(lead.clip.name)?.marks) ?? []
+  return (
+    <div className='flex flex-none items-center justify-center gap-3 px-4 py-2'>
+      <button
+        type='button'
+        aria-label={t`Previous clip`}
+        onClick={() => seek(cuts.filter((cut) => cut < at - 0.2).at(-1) ?? 0)}
+        className={ROUND}>
+        <Icon
+          name='skipBack'
+          size={14}
+        />
+      </button>
+      <button
+        type='button'
+        aria-label={playing ? t`Pause` : t`Play`}
+        title={t`Play or pause (Enter, Space)`}
+        aria-keyshortcuts='Enter Space'
+        onClick={toggle}
+        className='grid size-9.5 place-items-center rounded-full bg-ink text-pane'>
+        <Icon
+          name={playing ? 'pause' : 'play'}
+          size={14}
+        />
+      </button>
+      <button
+        type='button'
+        aria-label={t`Next clip`}
+        onClick={() => seek(cuts.find((cut) => cut > at + 0.01) ?? total)}
+        className={ROUND}>
+        <Icon
+          name='skipNext'
+          size={14}
+        />
+      </button>
+      <span className='min-w-23 text-center font-mono text-body tabular-nums'>
+        {`${clockOf(at)} / ${clockOf(total)}`}
+      </span>
+      {lead &&
+        marks
+          .filter((mark) => mark.at >= lead.clip.start && mark.at <= lead.clip.end)
+          .map((mark) => (
+            <Mini
+              key={mark.which}
+              title={t`Go to this mark`}
+              onClick={() => seek(lead.from + (mark.at - lead.clip.start) / speedOf(lead.clip))}>
+              {markName(mark.which)}
+            </Mini>
+          ))}
+    </div>
+  )
+}
+
+export { FilmControls, FilmMusic, FilmPreview }

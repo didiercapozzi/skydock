@@ -21,7 +21,8 @@ wants both ends of it.
 Every clip is asked once, in the background, in a pass of its own beside the proxies', off the original — a copy keeps the picture and the
 sound, not what the camera felt. Most clips have no jump in them: a clip shot on the ground, one
 that never left the plane, one off a camera that measures nothing. Saying so is the answer, kept so
-that nothing is asked twice, and it is never made up.
+that nothing is asked twice, and it is never made up: a clip SkyDock was closed on while it was read, or
+that it has no tool to read, is asked again the next time.
 
 The whole clip is read before anything is marked, never the first thing that looks like a door: a
 clip can hold a lull aboard the aeroplane long before the real exit, and taking the first dip would

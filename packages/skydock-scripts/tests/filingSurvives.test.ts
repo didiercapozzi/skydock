@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { loadManifestAsync, saveManifest } from '../src/manifest'
-import { reclusterGroups } from '../src/clustering'
+import { regroupLooseFiles } from '../src/clustering'
 import { containCrop, fitRatio } from '../src/frameCrop'
 import type { Manifest, ManifestFile } from '../src/types'
 import { createTmpDir } from './fixtures'
@@ -24,7 +24,6 @@ const filed = (extra: Partial<ManifestFile> = {}): Manifest => {
   const list = files().map((f, i) => (i === 0 ? { ...f, ...extra } : f))
   return {
     version: 1,
-    createdAt: '2026-09-17',
     files: list,
     groups: [
       {
@@ -106,7 +105,7 @@ describe('a record that cannot be read', () => {
     } catch {
       return
     }
-    reclusterGroups(loaded!)
+    regroupLooseFiles(loaded!)
     expect(loaded!.groups.map((g) => g.destination)).toEqual(['Yverdon'])
     expect(loaded!.groups.map((g) => g.passenger?.lastname)).toEqual(['Favre'])
   })

@@ -107,7 +107,7 @@ journal. Interrupting this side stops it over there, as it always did.
 or the AppImage beside it. It is built in here and run out there, which is the ordinary case for an
 Electron app: it carries its own engine, and the only thing it takes from the machine is the screen.
 
-A change to `electron/main.ts` or `electron/preload.ts` is not seen until the window files are in that build: `npm run installers:shell` puts them there in a second, then close the window and open it again. The page itself needs nothing — it is the development server's, and reloads as it is edited.
+A change to anything in `electron/` is not seen until the window files are in that build: `npm run installers:shell` puts them there in a second, then close the window and open it again. The page itself needs nothing — it is the development server's, and reloads as it is edited.
 
 The app's icons (the favicon, the web icons and the installers' `.png`, `.ico` and `.icns`) are all drawn from `web/public/logo.svg`: change the drawing there and run `npm run icons`. `Mark` in `web/app/components/icons.tsx` draws the same shape in the app's own colours, so change it with the SVG.
 
@@ -206,12 +206,12 @@ ExifTool, and takes ffmpeg and ffprobe from `SKYDOCK_TOOLS_DIR` or from this mac
 beside them — with the `drawtext` filter, which the texts of a film are drawn with, and with H.264, H.265 and,
 on Linux, AV1 — which is what a release does; a folder that already holds the two is not fetched again,
 so an older build there is replaced by deleting it — it prints the folder to hand over. The window itself is
-two TypeScript files built into what Electron runs by
+the TypeScript in `electron/`, built into what Electron runs by
 [scripts/build-shell.ts](../scripts/build-shell.ts); `npm run app` and `npm run installers` run it
 first.
 
 Everything the app carries sits in its own `resources/` folder, which is where
-[electron/main.ts](../electron/main.ts) looks for it — so nothing of SkyDock's is ever installed over
+[electron/server.ts](../electron/server.ts) looks for it — so nothing of SkyDock's is ever installed over
 a program of the machine's own. The server ends when the app does, whatever ends the app.
 
 What comes out, built here with this machine's ffmpeg rather than the static one a release fetches:

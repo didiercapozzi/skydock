@@ -2,6 +2,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { busyWith, busyWithFiles, jumpsOfMontage, scopeOfFiles } from '../src/busy'
+import { job } from '../src/live'
 import { processJumps } from '../src/process'
 import { runUpload } from '../src/uploading'
 import type { Manifest } from '../src/types'
@@ -20,12 +21,12 @@ afterEach(() => {
 })
 
 const whileUploading = async (
-  job: { key: string; label: string; groupIds?: string[] },
+  upload: { label: string; groupIds?: string[]; destinations?: string[] },
   look: () => void
 ) => {
   let release = () => {}
   const gate = new Promise<void>((resolve) => (release = resolve))
-  const uploading = runUpload(job, () => gate)
+  const uploading = runUpload(upload, () => gate)
   try {
     look()
   } finally {
@@ -56,28 +57,28 @@ describe('what is being written right now', () => {
   })
 
   it('is a montage being uploaded, asked about by its jump', () =>
-    whileUploading({ key: 'montage:g1', label: 'Luc Favre', groupIds: ['g1'] }, () => {
+    whileUploading({ label: 'Luc Favre', groupIds: ['g1'] }, () => {
       expect(busyWith({ groupIds: ['g1'] })).toBe('uploading')
       expect(busyWith({ groupIds: ['g2'] })).toBeNull()
     }))
 
   it('is a dropzone being uploaded, asked about by its name or by one of the jumps sent', async () => {
-    await whileUploading({ key: 'dest:Yverdon', label: 'Yverdon' }, () => {
+    await whileUploading({ label: 'Yverdon', destinations: ['Yverdon'] }, () => {
       expect(busyWith({ destination: 'Yverdon' })).toBe('uploading')
       expect(busyWith({ destination: 'Colombier' })).toBeNull()
     })
-    await whileUploading({ key: 'group:g1+g2', label: 'Yverdon', groupIds: ['g1', 'g2'] }, () => {
+    await whileUploading({ label: 'Yverdon', groupIds: ['g1', 'g2'] }, () => {
       expect(busyWith({ groupIds: ['g2'] })).toBe('uploading')
     })
   })
 
   it('is a dropzone being uploaded, asked about by the jumps filed there', () =>
-    whileUploading({ key: 'dest:Yverdon', label: 'Yverdon', groupIds: ['y1', 'y2'] }, () => {
+    whileUploading({ label: 'Yverdon', groupIds: ['y1', 'y2'] }, () => {
       expect(busyWith({ groupIds: ['y2'] })).toBe('uploading')
     }))
 
   it('is any upload at all, when everything is asked about', () =>
-    whileUploading({ key: 'montage:g1', label: 'Luc Favre', groupIds: ['g1'] }, () => {
+    whileUploading({ label: 'Luc Favre', groupIds: ['g1'] }, () => {
       expect(busyWith({})).toBe('uploading')
     }))
 
@@ -111,19 +112,23 @@ describe('what is being written right now', () => {
   })
 
   it('is a film being rendered, for its own montage only — never the whole board', () => {
-    globalThis.skydockRendering = new Map([['g1', new AbortController()]])
+    const rendering = job({
+      type: 'render',
+      label: 'Luc Favre',
+      scope: { groupIds: ['g1'], destinations: [] }
+    })
     try {
       expect(busyWith({ groupIds: ['g1'] })).toBe('rendering')
       expect(busyWith({ groupIds: ['g2'] })).toBeNull()
       expect(busyWith({ destination: 'Yverdon' })).toBeNull()
       expect(busyWith({})).toBeNull()
     } finally {
-      globalThis.skydockRendering = undefined
+      rendering.finish()
     }
   })
 
   it('counts only the kinds of work asked about', () =>
-    whileUploading({ key: 'montage:g1', label: 'Luc Favre', groupIds: ['g1'] }, () => {
+    whileUploading({ label: 'Luc Favre', groupIds: ['g1'] }, () => {
       expect(busyWith({ groupIds: ['g1'] }, ['process', 'render'])).toBeNull()
       expect(busyWith({ groupIds: ['g1'] }, ['upload'])).toBe('uploading')
     }))
@@ -132,7 +137,6 @@ describe('what is being written right now', () => {
 describe('what a change touches', () => {
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-08',
     files: [
       { id: 'a', path: '/o/a.mp4', filename: 'a.mp4', size: 1, mtime: 1 },
       { id: 'b', path: '/o/b.mp4', filename: 'b.mp4', size: 1, mtime: 2, destination: 'Yverdon' },
@@ -175,7 +179,7 @@ describe('what a change touches', () => {
         { id: 'x', path: '/o/x.mp4', filename: 'x.mp4', size: 1, mtime: 3 }
       ]
     }
-    await whileUploading({ key: 'montage:m1', label: 'Luc Favre', groupIds: ['m1'] }, () => {
+    await whileUploading({ label: 'Luc Favre', groupIds: ['m1'] }, () => {
       expect(busyWithFiles(loose, new Set(['x']))).toBeNull()
       expect(busyWithFiles(loose, new Set(['a']))).toBe('uploading')
     })

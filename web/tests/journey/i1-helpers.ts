@@ -6,7 +6,7 @@ import type { Page } from 'playwright'
 import type { World } from './app'
 import type { Journey } from './harness'
 import { editFile, WHO } from './media'
-import { readJson } from './record'
+import { groupsOf, readJson } from './record'
 import { details, place } from './steps'
 
 const putEdit = (world: World, who = WHO, day?: string) => {
@@ -27,23 +27,22 @@ const makeEdit = async (j: Journey, who = WHO, day?: string) => {
 const seedMoments = (world: World) => {
   const file = path.join(world.output, 'manifest.json')
   const record = z
-    .looseObject({ files: z.array(z.looseObject({ filename: z.string() })) })
+    .looseObject({ files: z.array(z.looseObject({ path: z.string() })) })
     .parse(readJson(world, 'manifest.json'))
   for (const clip of record.files)
-    if (/^DJI_2026090609(00|03)00_000[67]_D\.MP4$/.test(clip.filename))
+    if (/\/DJI_2026090609(00|03)00_000[67]_D\.MP4$/.test(clip.path))
       clip.moments = { exit: 1, opening: 2, landing: 3 }
   fs.writeFileSync(file, JSON.stringify(record))
 }
 
 const seedTrim = (world: World, groupId = 'group_1') => {
-  const file = path.join(world.output, 'groups.json')
+  const file = path.join(world.output, 'manifest.json')
   const record = z
-    .object({
-      groups: z.array(z.looseObject({ id: z.string(), files: z.array(z.looseObject({})) }))
-    })
-    .parse(readJson(world, 'groups.json'))
-  const first = record.groups.find((g) => g.id === groupId)?.files[0]
-  if (first) first.cropStart = 1
+    .looseObject({ files: z.array(z.looseObject({ id: z.string() })) })
+    .parse(readJson(world, 'manifest.json'))
+  const first = groupsOf(world).find((g) => g.id === groupId)?.files[0]
+  const clip = record.files.find((one) => one.id === first?.id)
+  if (clip) clip.cropStart = 1
   fs.writeFileSync(file, JSON.stringify(record))
 }
 

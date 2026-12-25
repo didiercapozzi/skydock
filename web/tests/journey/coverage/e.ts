@@ -13,6 +13,7 @@ const PROXIES = 'makes a small copy of each large clip in view, while the board 
 
 const covers: Record<string, string[]> = {
   'Work shown as it happens': [SHOWN, PROXIES, 'plays a large clip from its small copy'],
+  'The small copies, made in view': [PROXIES],
   Acting: [PLAIN, ONLY],
   "A dropzone's step stands beside what it deals with": [STEP, ONLY],
   "A destination's page is headed as every calm page is": [HEAD],

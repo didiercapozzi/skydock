@@ -28,7 +28,7 @@ const mainRun = (held: ManifestFile[]) => {
 
 const offGap = (held: ManifestFile[]) => {
   const main = new Set(mainRun(held))
-  return new Set(held.flatMap((f) => (f.id && !f.copyOf && !main.has(f) ? [f.id] : [])))
+  return new Set(held.filter((f) => !f.copyOf && !main.has(f)).map((f) => f.id))
 }
 
 const startOfFiles = (files: ManifestFile[]) => mainRun(files)[0]?.mtime ?? 0
@@ -43,63 +43,10 @@ const buildGroup = (files: ManifestFile[], id: string, label: string) => ({
   files
 })
 
-const idMinter = (taken: Iterable<string>) => {
-  const used = new Set(taken)
-  let idx = 1
-  return {
-    used,
-    next: () => {
-      while (used.has(`group_${idx}`)) idx++
-      const id = `group_${idx}`
-      used.add(id)
-      return id
-    }
-  }
-}
-
-const reclusterGroups = (manifest: Manifest) => {
-  const previous = new Map<string, ManifestGroup>()
-  for (const group of manifest.groups)
-    for (const file of group.files) if (file.id) previous.set(file.id, group)
-
-  const copies = manifest.files.filter((f) => f.copyOf)
-  const mint = idMinter([])
-  manifest.groups = splitByGap(manifest.files.filter((f) => !f.copyOf))
-    .filter((files) => files.length > 1)
-    .map((files) => {
-      const counts = new Map<ManifestGroup, number>()
-      for (const file of files) {
-        const before = file.id ? previous.get(file.id) : undefined
-        if (before) counts.set(before, (counts.get(before) ?? 0) + 1)
-      }
-      let dominant: ManifestGroup | undefined
-      let most = 0
-      for (const [group, count] of counts) {
-        if (count > most) {
-          most = count
-          dominant = group
-        }
-      }
-      const keepsId = dominant !== undefined && !mint.used.has(dominant.id)
-      if (keepsId && dominant) mint.used.add(dominant.id)
-      const id = keepsId && dominant ? dominant.id : mint.next()
-      return {
-        ...buildGroup(files, id, dominant?.label ?? id),
-        processed: dominant?.processed,
-        passenger: dominant?.passenger,
-        destination: dominant?.destination,
-        ...(keepsId && dominant?.name ? { name: dominant.name } : {})
-      }
-    })
-  const homeless = new Set<string>()
-  for (const copy of copies) {
-    const was = copy.id ? previous.get(copy.id) : undefined
-    const home = was && manifest.groups.find((g) => g.id === was.id)
-    const held = was?.files.find((f) => f.id === copy.id)
-    if (home && held) home.files = [...home.files, held].sort((a, b) => a.mtime - b.mtime)
-    else if (copy.id && !copy.destination) homeless.add(copy.id)
-  }
-  if (homeless.size > 0) manifest.files = manifest.files.filter((f) => !f.id || !homeless.has(f.id))
+const nextGroupId = ({ groups }: Manifest) => {
+  let n = 1
+  while (groups.some((group) => group.id === `group_${n}`)) n++
+  return `group_${n}`
 }
 
 const groupNewFiles = (manifest: Manifest, added: ManifestFile[]) => {
@@ -124,7 +71,7 @@ const groupNewFiles = (manifest: Manifest, added: ManifestFile[]) => {
 
 const groupFromFiles = (manifest: Manifest, files: ManifestFile[], destination?: string) => {
   if (files.length === 0) return null
-  const id = idMinter(manifest.groups.map((g) => g.id)).next()
+  const id = nextGroupId(manifest)
   const group: ManifestGroup = {
     ...buildGroup(sortFilesByMtime(files), id, id),
     ...(destination ? { destination } : {})
@@ -134,22 +81,17 @@ const groupFromFiles = (manifest: Manifest, files: ManifestFile[], destination?:
 }
 
 const freshIds = (manifest: Manifest) => {
-  const filed = new Set(manifest.groups.filter(isFiled).flatMap((g) => g.files.map((f) => f.id)))
-  return new Set(
-    manifest.files.flatMap((f) => (f.id && !f.destination && !filed.has(f.id) ? [f.id] : []))
-  )
+  const filed = new Set(manifest.groups.filter(isFiled).flatMap((g) => idsOf(g.files)))
+  return new Set(idsOf(manifest.files.filter((f) => !f.destination && !filed.has(f.id))))
 }
 
 const looseFiles = (manifest: Manifest) => {
   const grouped = new Set(manifest.groups.flatMap((g) => idsOf(g.files)))
-  return manifest.files.filter((f) => f.id && !grouped.has(f.id) && !f.destination)
+  return manifest.files.filter((f) => !grouped.has(f.id) && !f.destination)
 }
 
 const regroupLooseFiles = (manifest: Manifest) => {
-  const loose = looseFiles(manifest)
-  if (loose.length === 0) return 0
-
-  const batches = splitByGap(loose).filter((files) => files.length > 1)
+  const batches = splitByGap(looseFiles(manifest)).filter((files) => files.length > 1)
   for (const files of batches) groupFromFiles(manifest, files)
   return batches.length
 }
@@ -159,44 +101,35 @@ const groupableCount = (files: ManifestFile[]) =>
     .filter((run) => run.length > 1)
     .reduce((n, run) => n + run.length, 0)
 
-const shiftFiles = (manifest: Manifest, ids: Set<string>, offsetSeconds: number) => {
-  const shifted = new Set<ManifestFile>()
-  const shiftOne = (file: ManifestFile) => {
-    if (!file.id || !ids.has(file.id) || shifted.has(file)) return
-    shifted.add(file)
-    file.mtime += offsetSeconds
-  }
-  for (const file of manifest.files) shiftOne(file)
-  for (const group of manifest.groups) for (const file of group.files) shiftOne(file)
-  for (const group of manifest.groups) {
-    if (group.files.some((f) => shifted.has(f))) group.day = dayOfFiles(group.files)
-  }
-}
-
-const shiftGroupTo = (manifest: Manifest, group: ManifestGroup, anchorEpoch: number) => {
-  if (group.files.length === 0) return
-  const offset = Math.round(anchorEpoch) - startOfFiles(group.files)
-  if (offset === 0) return
-  shiftFiles(manifest, new Set(idsOf(group.files)), offset)
-}
-
 const restamp = (manifest: Manifest, ids: Set<string>, next: (mtime: number) => number) => {
-  const everyone = [...manifest.files, ...manifest.groups.flatMap((g) => g.files)]
-  const moved = new Map<string, number>()
-  for (const file of everyone)
-    if (file.id && ids.has(file.id) && !moved.has(file.id)) moved.set(file.id, next(file.mtime))
-  if (moved.size === 0) return false
-  const days = new Map(manifest.groups.map((g) => [g, g.day]))
-  for (const file of everyone) if (file.id && moved.has(file.id)) file.mtime = moved.get(file.id)!
-  for (const group of manifest.groups) {
-    const picked = group.files.filter((f) => f.id && moved.has(f.id))
-    if (picked.length === 0) continue
-    group.files.sort((a, b) => a.mtime - b.mtime)
-    group.day =
-      picked.length < group.files.length ? (days.get(group) ?? group.day) : dayOfFiles(group.files)
+  const picked = manifest.files.filter((f) => ids.has(f.id))
+  for (const file of picked) file.mtime = next(file.mtime)
+  const touched = manifest.groups.filter((g) => g.files.some((f) => ids.has(f.id)))
+  for (const group of touched) group.files = sortFilesByMtime(group.files)
+  return {
+    found: picked.length > 0,
+    whole: touched.filter((g) => g.files.every((f) => ids.has(f.id)))
   }
-  return true
 }
+
+const restampWithDays = (...asked: Parameters<typeof restamp>) => {
+  const { found, whole } = restamp(...asked)
+  for (const group of whole) group.day = dayOfFiles(group.files)
+  return found
+}
+
+const shiftFiles = (manifest: Manifest, ids: Set<string>, offsetSeconds: number) =>
+  restampWithDays(manifest, ids, (mtime) => mtime + offsetSeconds)
+
+const shiftGroupTo = (manifest: Manifest, group: ManifestGroup, anchorEpoch: number) =>
+  shiftFiles(
+    manifest,
+    new Set(idsOf(group.files)),
+    Math.round(anchorEpoch) - startOfFiles(group.files)
+  )
+
+const retimeFile = (manifest: Manifest, id: string, epoch: number) =>
+  restamp(manifest, new Set([id]), () => Math.round(epoch)).found
 
 const secondsIntoDay = (epoch: number) => {
   const at = new Date(epoch * 1000)
@@ -204,35 +137,21 @@ const secondsIntoDay = (epoch: number) => {
 }
 
 const gatherFilesAt = (manifest: Manifest, ids: Set<string>, anchorEpoch: number) => {
-  const times = [...manifest.files, ...manifest.groups.flatMap((g) => g.files)]
-    .filter((f) => f.id && ids.has(f.id))
-    .map((f) => f.mtime)
-  if (times.length === 0) return false
-  const anchor = new Date(Math.round(anchorEpoch) * 1000)
-  const lowest = Math.min(...times.map(secondsIntoDay))
-  return restamp(manifest, ids, (mtime) =>
+  const times = manifest.files.filter((f) => ids.has(f.id)).map((f) => secondsIntoDay(f.mtime))
+  const later = secondsIntoDay(anchorEpoch) - Math.min(...times)
+  const day = new Date(Math.round(anchorEpoch) * 1000)
+  return restampWithDays(manifest, ids, (mtime) =>
     Math.floor(
       new Date(
-        anchor.getFullYear(),
-        anchor.getMonth(),
-        anchor.getDate(),
+        day.getFullYear(),
+        day.getMonth(),
+        day.getDate(),
         0,
         0,
-        secondsIntoDay(anchorEpoch) + secondsIntoDay(mtime) - lowest
+        later + secondsIntoDay(mtime)
       ).getTime() / 1000
     )
   )
-}
-
-const retimeFile = (manifest: Manifest, id: string, epoch: number) => {
-  const touched = [...manifest.files, ...manifest.groups.flatMap((g) => g.files)].filter(
-    (f) => f.id === id
-  )
-  if (touched.length === 0) return false
-  for (const file of touched) file.mtime = Math.round(epoch)
-  for (const group of manifest.groups)
-    if (group.files.some((f) => f.id === id)) group.files.sort((a, b) => a.mtime - b.mtime)
-  return true
 }
 
 export {
@@ -243,7 +162,6 @@ export {
   groupNewFiles,
   looseFiles,
   offGap,
-  reclusterGroups,
   regroupLooseFiles,
   retimeFile,
   shiftFiles,

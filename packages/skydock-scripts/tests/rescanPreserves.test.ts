@@ -92,6 +92,18 @@ describe('a scan keeps the work already done', () => {
     ])
   })
 
+  it('writes nothing and says nothing changed when the disk is as it was', async () => {
+    writeTempFile(path.join(outputDir, 'original_files'), 'DJI_0001.MP4')
+    await scanMedia({ outputDir })
+    const manifestPath = path.join(outputDir, 'manifest.json')
+    const written = fs.statSync(manifestPath).ino
+
+    const again = await scanMedia({ outputDir })
+
+    expect(again).toMatchObject({ added: 0, removed: 0, moved: 0, unchanged: true, fileCount: 1 })
+    expect(fs.statSync(manifestPath).ino).toBe(written)
+  })
+
   it('lets the disk win on what the disk measures', async () => {
     const origDir = path.join(outputDir, 'original_files')
     const target = writeTempFile(origDir, 'DJI_0001.MP4')
@@ -207,6 +219,29 @@ describe('a scan keeps the work already done', () => {
       expect(await jumpOf('A3.MP4')).toBeUndefined()
     })
 
+    it('keeps a montage that has no files left, its film being on the storage, when new files are found', async () => {
+      shoot('GX01.MP4', 0)
+      await scanMedia({ outputDir })
+      const board = (await loadManifestAsync(manifestPath()))!
+      board.groups.push({
+        id: 'film',
+        label: 'film',
+        day: '01.08.2026',
+        montageJump: true,
+        passenger: { firstname: 'Luc', lastname: 'Favre' },
+        uploaded: { at: 1 },
+        files: []
+      })
+      await saveManifest(manifestPath(), board)
+
+      shoot('GX02.MP4', 90)
+      await scanMedia({ outputDir })
+
+      const after = (await loadManifestAsync(manifestPath()))!
+      expect(after.files).toHaveLength(2)
+      expect(after.groups.map((g) => g.id)).toContain('film')
+    })
+
     it('leaves a new file with no neighbours loose', async () => {
       await twoJumps()
       shoot('LONE.MP4', 600)
@@ -217,6 +252,35 @@ describe('a scan keeps the work already done', () => {
       expect(
         (await loadManifestAsync(manifestPath()))!.files.some((f) => f.filename === 'LONE.MP4')
       ).toBe(true)
+    })
+  })
+
+  describe('a file that changed on the disk', () => {
+    const origDir = () => path.join(outputDir, 'original_files')
+    const manifestPath = () => path.join(outputDir, 'manifest.json')
+    const load = async () => (await loadManifestAsync(manifestPath()))!
+
+    it('stays in its jump, with its new size, when nothing else is new', async () => {
+      const at = (name: string, fill: number, size: number) => {
+        const target = writeTempFile(origDir(), name, Buffer.alloc(size, fill))
+        const when = new Date(2026, 7, 1, 10, fill, 0)
+        fs.utimesSync(target, when, when)
+      }
+      at('GX01.MP4', 1, 512)
+      at('GX02.MP4', 2, 512)
+      await scanMedia({ outputDir })
+      const jump = (await load()).groups[0]!
+
+      at('GX01.MP4', 1, 900)
+      const again = await scanMedia({ outputDir })
+
+      const after = await load()
+      expect(again.unchanged).toBe(false)
+      expect(after.groups.map((g) => g.id)).toEqual([jump.id])
+      expect(after.groups[0]!.files.map((f) => [f.filename, f.size])).toEqual([
+        ['GX01.MP4', 900],
+        ['GX02.MP4', 512]
+      ])
     })
   })
 
@@ -327,6 +391,27 @@ describe('a scan keeps the work already done', () => {
 
       const after = (await loadManifestAsync(manifestPath))!
       expect(after.files.some((f) => f.copyOf)).toBe(false)
+    })
+
+    it('stays when it was freed, living on the storage only, once its original is no longer on the board', async () => {
+      const { manifestPath, shared, target, at } = await twoJumps()
+      const manifest = (await loadManifestAsync(manifestPath))!
+      const copy = manifest.files.find((f) => f.copyOf === shared.id)!
+      const keeping = manifest.groups.find((g) => g.id === target)!
+      manifest.files = [...manifest.files.filter((f) => f.path !== shared.path), copy]
+      for (const group of manifest.groups)
+        group.files = group.files.filter((f) => f.path !== shared.path)
+      keeping.files.push(copy)
+      copy.freed = true
+      await saveManifest(manifestPath, manifest)
+      fs.rmSync(shared.path)
+      at('C1.MP4', 5, 300)
+
+      await scanMedia({ outputDir })
+
+      const after = (await loadManifestAsync(manifestPath))!
+      expect(after.files.find((f) => f.id === copy.id)?.freed).toBe(true)
+      expect(after.groups.find((g) => g.id === target)?.files.map((f) => f.id)).toContain(copy.id)
     })
   })
 })

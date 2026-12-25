@@ -1,7 +1,8 @@
 import { dsmRequestUrl, listNasFiles, normalizeNasPath } from './nas'
 import type { NasSession } from './nas'
 import type { StorageFile } from './storageEntry'
-import { folderOfUpload } from './montageIndex'
+import { folderOfUpload, INDEX_NAME as MONTAGES_LIST } from './montageIndex'
+import { INDEX_NAME as ORIGINS_LIST } from './originIndex'
 import type { Manifest } from './types'
 import { destBaseOf, targetForGroup } from './upload'
 import { getOutputDir, isVideoFile } from './utils'
@@ -39,7 +40,7 @@ const kindOf = (name: string): StorageFile['kind'] =>
 
 const KIND_ORDER = { video: 0, photo: 1, other: 2 }
 
-const OWN_RECORDS = new Set(['skydock-montages.json', 'skydock-origins.json'])
+const OWN_RECORDS = new Set([MONTAGES_LIST, ORIGINS_LIST])
 
 const listStorageFolder = async (
   session: NasSession,

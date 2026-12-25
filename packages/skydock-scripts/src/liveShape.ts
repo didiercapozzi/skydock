@@ -2,8 +2,6 @@ import { z } from 'zod'
 import { proxyFactSchema, montageFactSchema } from './boardAnswer'
 import { jumpMomentsSchema } from './types'
 
-const workSchema = z.enum(['process', 'proxy', 'moments'])
-
 const jobTypeSchema = z.enum([
   'free',
   'free-place',
@@ -43,18 +41,10 @@ const jobOutcomeSchema = z.object({
 const jobRowPatchSchema = jobRowSchema.partial().required({ key: true })
 
 const liveEventSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('proxy'), path: z.string(), fact: proxyFactSchema }),
   z.object({
-    kind: z.literal('file'),
-    work: workSchema,
+    kind: z.literal('moments'),
     fileId: z.string(),
-    percent: z.number()
-  }),
-  z.object({
-    kind: z.literal('file-done'),
-    work: workSchema,
-    fileId: z.string(),
-    ok: z.boolean(),
-    proxy: z.object({ path: z.string(), fact: proxyFactSchema }).optional(),
     moments: jumpMomentsSchema.nullable().optional()
   }),
   z.object({
@@ -115,8 +105,14 @@ const liveEventSchema = z.discriminatedUnion('kind', [
 
 type LiveEvent = z.infer<typeof liveEventSchema>
 
+type JobOutcome = z.infer<typeof jobOutcomeSchema>
 type JobRow = z.infer<typeof jobRowSchema>
 type JobRowPatch = z.infer<typeof jobRowPatchSchema>
+
+const isTakenUpAgain = ({ type }: { type: z.infer<typeof jobTypeSchema> }) =>
+  type === 'proxy' || type === 'moments'
+
+const hasEnded = ({ at }: JobRow) => at !== 'later' && at !== 'now'
 
 const mergeRow = (rows: JobRow[], patch: JobRowPatch) =>
   rows.some((row) => row.key === patch.key)
@@ -124,12 +120,13 @@ const mergeRow = (rows: JobRow[], patch: JobRowPatch) =>
     : [...rows, { name: patch.key, size: 0, at: 'later' as const, ...patch }]
 
 export {
+  hasEnded,
+  isTakenUpAgain,
   jobOutcomeSchema,
   jobRowPatchSchema,
   jobRowSchema,
   jobTypeSchema,
   liveEventSchema,
-  mergeRow,
-  workSchema
+  mergeRow
 }
-export type { JobRow, JobRowPatch, LiveEvent }
+export type { JobOutcome, JobRow, JobRowPatch, LiveEvent }

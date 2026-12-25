@@ -1,8 +1,21 @@
+import type { LiveEvent } from './liveShape'
+
+type Job = Extract<LiveEvent, { kind: 'job' }>
+
 type Work = { type: 'process' | 'upload' | 'render'; groupIds: string[]; destinations: string[] }
 
 type BusyScope = { groupIds?: string[]; destination?: string; destinations?: string[] }
 
 type Busy = 'processing' | 'uploading' | 'rendering'
+
+const workOf = ({
+  type,
+  groupIds = [],
+  destinations = []
+}: Pick<Job, 'type' | 'groupIds' | 'destinations'>): Work[] =>
+  type === 'process' || type === 'upload' || type === 'render'
+    ? [{ type, groupIds, destinations }]
+    : []
 
 const BUSY_OF = { process: 'processing', upload: 'uploading', render: 'rendering' } as const
 
@@ -26,5 +39,5 @@ const busyAmong = (
   return held ? BUSY_OF[held] : null
 }
 
-export { busyAmong }
+export { busyAmong, workOf }
 export type { Busy, BusyScope, Work }

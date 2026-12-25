@@ -1,8 +1,8 @@
 import { i18n } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import type { JumpMoments, JumpTrack } from '@skydock/scripts'
-import { useEffect, useRef, useState } from 'react'
-import { slidView, zoomedView } from '../helpers/zoomView'
+import { clamp } from '../helpers/zoomView'
+import { useTimeline } from '../hooks/useTimeline'
 import { clock } from './utils'
 
 const HEIGHT = 96
@@ -58,8 +58,6 @@ const reach = (values: (number | null)[]) => {
   return known.length > 0 ? { low: Math.min(...known), high: Math.max(...known) } : null
 }
 
-const at = (values: (number | null)[] | undefined, point: number) => values?.[point] ?? null
-
 const phaseAt = (moments: JumpMoments | null | undefined, time: number) =>
   PHASES.reduce(
     (found, one) => {
@@ -69,9 +67,8 @@ const phaseAt = (moments: JumpMoments | null | undefined, time: number) =>
     PHASES[0] as (typeof PHASES)[number]
   )
 
-const JumpGraph = ({
+const Graph = ({
   track,
-  waiting,
   moments,
   currentTime,
   duration,
@@ -81,8 +78,7 @@ const JumpGraph = ({
   joined = false,
   onSeek
 }: {
-  track: JumpTrack | null
-  waiting: boolean
+  track: JumpTrack
   moments?: JumpMoments | null
   currentTime: number
   duration: number
@@ -92,164 +88,55 @@ const JumpGraph = ({
   joined?: boolean
   onSeek: (seconds: number) => void
 }) => {
-  const frame = useRef<HTMLDivElement | null>(null)
-  const [node, setNode] = useState<HTMLDivElement | null>(null)
-  const [dragging, setDragging] = useState(false)
-  const slidFrom = useRef<{ x: number; offset: number } | null>(null)
-
-  const seconds = track?.seconds ?? duration
-  const shownSpan = (): [number, number] =>
-    view && view.span > 0 && view.span < seconds ? [view.from, view.span] : [0, seconds || 1]
-  const timeAt = (clientX: number) => {
-    const box = frame.current?.getBoundingClientRect()
-    if (!box || box.width === 0) return 0
-    const ratio = (clientX - box.left) / box.width
-    const [from, span] = shownSpan()
-    return Math.min(seconds, Math.max(0, from + ratio * span))
-  }
-
-  const zoomNow = view && view.span > 0 ? Math.max(1, duration / view.span) : 1
-  const startNow = view?.from ?? 0
-
-  useEffect(() => {
-    if (!node || !onZoom || duration <= 0) return
-    const wheel = (e: WheelEvent) => {
-      e.preventDefault()
-      const box = node.getBoundingClientRect()
-      const next = zoomedView({
-        duration,
-        zoom: zoomNow,
-        offset: startNow,
-        ratio: Math.min(1, Math.max(0, (e.clientX - box.left) / (box.width || 1))),
-        deltaY: e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
-      })
-      onZoom(next.zoom, next.offset)
-    }
-    node.addEventListener('wheel', wheel, { passive: false })
-    return () => node.removeEventListener('wheel', wheel)
-  }, [node, onZoom, duration, zoomNow, startNow])
-
-  const handleDown = (e: React.PointerEvent) => {
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId)
-    } catch {}
-    setDragging(true)
-    if ((e.ctrlKey || e.metaKey) && onSlide) {
-      slidFrom.current = { x: e.clientX, offset: startNow }
-      return
-    }
-    onSeek(timeAt(e.clientX))
-  }
-
-  const handleMove = (e: React.PointerEvent) => {
-    if (!dragging) return
-    const from = slidFrom.current
-    const width = frame.current?.getBoundingClientRect().width
-    if (from && width && onSlide) {
-      onSlide(
-        slidView({ duration, zoom: zoomNow, offset: from.offset, dx: e.clientX - from.x, width })
-      )
-      return
-    }
-    onSeek(timeAt(e.clientX))
-  }
-
-  const handleUp = (e: React.PointerEvent) => {
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId)
-    } catch {}
-    slidFrom.current = null
-    setDragging(false)
-  }
-
-  if (waiting)
-    return (
-      <div className='font-mono text-micro text-ink-3'>{t`Reading what the camera measured…`}</div>
-    )
-  if (!track) return null
+  const { altitude, force, rate, speed } = track
+  const seconds = track.seconds || 1
+  const { from, span } =
+    view && view.span > 0 && view.span < seconds ? view : { from: 0, span: seconds }
+  const { bar, pointer } = useTimeline({ duration, from, span, onZoom, onSlide, onSeek })
 
   const point = Math.min(
-    track.force.length - 1,
-    Math.max(0, Math.round((currentTime / (seconds || 1)) * track.force.length))
+    force.length - 1,
+    Math.max(0, Math.round((currentTime / seconds) * force.length))
   )
-  const [fromAt, spanAt] = shownSpan()
-  const along = (time: number) => `${Math.min(100, Math.max(0, ((time - fromAt) / spanAt) * 100))}%`
-
+  const along = (time: number) => (time / seconds) * ALONG
   const felt = { low: 0, high: FORCE_TO, stroke: 'stroke-sky-400' }
-  const force: Line[] = [
-    { ...felt, at: track.force, faint: true },
-    { ...felt, at: smoothed(track.force, track.rate) }
+  const height = altitude && reach(altitude)
+  const pace = speed && reach(speed)
+  const lines: Line[] = [
+    { ...felt, at: force, faint: true },
+    { ...felt, at: smoothed(force, rate) },
+    ...(height ? [{ at: altitude, ...height, stroke: 'stroke-amber-400' }] : []),
+    ...(pace ? [{ at: speed, low: 0, high: pace.high, stroke: 'stroke-emerald-400' }] : [])
   ]
-  const height = track.altitude && reach(track.altitude)
-  const pace = track.speed && reach(track.speed)
-  const lines = [
-    ...force,
-    ...(track.altitude && height
-      ? [
-          {
-            at: track.altitude,
-            ...height,
-            stroke: 'stroke-amber-400'
-          } satisfies Line
-        ]
-      : []),
-    ...(track.speed && pace
-      ? [
-          {
-            at: track.speed,
-            low: 0,
-            high: pace.high,
-            stroke: 'stroke-emerald-400'
-          } satisfies Line
-        ]
-      : [])
-  ]
-
-  const phase = phaseAt(moments, currentTime)
-
-  const shading = PHASES.flatMap((one, index) => {
-    const from = one.from === null ? 0 : moments?.[one.from]
-    if (from === undefined) return []
-    const next = PHASES.slice(index + 1).find((later) =>
-      later.from === null ? false : moments?.[later.from] !== undefined
-    )
-    const upto = next?.from ? (moments?.[next.from] ?? seconds) : seconds
-    return [{ ...one, from, upto }]
+  const begun = PHASES.flatMap((phase) => {
+    const at = phase.from === null ? 0 : moments?.[phase.from]
+    return at === undefined ? [] : [{ ...phase, at }]
   })
-
-  const felt_ = track.force.filter(Number.isFinite)
-  const lowest = felt_.length > 0 ? Math.min(...felt_) : null
-  const highest = felt_.length > 0 ? Math.max(...felt_) : null
-  const shown = at(track.altitude, point)
-  const fast = at(track.speed, point)
+  const extremes = reach(force.filter(Number.isFinite))
+  const high = altitude?.[point] ?? null
+  const fast = speed?.[point] ?? null
 
   return (
     <div className='flex flex-col gap-1.5'>
       <div
-        ref={(el) => {
-          frame.current = el
-          setNode(el)
-        }}
+        ref={bar}
         data-jump-graph='true'
         aria-label={t`The jump against the clip`}
-        onPointerDown={handleDown}
-        onPointerMove={handleMove}
-        onPointerUp={handleUp}
-        onPointerCancel={handleUp}
+        {...pointer}
         className={`relative cursor-ew-resize touch-none overflow-hidden bg-well ${joined ? 'rounded-b-corner border-t border-line-2' : 'rounded-corner'}`}
         style={{ height: HEIGHT }}>
         <svg
           width='100%'
           height={HEIGHT}
-          viewBox={`${(fromAt / (seconds || 1)) * ALONG} 0 ${(spanAt / (seconds || 1)) * ALONG} ${HEIGHT}`}
+          viewBox={`${along(from)} 0 ${along(span)} ${HEIGHT}`}
           preserveAspectRatio='none'
           className='absolute inset-0'>
-          {shading.map(({ fill, from, upto }, index) => (
+          {begun.map(({ fill, at }, index) => (
             <rect
-              key={index}
+              key={fill + at}
               className={fill}
-              x={(from / (seconds || 1)) * ALONG}
-              width={Math.max(0, ((upto - from) / (seconds || 1)) * ALONG)}
+              x={along(at)}
+              width={Math.max(0, along((begun[index + 1]?.at ?? seconds) - at))}
               y={0}
               height={HEIGHT}
             />
@@ -279,24 +166,24 @@ const JumpGraph = ({
         <div
           data-graph-playhead='true'
           className='pointer-events-none absolute top-0 bottom-0 w-0.5 -ml-px bg-white mix-blend-difference'
-          style={{ left: along(currentTime) }}
+          style={{ left: `${clamp((currentTime - from) / span, 0, 1) * 100}%` }}
         />
       </div>
       <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
         <b className='font-display text-body font-medium'>{t`What the camera felt`}</b>
-        {lowest !== null && highest !== null && (
+        {extremes && (
           <span
             data-graph-extremes='true'
             title={t`The least and the most the camera felt in this clip, in gravities`}
             className='inline-flex h-chip items-center gap-1 rounded-full bg-tile-1 px-2.5 font-mono text-micro font-semibold text-accent-ink'>
-            {t`min`} <b className='font-semibold'>{lowest.toFixed(2)} g</b> · {t`max`}{' '}
-            <b className='font-semibold'>{highest.toFixed(2)} g</b>
+            {t`min`} <b className='font-semibold'>{extremes.low.toFixed(2)} g</b> · {t`max`}{' '}
+            <b className='font-semibold'>{extremes.high.toFixed(2)} g</b>
           </span>
         )}
         <span className='flex-1' />
         <span className='inline-flex items-center gap-3 text-micro'>
           <span className='text-sky-500'>{t`— force`}</span>
-          {track.altitude ? (
+          {altitude ? (
             <>
               <span className='text-amber-500'>{t`— height`}</span>
               <span className='text-emerald-500'>{t`— speed`}</span>
@@ -311,13 +198,28 @@ const JumpGraph = ({
           data-graph-readout='true'
           className='text-ink-2'>
           {clock(currentTime)} ·{' '}
-          <b className='font-semibold text-sky-500'>{(at(track.force, point) ?? 0).toFixed(2)} g</b>
-          {shown === null ? '' : ` · ${Math.round(shown)} m`}
-          {fast === null ? '' : ` · ${Math.round(fast)} km/h`} · {i18n._(phase.label)}
+          <b className='font-semibold text-sky-500'>{(force[point] ?? 0).toFixed(2)} g</b>
+          {high === null ? '' : ` · ${Math.round(high)} m`}
+          {fast === null ? '' : ` · ${Math.round(fast)} km/h`} ·{' '}
+          {i18n._(phaseAt(moments, currentTime).label)}
         </span>
       </div>
     </div>
   )
 }
+
+const JumpGraph = ({
+  track,
+  waiting,
+  ...shown
+}: Omit<Parameters<typeof Graph>[0], 'track'> & { track: JumpTrack | null; waiting: boolean }) =>
+  waiting ? (
+    <div className='font-mono text-micro text-ink-3'>{t`Reading what the camera measured…`}</div>
+  ) : track ? (
+    <Graph
+      track={track}
+      {...shown}
+    />
+  ) : null
 
 export { JumpGraph, phaseAt }

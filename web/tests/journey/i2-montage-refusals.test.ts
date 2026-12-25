@@ -81,6 +81,7 @@ describe('uploading a montage is refused', () => {
     expect(stored(storage)).toEqual([])
     fs.renameSync(`${film}.aside`, film)
     await dismissCorner()
+    await j.see('Upload…')
     await j.quiet()
   })
 

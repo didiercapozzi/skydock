@@ -81,7 +81,6 @@ const setup = async ({ projectInBackup = false } = {}) => {
   })
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-01',
     files,
     groups: [
       {
@@ -90,7 +89,6 @@ const setup = async ({ projectInBackup = false } = {}) => {
         day: '01.08.2026',
         montageJump: true,
         passenger: { firstname: 'Luc', lastname: 'Favre' },
-        processed: true,
         files,
         uploaded: {
           at: 1,
@@ -259,7 +257,6 @@ describe('freeing an uploaded montage', () => {
         f.freed = undefined
         if (f.processed) f.processed.source.id = id
       }
-      group.freedBefore = group.freed
       group.freed = undefined
       return { manifest, back, group }
     }
@@ -273,7 +270,6 @@ describe('freeing an uploaded montage', () => {
       expect(fs.existsSync(back)).toBe(false)
       expect(result.bytes).toBeGreaterThan(0)
       expect(manifest.groups[0]!.freed).toBeDefined()
-      expect(manifest.groups[0]!.freedBefore).toBeUndefined()
     })
 
     it('is freed again when the upload names no files but a copy was made from it before', async () => {

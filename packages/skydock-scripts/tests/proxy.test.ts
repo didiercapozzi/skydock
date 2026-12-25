@@ -7,7 +7,6 @@ import {
   ensureProxies,
   getProxyPath,
   needsProxy,
-  resumeProxies,
   setProxyEncoder,
   statProxies,
   stopProxiesOf
@@ -26,7 +25,6 @@ vi.mock('node:child_process', async (importOriginal) => {
 
 const manifestOf = (files: ManifestFile[]): Manifest => ({
   version: 1,
-  createdAt: new Date().toISOString(),
   files,
   groups: []
 })
@@ -65,7 +63,7 @@ describe('proxies', () => {
     expect(proxy).toBe(path.join(outputDir, 'proxies', 'abc123.mp4'))
   })
 
-  it('makes a small copy of every clip and marks the clip as having one', async () => {
+  it('makes a small copy of every clip, and the clip is said to have one', async () => {
     execSyncMock.mockImplementation(fakeTools())
     const src = writeTempFile(outputDir, 'original_files/GX010023.MP4')
     const manifest = manifestOf([fileEntry(src, 'abc123')])
@@ -73,8 +71,9 @@ describe('proxies', () => {
     const report = await ensureProxies(manifest, outputDir)
 
     expect(report.built).toBe(1)
-    expect(manifest.files[0].proxy).toBe(path.join(outputDir, 'proxies', 'abc123.mp4'))
-    expect(fs.existsSync(manifest.files[0].proxy!)).toBe(true)
+    expect(await statProxies(manifest, outputDir)).toEqual({
+      [src]: { state: 'ready', play: path.join(outputDir, 'proxies', 'abc123.mp4') }
+    })
   })
 
   it('does not make the small copy of a clip that was taken off the board while it waited its turn', async () => {
@@ -95,24 +94,19 @@ describe('proxies', () => {
     const src = writeTempFile(outputDir, 'original_files/GX010023.MP4')
     const manifest = manifestOf([fileEntry(src, 'abc123')])
     const heard: LiveEvent[] = []
-    const stop = subscribe((event) => event.kind !== 'job' && heard.push(event))
+    const stop = subscribe((event) => heard.push(event))
 
     await ensureProxies(manifest, outputDir)
     stop()
 
-    expect(heard).toEqual([
-      { kind: 'file', work: 'proxy', fileId: 'abc123', percent: 0 },
-      {
-        kind: 'file-done',
-        work: 'proxy',
-        fileId: 'abc123',
-        ok: true,
-        proxy: {
-          path: src,
-          fact: { state: 'ready', play: path.join(outputDir, 'proxies', 'abc123.mp4') }
-        }
-      }
-    ])
+    expect(heard).toContainEqual(
+      expect.objectContaining({ type: 'proxy', row: { key: 'abc123', at: 'now', part: 0 } })
+    )
+    expect(heard).toContainEqual({
+      kind: 'proxy',
+      path: src,
+      fact: { state: 'ready', play: path.join(outputDir, 'proxies', 'abc123.mp4') }
+    })
   })
 
   it('are finished by the next server, what was left half written cleared first', async () => {
@@ -123,13 +117,10 @@ describe('proxies', () => {
       manifestOf([fileEntry(src, 'abc123')])
     )
     const stale = writeTempFile(outputDir, 'proxies/abc123.mp4.part')
-    globalThis.skydockProxiesResumed = undefined
 
-    resumeProxies(outputDir)
+    await buildMissingProxies(outputDir)
 
-    await expect
-      .poll(() => fs.existsSync(path.join(outputDir, 'proxies', 'abc123.mp4')), { timeout: 10_000 })
-      .toBe(true)
+    expect(fs.existsSync(path.join(outputDir, 'proxies', 'abc123.mp4'))).toBe(true)
     expect(fs.existsSync(stale)).toBe(false)
   })
 
@@ -140,22 +131,36 @@ describe('proxies', () => {
       path.join(outputDir, 'manifest.json'),
       manifestOf([fileEntry(src, 'abc123')])
     )
-    globalThis.skydockProxiesResumed = true
+    await buildMissingProxies(outputDir)
+    fs.rmSync(path.join(outputDir, 'proxies'), { recursive: true })
 
-    resumeProxies(outputDir)
+    await buildMissingProxies(outputDir)
 
-    await expect
-      .poll(() => fs.existsSync(path.join(outputDir, 'proxies', 'abc123.mp4')), { timeout: 10_000 })
-      .toBe(true)
+    expect(fs.existsSync(path.join(outputDir, 'proxies', 'abc123.mp4'))).toBe(true)
   })
 
-  it('clears what was left half written once per server, not each time a board connects', () => {
-    const stale = writeTempFile(outputDir, 'proxies/abc123.mp4.part')
-    globalThis.skydockProxiesResumed = true
+  it('leaves what is being written alone when a board connects while they are being made', async () => {
+    const half = path.join(outputDir, 'proxies', 'half.mp4.part')
+    const there: boolean[] = []
+    execSyncMock.mockImplementation((cmd: string | Buffer, opts?: { encoding?: string }) => {
+      const made = fakeTools()(cmd, opts)
+      if (!String(cmd).startsWith('ffmpeg')) return made
+      there.push(fs.existsSync(half))
+      fs.writeFileSync(half, 'half')
+      void buildMissingProxies(outputDir)
+      return made
+    })
+    const one = writeTempFile(outputDir, 'original_files/GX010023.MP4')
+    const two = writeTempFile(outputDir, 'original_files/GX010024.MP4')
+    await saveManifest(
+      path.join(outputDir, 'manifest.json'),
+      manifestOf([fileEntry(one, 'abc123'), fileEntry(two, 'def456')])
+    )
 
-    resumeProxies(outputDir)
+    await buildMissingProxies(outputDir)
 
-    expect(fs.existsSync(stale)).toBe(true)
+    expect(there).toEqual([false, true])
+    await buildMissingProxies(outputDir)
   })
 
   it('passes over a clip that already has one', async () => {
@@ -179,7 +184,7 @@ describe('proxies', () => {
 
     await ensureProxies(manifest, outputDir)
 
-    expect(manifest.files[0].proxy).toBe(src)
+    expect(await statProxies(manifest, outputDir)).toEqual({ [src]: { state: 'own', play: src } })
     expect(fs.existsSync(path.join(outputDir, 'proxies', 'small1.mp4'))).toBe(false)
   })
 
@@ -187,20 +192,12 @@ describe('proxies', () => {
     execSyncMock.mockImplementation(fakeTools({ width: 640 }))
     const src = writeTempFile(outputDir, 'original_files/small.mp4')
     const heard: LiveEvent[] = []
-    const stop = subscribe((event) => event.kind === 'file-done' && heard.push(event))
+    const stop = subscribe((event) => heard.push(event))
 
     await ensureProxies(manifestOf([fileEntry(src, 'small1')]), outputDir)
     stop()
 
-    expect(heard).toEqual([
-      {
-        kind: 'file-done',
-        work: 'proxy',
-        fileId: 'small1',
-        ok: true,
-        proxy: { path: src, fact: { state: 'own', play: src } }
-      }
-    ])
+    expect(heard).toEqual([{ kind: 'proxy', path: src, fact: { state: 'own', play: src } }])
   })
 
   it('does nothing and complains about nothing when the machine cannot encode video', async () => {
@@ -211,7 +208,7 @@ describe('proxies', () => {
     const report = await ensureProxies(manifest, outputDir)
 
     expect(report).toEqual({ built: 0, skipped: 0, failed: [] })
-    expect(manifest.files[0].proxy).toBeUndefined()
+    expect((await statProxies(manifest, outputDir))[src]).toMatchObject({ state: 'none' })
   })
 
   it('says why a clip failed, not just that it did', async () => {
@@ -229,7 +226,7 @@ describe('proxies', () => {
 
     expect(report.failed).toEqual(['GX010023.MP4'])
     expect(report.reason).toBe('No space left on device')
-    expect(manifest.files[0].proxy).toBeUndefined()
+    expect((await statProxies(manifest, outputDir))[src]).toMatchObject({ state: 'none' })
   })
 
   it('tells the board a clip whose proxy failed, with the reason, until it is made', async () => {
@@ -274,11 +271,9 @@ describe('proxies', () => {
     stop()
 
     expect(heard.at(-1)).toEqual({
-      kind: 'file-done',
-      work: 'proxy',
-      fileId: 'abc123',
-      ok: false,
-      proxy: { path: src, fact: { state: 'none', play: src, reason: 'No space left on device' } }
+      kind: 'proxy',
+      path: src,
+      fact: { state: 'none', play: src, reason: 'No space left on device' }
     })
   })
 
@@ -318,7 +313,7 @@ describe('proxies stay out of what gets delivered', () => {
     const manifest = manifestOf([fileEntry(src, 'abc123')])
     await ensureProxies(manifest, outputDir)
 
-    expect(manifest.files[0].proxy).toBe(path.join(outputDir, 'proxies', 'abc123.mp4'))
+    expect(fs.existsSync(path.join(outputDir, 'proxies', 'abc123.mp4'))).toBe(true)
     expect(fs.existsSync(path.join(outputDir, 'processed'))).toBe(false)
   })
 })
@@ -374,11 +369,11 @@ describe('what the board is told about each proxy', () => {
     expect(await statProxies(manifest, outputDir)).toEqual({ [src]: { state: 'own', play: src } })
   })
 
-  it('says none once the folder has been emptied, whatever the record claims', async () => {
+  it('says none once the folder has been emptied', async () => {
     const src = writeTempFile(outputDir, 'original_files/GX010023.MP4')
     const manifest = manifestOf([fileEntry(src, 'abc123')])
     await ensureProxies(manifest, outputDir)
-    expect(manifest.files[0].proxy).toBeDefined()
+    expect((await statProxies(manifest, outputDir))[src]).toMatchObject({ state: 'ready' })
 
     fs.rmSync(path.join(outputDir, 'proxies'), { recursive: true, force: true })
 
@@ -401,31 +396,32 @@ describe('a build still in progress', () => {
     setProxyEncoder(null)
   })
 
-  it('plays a proxy that exists even though no record mentions it', async () => {
+  it('plays a proxy as soon as it exists', async () => {
     const src = writeTempFile(outputDir, 'original_files/GX010023.MP4')
     const manifest = manifestOf([fileEntry(src, 'abc123')])
     const proxyPath = path.join(outputDir, 'proxies', 'abc123.mp4')
     fs.mkdirSync(path.dirname(proxyPath), { recursive: true })
     fs.writeFileSync(proxyPath, Buffer.from('proxy'))
 
-    expect(manifest.files[0].proxy).toBeUndefined()
     expect((await statProxies(manifest, outputDir))[src]).toEqual({
       state: 'ready',
       play: proxyPath
     })
   })
 
-  it('writes the record down as each one lands, not once at the end', async () => {
+  it('is there to play as each one lands, not once at the end', async () => {
     const one = writeTempFile(outputDir, 'original_files/GX010023.MP4')
     const two = writeTempFile(outputDir, 'original_files/GX010024.MP4')
-    const manifest = manifestOf([fileEntry(one, 'abc123'), fileEntry(two, 'def456')])
+    const landed: number[] = []
+    const stop = subscribe((event) => {
+      if (event.kind === 'proxy')
+        landed.push(fs.readdirSync(path.join(outputDir, 'proxies')).length)
+    })
 
-    const saves: number[] = []
-    await ensureProxies(manifest, outputDir, undefined, () =>
-      saves.push(manifest.files.filter((f) => f.proxy).length)
-    )
+    await ensureProxies(manifestOf([fileEntry(one, 'abc123'), fileEntry(two, 'def456')]), outputDir)
+    stop()
 
-    expect(saves).toEqual([1, 2])
+    expect(landed).toEqual([1, 2])
   })
 })
 
@@ -476,11 +472,59 @@ describe('what else happened while the proxies were being made', () => {
     const report = await pass
 
     expect(report.built).toBe(2)
-    expect(fs.existsSync(path.join(outputDir, 'proxies', 'def456.mp4'))).toBe(true)
-    expect((await filesNow()).map((f) => f.proxy)).toEqual([
-      path.join(outputDir, 'proxies', 'abc123.mp4'),
-      path.join(outputDir, 'proxies', 'def456.mp4')
+    expect(fs.readdirSync(path.join(outputDir, 'proxies')).sort()).toEqual([
+      'abc123.mp4',
+      'def456.mp4'
     ])
+  })
+
+  it('knows a clip that is its own small copy again when the board is read again', async () => {
+    execSyncMock.mockImplementation(fakeTools({ width: 640 }))
+    const src = writeTempFile(outputDir, 'original_files/small.mp4')
+    await saveManifest(manifestPath, manifestOf([fileEntry(src, 'small1')]))
+    await buildMissingProxies(outputDir)
+
+    const board = (await loadManifestAsync(manifestPath))!
+
+    expect(await statProxies(board, outputDir)).toEqual({ [src]: { state: 'own', play: src } })
+  })
+
+  it('makes one small copy for a clip and its copy in another jump, and counts one', async () => {
+    const src = writeTempFile(outputDir, 'original_files/GX010023.MP4')
+    const both = [fileEntry(src, 'abc123'), { ...fileEntry(src, 'abc123~2'), copyOf: 'abc123' }]
+    const counted: number[] = []
+    const stop = subscribe((event) => {
+      if (event.kind === 'job' && event.type === 'proxy') counted.push(event.total)
+    })
+
+    const report = await ensureProxies(manifestOf(both), outputDir)
+    stop()
+
+    expect(report.built).toBe(1)
+    expect(new Set(counted)).toEqual(new Set([1]))
+  })
+
+  it('tries a clip that cannot be made small once in a pass, not again each time another lands', async () => {
+    const good = writeTempFile(outputDir, 'original_files/GX010023.MP4')
+    const bad = writeTempFile(outputDir, 'original_files/GX010024.MP4')
+    const tried: string[] = []
+    execSyncMock.mockImplementation((cmd: string | Buffer, opts?: { encoding?: string }) => {
+      const line = String(cmd)
+      if (line.startsWith('ffmpeg') && line.includes(bad)) {
+        tried.push(bad)
+        throw new Error('exit 1')
+      }
+      return fakeTools()(cmd, opts)
+    })
+    await saveManifest(
+      manifestPath,
+      manifestOf([fileEntry(good, 'abc123'), fileEntry(bad, 'def456')])
+    )
+
+    const report = await buildMissingProxies(outputDir)
+
+    expect(report).toMatchObject({ built: 1, failed: ['GX010024.MP4'] })
+    expect(tried).toHaveLength(1)
   })
 
   it('leaves alone what it knows nothing about', async () => {
@@ -498,7 +542,7 @@ describe('what else happened while the proxies were being made', () => {
     const saved = (await loadManifestAsync(manifestPath))!
     expect(saved.files[0]!.cropStart).toBe(4)
     expect(saved.groups.map((g) => g.id)).toEqual(['group_1'])
-    expect(saved.files[0]!.proxy).toBe(path.join(outputDir, 'proxies', 'abc123.mp4'))
+    expect(fs.existsSync(path.join(outputDir, 'proxies', 'abc123.mp4'))).toBe(true)
   })
 })
 

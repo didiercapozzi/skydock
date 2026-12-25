@@ -7,7 +7,8 @@ import { subscribe } from '../src/live'
 import type { LiveEvent } from '../src/live'
 import { loadManifestAsync, saveManifest } from '../src/manifest'
 import type { Manifest, ManifestFile } from '../src/types'
-import { createTmpDir, tellTools, writeTempFile } from './fixtures'
+import { stopTools } from '../src/tools'
+import { createTmpDir, execSyncMock, tellTools, writeTempFile } from './fixtures'
 
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:child_process')>()
@@ -17,7 +18,6 @@ vi.mock('node:child_process', async (importOriginal) => {
 
 const manifestOf = (files: ManifestFile[]): Manifest => ({
   version: 1,
-  createdAt: new Date().toISOString(),
   files,
   groups: []
 })
@@ -40,7 +40,8 @@ describe('finding where the jump is in each clip', () => {
 
   afterEach(() => {
     fs.rmSync(outputDir, { recursive: true, force: true })
-    vi.clearAllMocks()
+    globalThis.skydockClosing = undefined
+    execSyncMock.mockReset()
     vi.unstubAllEnvs()
   })
 
@@ -67,26 +68,22 @@ describe('finding where the jump is in each clip', () => {
     const src = writeTempFile(outputDir, 'original_files/GX010023.MP4')
     const manifest = manifestOf([clip(src, 'abc123')])
     const heard: LiveEvent[] = []
-    const stop = subscribe((event) => event.kind !== 'job' && heard.push(event))
+    const stop = subscribe((event) => heard.push(event))
 
     await ensureMoments(manifest)
     stop()
 
-    expect(heard[0]).toEqual({ kind: 'file', work: 'moments', fileId: 'abc123', percent: 0 })
-    expect(heard.at(-1)).toEqual({
-      kind: 'file-done',
-      work: 'moments',
-      fileId: 'abc123',
-      ok: true,
-      moments: null
-    })
+    expect(heard).toContainEqual(
+      expect.objectContaining({ type: 'moments', row: { key: 'abc123', at: 'now', part: 0 } })
+    )
+    expect(heard).toContainEqual({ kind: 'moments', fileId: 'abc123', moments: null })
   })
 
   it('says nothing of a clip that was already asked', async () => {
     const src = writeTempFile(outputDir, 'original_files/GX010023.MP4')
     const manifest = manifestOf([{ ...clip(src, 'abc123'), moments: null }])
     const heard: LiveEvent[] = []
-    const stop = subscribe((event) => event.kind !== 'job' && heard.push(event))
+    const stop = subscribe((event) => heard.push(event))
 
     await ensureMoments(manifest)
     stop()
@@ -101,7 +98,7 @@ describe('finding where the jump is in each clip', () => {
     const onDisk: (boolean | null)[] = []
     const reads: Promise<void>[] = []
     const stop = subscribe((event) => {
-      if (event.kind === 'file-done')
+      if (event.kind === 'moments')
         reads.push(
           loadManifestAsync(manifestPath).then((board) => {
             onDisk.push(board?.files[0]?.moments === null)
@@ -114,6 +111,30 @@ describe('finding where the jump is in each clip', () => {
     stop()
 
     expect(onDisk).toEqual([true])
+  })
+
+  it('says nothing of a clip while what reads it is not there', async () => {
+    tellTools(['ffprobe'])
+    const src = writeTempFile(outputDir, 'original_files/GX010023.MP4')
+    const manifest = manifestOf([clip(src, 'abc123')])
+
+    expect(await ensureMoments(manifest)).toBe(0)
+    expect(manifest.files[0]?.moments).toBeUndefined()
+  })
+
+  it('does not say that a clip has no jump in it when SkyDock is closed while it is read', async () => {
+    execSyncMock.mockImplementation(() => {
+      stopTools()
+      throw new Error('killed')
+    })
+    const manifest = manifestOf(
+      ['GX010023.MP4', 'GX010024.MP4'].map((name) =>
+        clip(writeTempFile(outputDir, `original_files/${name}`), name)
+      )
+    )
+
+    expect(await ensureMoments(manifest)).toBe(0)
+    expect(manifest.files.map(({ moments }) => moments)).toEqual([undefined, undefined])
   })
 
   it('does not undo what was changed while it read', async () => {

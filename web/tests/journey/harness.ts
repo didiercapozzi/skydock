@@ -9,6 +9,7 @@ import type { World } from './app'
 import { tool } from './media'
 import { loadState, saveState } from './saved'
 import { pointerDot, VIDEOS, watch } from './page'
+import { BY_JUMP } from './steps'
 
 type Options = {
   name: string
@@ -85,7 +86,7 @@ const harness = (options: Options) => {
     if (!failed) fs.rmSync(world.root, { recursive: true, force: true })
   })
 
-  const open = async (at = '/') => {
+  const open = async (at = BY_JUMP) => {
     await page.goto(`${app.url}${at}`)
   }
 

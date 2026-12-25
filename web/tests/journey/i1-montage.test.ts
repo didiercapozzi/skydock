@@ -6,7 +6,7 @@ import { harness } from './harness'
 import { seedTrim } from './i1-helpers'
 import { filesUnder, montageFolder, originalsDir, originalsOf, WHO } from './media'
 import { groupsOf } from './record'
-import { details, dialogNamed, preview } from './steps'
+import { details, dialogNamed, openFresh, preview } from './steps'
 
 const j = harness({ name: 'i1-montage', state: 'sorted', prepare: seedTrim })
 const { see, quiet, open } = j
@@ -52,12 +52,12 @@ describe('making a montage', () => {
     await j.page.getByText('Jump 2', { exact: true }).first().dragTo(heading)
     await dialog.getByLabel('Name', { exact: true }).fill(WHO)
     await j.page.keyboard.press('Enter')
+    await montageMenu()
+      .getByRole('link', { name: /Luc Favre/ })
+      .click()
     await j.page.getByRole('heading', { name: WHO, level: 1 }).waitFor()
 
     expect(j.page.url()).toContain('/montage/Luc%20Favre')
-    await montageMenu()
-      .getByRole('link', { name: /Luc Favre/ })
-      .waitFor()
     const made = groupsOf(j.world).find((g) => g.passenger?.lastname === 'Favre')
     expect(made?.passenger).toEqual({ firstname: 'Luc', lastname: 'Favre' })
     expect(made?.destination).toBeUndefined()
@@ -65,7 +65,7 @@ describe('making a montage', () => {
     expect(
       fs.existsSync(path.join(originalsDir(j.world), '2026-09-06', 'DJI_20260906090000_0006_D.MP4'))
     ).toBe(true)
-    await j.page.getByRole('link', { name: /^Fresh files/ }).click()
+    await openFresh(j.page)
     await see('1 jump is waiting for a home')
     await quiet()
   })
@@ -132,7 +132,7 @@ describe('what else can be done to a montage', () => {
 
 describe('joining and copying', () => {
   test('a name that is already a montage’s, however capitalised, joins that montage and keeps its own times', async () => {
-    await j.page.getByRole('link', { name: /^Fresh files/ }).click()
+    await openFresh(j.page)
     await j.page.getByText('Jump 1', { exact: true }).first().click()
     await j.page.getByRole('button', { name: /Make a montage/ }).click()
     await j.page.getByLabel('Name', { exact: true }).fill('luc FAVRE')

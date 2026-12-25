@@ -3,6 +3,7 @@ import { createElement } from 'react'
 import type { CSSProperties, ElementType, HTMLAttributes, ReactNode } from 'react'
 import { Icon } from './icons'
 import type { IconName } from './icons'
+import { getThumbUrl, isVideoFile } from './utils'
 
 const COLUMNS =
   'grid grid-cols-[22px_64px_minmax(0,1fr)_auto] content-center items-center gap-x-3.5 gap-y-1 px-3'
@@ -73,6 +74,12 @@ const Thumb = ({ src, style }: { src: string; style?: CSSProperties }) => (
     className='h-full w-full object-cover'
   />
 )
+
+const FileThumb = ({ path }: { path: string }) => (
+  <Thumb src={getThumbUrl(path, isVideoFile(path) ? 1 : 0, 64)} />
+)
+
+const pickLabel = (name: string) => t`Pick ${name}`
 
 const Mark = ({ icon }: { icon: IconName }) => (
   <Icon
@@ -221,4 +228,4 @@ const FileGroup = ({
   </section>
 )
 
-export { FileGroup, FileRow, Mark, Picture, State, Thumb }
+export { FileGroup, FileRow, FileThumb, Mark, Picture, pickLabel, State, Thumb }

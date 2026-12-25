@@ -1,11 +1,6 @@
 import * as path from 'node:path'
-import {
-  cameraCopying,
-  camerasSeenThroughKde,
-  mountedCameras,
-  mountOf,
-  overMtp
-} from './cameraWatch'
+import { cameraCopying, camerasSeenThroughKde } from './cameraMemory'
+import { mountedCameras, mountOf, overMtp } from './cameraMounts'
 import { isKioCamera, kioCameraName } from './kioCamera'
 import { run } from './tools'
 

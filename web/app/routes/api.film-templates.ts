@@ -1,6 +1,7 @@
-import { getOutputDir, messageOf } from '@skydock/scripts'
+import { t } from '@lingui/core/macro'
+import { getOutputDir } from '@skydock/scripts'
 import { z } from 'zod'
-import { createValidatedFormAction } from '../../../packages/ui/forms/server'
+import { createValidatedFormAction, refuse } from '../../../packages/ui/forms/server'
 import { imageSources, musicSources } from '../../../packages/skydock-scripts/src/filmEdit'
 import { filmTemplateSchema } from '../../../packages/skydock-scripts/src/filmTemplate'
 import {
@@ -33,29 +34,18 @@ const loader = async () => {
 
 const action = createValidatedFormAction()({
   schema: actionArgs,
-  handler: async ({ data, errors }) => {
+  handler: async ({ data: { intent, name, to = '', template, replace = false } }) => {
     const outputDir = getOutputDir()
-    try {
-      const { intent, name, to, template, replace } = data
-      if ((intent === 'save' || intent === 'update') && !template)
-        throw new Error(`That film template can't be read.`)
-      const made =
-        intent === 'save' && template
-          ? await saveFilmTemplate({ outputDir, name, template, replace: replace === true })
-          : intent === 'update' && template
-            ? await updateFilmTemplate(outputDir, name, template)
-            : intent === 'create'
-              ? await createFilmTemplate(outputDir, name)
-              : intent === 'rename'
-                ? await renameFilmTemplate(outputDir, name, to ?? '')
-                : intent === 'duplicate'
-                  ? await duplicateFilmTemplate(outputDir, name)
-                  : await deleteFilmTemplate(outputDir, name).then(() => name)
-      return { ok: true, name: made }
-    } catch (e) {
-      errors.addGlobalError(messageOf(e))
-      return errors.toResponse(422)
+    const given = () => template ?? refuse(t`That film template can't be read.`)
+    const made = {
+      save: () => saveFilmTemplate({ outputDir, name, template: given(), replace }),
+      update: () => updateFilmTemplate(outputDir, name, given()),
+      create: () => createFilmTemplate(outputDir, name),
+      rename: () => renameFilmTemplate(outputDir, name, to),
+      duplicate: () => duplicateFilmTemplate(outputDir, name),
+      delete: () => deleteFilmTemplate(outputDir, name).then(() => name)
     }
+    return { ok: true, name: await made[intent]() }
   }
 })
 

@@ -2,7 +2,7 @@
 import { i18n } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import { stemOf } from '@skydock/scripts'
-import type { ManifestGroup } from '../../app/components/types'
+import type { ManifestGroup } from '@skydock/scripts'
 import { parcelsOfGroup } from '../../app/helpers/parcels'
 
 i18n.loadAndActivate({ locale: 'en', messages: {} })
@@ -87,8 +87,8 @@ describe('what was handed over of a montage this board holds', () => {
 
     expect(zip.what).toBe('the originals · the photos · the edit')
     expect(zip.inside).toEqual([
-      { kind: 'folder', name: 'videos/', count: 2, files: ['GX01.MP4', 'GX02.MP4'] },
-      { kind: 'folder', name: 'photos/', count: 1, files: ['luc_20260801_1.jpg'] },
+      { kind: 'folder', name: 'videos/', files: ['GX01.MP4', 'GX02.MP4'] },
+      { kind: 'folder', name: 'photos/', files: ['luc_20260801_1.jpg'] },
       { kind: 'file', name: `${STEM}.edit.json` }
     ])
   })
@@ -111,13 +111,13 @@ describe('what was handed over of a montage this board holds', () => {
       {
         kind: 'folder',
         name: 'videos/',
-        count: 5,
+
         files: ['GX01.MP4', 'GX02.MP4', 'GX03.MP4', 'GX04.MP4', 'GX05.MP4']
       },
       {
         kind: 'folder',
         name: 'photos/',
-        count: 2,
+
         files: ['luc_20260801_1.jpg', 'luc_20260801_2.jpg']
       },
       { kind: 'file', name: `${STEM}.edit.json` }
@@ -160,7 +160,7 @@ describe('what was handed over of a montage this board holds', () => {
       {
         kind: 'folder',
         name: 'photos/',
-        count: 2,
+
         files: ['luc_20260801_1.jpg', 'luc_20260801_2.jpg']
       }
     ])

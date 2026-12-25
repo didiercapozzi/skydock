@@ -8,7 +8,15 @@ import { dragPart, openUpload, region, sendAsUsual, uploadDialog } from './i2-he
 import { filesUnder, montageFolder, renderFilm, WHO } from './media'
 import { makeMontage, makeEdit, nameJump } from './i1-helpers'
 import { groupsOf } from './record'
-import { addDestination, connectStorage, details, dialogNamed, folders, PASSWORD } from './steps'
+import {
+  addDestination,
+  connectStorage,
+  details,
+  dialogNamed,
+  folders,
+  openFresh,
+  PASSWORD
+} from './steps'
 
 let storage: FakeStorage
 const j = harness({
@@ -109,7 +117,7 @@ describe('a montage that is delivered', () => {
     )
     expect(row.some((cell) => /^\d+ KB$/.test(cell))).toBe(true)
     await done.getByRole('button', { name: 'Storage' }).waitFor()
-    await done.getByRole('button', { name: 'Open' }).waitFor()
+    await done.getByRole('link', { name: 'Open' }).waitFor()
     await folders(j.page).getByText('Nothing left to do').waitFor()
     await folders(j.page)
       .getByRole('link', { name: /Montages done/ })
@@ -120,7 +128,7 @@ describe('a montage that is delivered', () => {
   test('says in three cards what is stored, the link, and that this machine holds nothing, over what is only on the storage now', async () => {
     await j.page
       .getByRole('region', { name: 'Montages done' })
-      .getByRole('button', { name: 'Open' })
+      .getByRole('link', { name: 'Open' })
       .click()
     await j.page.getByRole('heading', { name: WHO, level: 1 }).waitFor()
     const text = await main().innerText()
@@ -148,7 +156,7 @@ describe('deleting a montage that was uploaded', () => {
     await folders(j.page)
       .getByRole('link', { name: /Montages done/ })
       .waitFor()
-    await j.page.getByRole('link', { name: /^Fresh files/ }).click()
+    await openFresh(j.page)
     await nameJump(j.page, 'Jump 1', ANNA)
     await j.page.getByText('Edit the film').first().waitFor({ timeout: 60_000 })
     await makeEdit(j, ANNA, '20260905')

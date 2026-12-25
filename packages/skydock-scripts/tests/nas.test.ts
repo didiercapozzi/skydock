@@ -70,6 +70,32 @@ describe('the storage session', () => {
   })
 })
 
+describe('a login that fails', () => {
+  it('never shows the password in what it says went wrong', async () => {
+    stubFetch(() => new Response('<html>Bad Gateway</html>', { status: 502 }))
+
+    const failed = await dsmLogin({ ...club, password: 'hunter2' }).catch((e: unknown) => String(e))
+
+    expect(failed).toContain('502')
+    expect(failed).not.toContain('hunter2')
+  })
+})
+
+describe('a storage that does not answer', () => {
+  it('is asked once, and not waited for a second time to log in again', async () => {
+    dsm.validate.mockResolvedValue(false)
+    await loginWithSession(club, dsm, tmpDir)
+    const heard: string[] = []
+    stubFetch((url) => {
+      heard.push(url)
+      throw new TypeError('fetch failed')
+    })
+
+    expect(await ensureNasSession(tmpDir)).toBeNull()
+    expect(heard).toHaveLength(1)
+  })
+})
+
 describe('an account with 2-step verification', () => {
   const guarded = (heard: URLSearchParams[]) =>
     stubFetch((url) => {
@@ -194,5 +220,10 @@ describe('where the connection is kept', () => {
     expect((await loadNasSession())?.sessionId).toBe('old')
     expect(fs.existsSync(path.join(config, 'nas.json'))).toBe(true)
     expect(fs.existsSync(legacy)).toBe(false)
+  })
+
+  it.skipIf(process.platform === 'win32')('only its owner can read the connection', async () => {
+    await saveNasSession({ hostname: 'https://nas.local', username: 'u', sessionId: 'sid' })
+    expect(fs.statSync(path.join(config, 'nas.json')).mode & 0o777).toBe(0o600)
   })
 })

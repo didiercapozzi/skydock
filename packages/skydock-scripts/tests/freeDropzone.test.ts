@@ -4,6 +4,7 @@ import * as crypto from 'node:crypto'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { freeDropzone } from '../src/freeDropzone'
+import { copyIntoMontage } from '../src/moveFiles'
 import type { NasSession } from '../src/nas'
 import { resolveUploadTargets } from '../src/upload'
 import type { Manifest, ManifestFile } from '../src/types'
@@ -59,10 +60,9 @@ const setup = () => {
   const lone = file('e', 5, { loose: true })
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-01',
     files: [...upJump, ...halfJump, lone],
     groups: [
-      { id: 'up', label: 'up', day: '01.08.2026', destination: DZ, processed: true, files: upJump },
+      { id: 'up', label: 'up', day: '01.08.2026', destination: DZ, files: upJump },
       { id: 'half', label: 'half', day: '01.08.2026', destination: DZ, files: halfJump }
     ],
     destinations: [{ name: DZ, path: `/SkyDock/${DZ}` }]
@@ -96,6 +96,17 @@ describe('freeing a dropzone', () => {
     expect(fs.readdirSync(originals).sort()).toEqual(['c.MP4', 'd.MP4'])
     expect(fs.readdirSync(folder).sort()).toEqual(['yverdon_c.mp4', 'yverdon_d.mp4'])
     expect(result.bytes).toBe(3 * (400 + 300))
+  })
+
+  it('frees a loose file that a montage holds a copy of too, and leaves the montage the original', async () => {
+    const { manifest, originals, folder, onStorage } = setup()
+    copyIntoMontage(manifest, new Set(['e']), { firstname: 'Luc', lastname: 'Favre' })
+    withStorage(onStorage)
+
+    await free(manifest)
+
+    expect(fs.readdirSync(folder)).not.toContain('yverdon_e.mp4')
+    expect(fs.readdirSync(originals)).toContain('e.MP4')
   })
 
   it('leaves whole a jump with a file still to upload', async () => {

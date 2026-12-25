@@ -1,9 +1,18 @@
-import { lookingAt } from '@skydock/scripts/client'
-import { useEffect, useRef, useState } from 'react'
+import { clampPitch, lookingAt, wrapped } from '@skydock/scripts/client'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { clamp } from '../helpers/zoomView'
 
 type Look = { yaw: number; pitch: number; roll: number; fov: number }
 
+type Point = { x: number; y: number }
+
 const RAD = Math.PI / 180
+
+const [WIDEST, NARROWEST] = [150, 20]
+
+const NOTCH = 1.08
+
+const A_CLICK = 8
 
 const VERTEX = 'attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p,0.,1.);}'
 
@@ -21,6 +30,46 @@ void main(){
   float lat=atan(d.y,length(d.xz));
   gl_FragColor=texture2D(film,vec2(lon/6.2831853+.5,.5-lat/3.1415927));
 }`
+
+const sphereOn = (canvas: HTMLCanvasElement) => {
+  const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true })
+  if (!gl) return null
+  const program = gl.createProgram()
+  gl.attachShader(program, shader(gl, gl.VERTEX_SHADER, VERTEX))
+  gl.attachShader(program, shader(gl, gl.FRAGMENT_SHADER, FRAGMENT))
+  gl.linkProgram(program)
+  gl.useProgram(program)
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+  const corner = gl.getAttribLocation(program, 'p')
+  gl.enableVertexAttribArray(corner)
+  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0)
+  const texture = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  const turn = gl.getUniformLocation(program, 'turn')
+  const reach = gl.getUniformLocation(program, 'reach')
+  return {
+    draw: (film: HTMLVideoElement, { yaw, pitch, roll, fov }: Look, aspect: number) => {
+      const box = canvas.getBoundingClientRect()
+      const [w, h] = [Math.max(1, Math.round(box.width)), Math.max(1, Math.round(box.height))]
+      if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h })
+      gl.viewport(0, 0, w, h)
+      const across = Math.tan((fov / 2) * RAD)
+      gl.uniform4f(turn, yaw * RAD, pitch * RAD, -roll * RAD, 0)
+      gl.uniform2f(reach, across, across / aspect)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, film)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    },
+    forget: () => {
+      gl.deleteTexture(texture)
+      gl.deleteProgram(program)
+    }
+  }
+}
 
 let lookable: boolean | undefined
 
@@ -60,144 +109,89 @@ const ReframeView = ({
   className?: string
 }) => {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const latest = useRef({ look, lookAt, aspect })
-  const zoom = useRef(onZoom)
-  useEffect(() => {
-    latest.current = { look, lookAt, aspect }
-    zoom.current = onZoom
-  })
+  const held = useRef<(Point & { yaw: number; pitch: number }) | null>(null)
+  const [box, setBox] = useState<{ from: Point; to: Point } | null>(null)
 
+  const wheel = useEffectEvent((e: WheelEvent) => {
+    if (!onZoom) return
+    e.preventDefault()
+    onZoom(clamp(look.fov * (e.deltaY > 0 ? NOTCH : 1 / NOTCH), NARROWEST, WIDEST))
+  })
   useEffect(() => {
     const target = canvas.current
-    const wheel = (e: WheelEvent) => {
-      if (!zoom.current) return
-      e.preventDefault()
-      zoom.current(
-        Math.max(20, Math.min(150, latest.current.look.fov * (e.deltaY > 0 ? 1.08 : 1 / 1.08)))
-      )
-    }
     target?.addEventListener('wheel', wheel, { passive: false })
     return () => target?.removeEventListener('wheel', wheel)
   }, [])
 
+  const show = useEffectEvent((draw: NonNullable<ReturnType<typeof sphereOn>>['draw']) => {
+    const film = video.current
+    if (!film || film.readyState < 2) return
+    draw(film, lookAt ? lookAt(film.currentTime, film.paused) : look, aspect)
+  })
   useEffect(() => {
-    const target = canvas.current
-    const gl = target?.getContext('webgl', { preserveDrawingBuffer: true })
-    if (!target || !gl) return
-    const program = gl.createProgram()!
-    gl.attachShader(program, shader(gl, gl.VERTEX_SHADER, VERTEX))
-    gl.attachShader(program, shader(gl, gl.FRAGMENT_SHADER, FRAGMENT))
-    gl.linkProgram(program)
-    gl['useProgram'](program)
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
-    const corner = gl.getAttribLocation(program, 'p')
-    gl.enableVertexAttribArray(corner)
-    gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0)
-    const texture = gl.createTexture()
-    gl.bindTexture(gl.TEXTURE_2D, texture)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-    const turn = gl.getUniformLocation(program, 'turn')
-    const reach = gl.getUniformLocation(program, 'reach')
+    const sphere = canvas.current && sphereOn(canvas.current)
+    if (!sphere) return
     let frame = 0
-    const draw = () => {
-      frame = requestAnimationFrame(draw)
-      const source = video.current
-      if (!source || source.readyState < 2) return
-      const box = target.getBoundingClientRect()
-      const [w, h] = [Math.max(1, Math.round(box.width)), Math.max(1, Math.round(box.height))]
-      if (target.width !== w || target.height !== h) {
-        target.width = w
-        target.height = h
-      }
-      gl.viewport(0, 0, w, h)
-      const { look: fixed, lookAt: follow, aspect: ratio } = latest.current
-      const now = follow ? follow(source.currentTime, source.paused) : fixed
-      const across = Math.tan((now.fov / 2) * RAD)
-      gl.uniform4f(turn, now.yaw * RAD, now.pitch * RAD, -now.roll * RAD, 0)
-      gl.uniform2f(reach, across, across / ratio)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    const next = () => {
+      frame = requestAnimationFrame(next)
+      show(sphere.draw)
     }
-    draw()
+    next()
     return () => {
       cancelAnimationFrame(frame)
-      gl.deleteTexture(texture)
-      gl.deleteProgram(program)
+      sphere.forget()
     }
-  }, [video])
+  }, [])
 
-  const [chosen, setChosen] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(
-    null
-  )
-
-  const choose = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const target = e.currentTarget
-    target.setPointerCapture(e.pointerId)
-    const box = target.getBoundingClientRect()
-    const [x0, y0] = [e.clientX - box.left, e.clientY - box.top]
-    let [x1, y1] = [x0, y0]
-    const move = (event: PointerEvent) => {
-      ;[x1, y1] = [event.clientX - box.left, event.clientY - box.top]
-      setChosen({ x0, y0, x1, y1 })
-    }
-    const done = () => {
-      target.removeEventListener('pointermove', move)
-      target.removeEventListener('pointerup', done)
-      target.removeEventListener('pointercancel', done)
-      setChosen(null)
-      const width = Math.abs(x1 - x0)
-      const { look: now, aspect: ratio } = latest.current
-      const aimed = lookingAt(
-        ((x0 + x1) / 2 / box.width) * 2 - 1,
-        1 - ((y0 + y1) / 2 / box.height) * 2,
-        now,
-        ratio
-      )
-      onSelect?.({
-        yaw: aimed.lon,
-        pitch: Math.max(-89, Math.min(89, aimed.lat)),
-        size: width < 8 ? 12 : Math.max(3, Math.min(60, (width / box.width) * now.fov))
-      })
-    }
-    target.addEventListener('pointermove', move)
-    target.addEventListener('pointerup', done)
-    target.addEventListener('pointercancel', done)
+  const pointOf = (e: React.PointerEvent) => {
+    const { left, top, width, height } = e.currentTarget.getBoundingClientRect()
+    return { x: e.clientX - left, y: e.clientY - top, width, height }
   }
-
-  const grab = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (selecting && onSelect) return choose(e)
-    if (!onLook) return
-    const target = e.currentTarget
-    target.setPointerCapture(e.pointerId)
-    let [x, y] = [e.clientX, e.clientY]
-    const box = target.getBoundingClientRect()
-    const move = (event: PointerEvent) => {
-      const { look: now } = latest.current
-      const perPixel = now.fov / box.width
-      const yaw = now.yaw - (event.clientX - x) * perPixel
-      const pitch = now.pitch + (event.clientY - y) * perPixel
-      ;[x, y] = [event.clientX, event.clientY]
-      onLook(((((yaw + 180) % 360) + 360) % 360) - 180, Math.max(-90, Math.min(90, pitch)))
-    }
-    const done = () => {
-      target.removeEventListener('pointermove', move)
-      target.removeEventListener('pointerup', done)
-      target.removeEventListener('pointercancel', done)
-    }
-    target.addEventListener('pointermove', move)
-    target.addEventListener('pointerup', done)
-    target.addEventListener('pointercancel', done)
+  const select = (from: Point, { width, height, ...to }: ReturnType<typeof pointOf>) => {
+    const across = Math.abs(to.x - from.x)
+    const { lon, lat } = lookingAt(
+      (from.x + to.x) / width - 1,
+      1 - (from.y + to.y) / height,
+      look,
+      aspect
+    )
+    onSelect?.({
+      yaw: lon,
+      pitch: clampPitch(lat),
+      size: across < A_CLICK ? 12 : clamp((across / width) * look.fov, 3, 60)
+    })
+  }
+  const letGo = () => {
+    held.current = null
+    setBox(null)
   }
 
   return (
     <>
       <canvas
         ref={canvas}
-        onPointerDown={grab}
+        onPointerDown={(e) => {
+          if (!selecting && !onLook) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          held.current = { ...pointOf(e), yaw: look.yaw, pitch: look.pitch }
+        }}
+        onPointerMove={(e) => {
+          const from = held.current
+          if (!from) return
+          const to = pointOf(e)
+          if (selecting) return setBox({ from, to })
+          const perPixel = look.fov / to.width
+          onLook?.(
+            wrapped(from.yaw - (to.x - from.x) * perPixel),
+            clamp(from.pitch + (to.y - from.y) * perPixel, -90, 90)
+          )
+        }}
+        onPointerUp={(e) => {
+          const from = held.current
+          letGo()
+          if (from && selecting) select(from, pointOf(e))
+        }}
+        onPointerCancel={letGo}
         className={`${className ?? ''} ${selecting ? 'cursor-crosshair touch-none' : onLook ? 'cursor-grab touch-none' : ''}`}
       />
       {reticle && (
@@ -206,21 +200,21 @@ const ReframeView = ({
           style={{
             left: `${((reticle.x ?? 0) + 1) * 50}%`,
             top: `${(1 - (reticle.y ?? 0)) * 50}%`,
-            width: `${Math.max(4, Math.min(80, (reticle.size / look.fov) * 100))}%`,
+            width: `${clamp((reticle.size / look.fov) * 100, 4, 80)}%`,
             aspectRatio: '1',
             transform: 'translate(-50%, -50%)'
           }}
           className='pointer-events-none absolute z-20 rounded-corner border-2 border-pick shadow-lift'
         />
       )}
-      {chosen && (
+      {box && (
         <div
           data-selection=''
           style={{
-            left: Math.min(chosen.x0, chosen.x1),
-            top: Math.min(chosen.y0, chosen.y1),
-            width: Math.abs(chosen.x1 - chosen.x0),
-            height: Math.abs(chosen.y1 - chosen.y0)
+            left: Math.min(box.from.x, box.to.x),
+            top: Math.min(box.from.y, box.to.y),
+            width: Math.abs(box.to.x - box.from.x),
+            height: Math.abs(box.to.y - box.from.y)
           }}
           className='pointer-events-none absolute z-20 border-2 border-pick bg-pick/20'
         />

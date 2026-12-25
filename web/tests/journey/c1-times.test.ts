@@ -3,7 +3,16 @@ import * as path from 'node:path'
 import { afterEach, beforeAll, describe, expect, test } from 'vitest'
 import { cardsOf, namesListed } from './c1-helpers'
 import { harness } from './harness'
-import { details, dialogNamed, eventually, fresh, rowOf, showDetails, sionLink } from './steps'
+import {
+  details,
+  dialogNamed,
+  eventually,
+  openFresh,
+  openSion,
+  rowOf,
+  showDetails,
+  sionLink
+} from './steps'
 import { originalsDir } from './media'
 
 const j = harness({ name: 'c1-times', state: 'sorted' })
@@ -111,6 +120,7 @@ describe('a jump whose clock was never set', () => {
   test('is named by the corrected time once its files are filed to a destination and processed', async () => {
     await card(/^Jump 2, /).click()
     await details(j.page).getByRole('button', { name: 'Sion', exact: true }).click()
+    await openSion(j.page)
     await j.page.getByRole('heading', { name: '6 files need processing' }).waitFor()
     await j.page.getByRole('button', { name: 'Process 6 files' }).click()
     await j.page
@@ -132,7 +142,7 @@ describe('a jump whose clock was never set', () => {
 
 describe('Fresh files reset by the times alone', () => {
   test('forgets every corrected time, so no file is held off the gap, and keeps the jumps', async () => {
-    await fresh(j.page).click()
+    await openFresh(j.page)
     await card(/^Jump 1, /)
       .getByText(/1 off the gap/)
       .waitFor()

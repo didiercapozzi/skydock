@@ -17,7 +17,7 @@ const fetched =
 const noticed =
   'stops counting a file the storage no longer holds when the board is opened, ready to be sent again and the local file left'
 const unreachableKept =
-  'demotes nothing when the storage cannot be reached: what the record says went up still reads as up'
+  'demotes nothing when the storage cannot be reached: what was last proved to be up still reads as up'
 
 const covers: Record<string, string[]> = {
   'Network storage': [sameBytes, frees, fetched],
@@ -88,9 +88,6 @@ const covers: Record<string, string[]> = {
     'opens one to list every item with its size, where it went and a button to its folder in the storage’s interface',
     'keeps them after the app is stopped and started again',
     'forgets one transfer with its cross and the whole list with Clear, touching nothing that was sent'
-  ],
-  'The small copies, made in view': [
-    'are made in view in a window of their own, which goes when every clip has its copy'
   ],
   'Everything with a bar is in Transfers too': [
     'lists an upload going now at the head of the transfers, with a window of its own in the corner',

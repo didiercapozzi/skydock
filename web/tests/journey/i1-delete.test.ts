@@ -5,7 +5,7 @@ import { harness } from './harness'
 import { makeEdit, nameFile, nameJump, seedTrim } from './i1-helpers'
 import { filesUnder, montageFolder, originalsOf, renderFilm, WHO } from './media'
 import { groupsOf, manifestOf } from './record'
-import { details, dialogNamed, folders } from './steps'
+import { details, dialogNamed, folders, openFresh } from './steps'
 
 const j = harness({
   name: 'i1-delete',
@@ -57,7 +57,7 @@ describe('deleting a montage that has only been named', () => {
             .count()
       )
       .toBe(0)
-    await j.page.getByRole('link', { name: /^Fresh files/ }).click()
+    await openFresh(j.page)
     await j.page.getByRole('button', { name: /^Pick DJI_20260906090000_0006_D\.MP4/ }).waitFor()
     expect(groupsOf(j.world).some((g) => g.files.some((f) => f.id === '00245caf4098e714'))).toBe(
       false
@@ -82,7 +82,7 @@ describe('deleting a montage that was edited', () => {
     await expect.poll(() => fs.existsSync(montageFolder(j.world, 'Anna Roux'))).toBe(false)
     await expect.poll(() => montageOf('Anna')).toBeUndefined()
     expect(originalsOf(j.world)).toEqual(before)
-    await j.page.getByRole('link', { name: /^Fresh files/ }).click()
+    await openFresh(j.page)
     await j.page.getByRole('button', { name: /^Pick DJI_20260905143000/ }).waitFor()
     await quiet()
   })
@@ -121,7 +121,7 @@ describe('deleting a montage that has an edit', () => {
 
 describe('deleting a montage that has its film', () => {
   test('removes the film with the rest, and the film goes with it from the board', async () => {
-    await j.page.getByRole('link', { name: /^Fresh files/ }).click()
+    await openFresh(j.page)
     await nameFile(j.page, 'DJI_20260906090300_0007_D.MP4', 'Eva Roux')
     await j.page.getByText('Edit the film').first().waitFor({ timeout: 60_000 })
     await makeEdit(j, 'Eva Roux')

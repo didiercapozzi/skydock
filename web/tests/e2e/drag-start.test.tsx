@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import type { ManifestFile, ManifestGroup } from '../../app/components/types'
+import type { ManifestFile, ManifestGroup } from '@skydock/scripts'
 import { useDragAndDrop } from '../../app/hooks/useDragAndDrop'
 
 

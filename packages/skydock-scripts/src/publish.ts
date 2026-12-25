@@ -5,60 +5,44 @@ import * as http from 'node:http'
 import * as https from 'node:https'
 import * as path from 'node:path'
 import { json } from 'node:stream/consumers'
-import { z } from 'zod'
+import { pipeline } from 'node:stream/promises'
+import { setTimeout as wait } from 'node:timers/promises'
 import { hashFile, walkFiles } from './lib/fs'
 import { alreadyUp, sameSizeUnknown, worthReading } from './originEntry'
 import type { OriginIndex } from './originEntry'
 import { nowSeconds, stampOf } from './lib/clock'
 import { lastSegment, parentOf } from './paths'
-import { stopIfUploadCancelled, stopSignal, UploadCancelled } from './uploading'
-import { mapWithLimit, withRetry } from './utils'
+import { isStopped, stopSignal } from './tools'
+import { stopIfUploadCancelled } from './uploading'
+import { mapWithLimit } from './utils'
 import {
-  dsmConfigSchema,
   dsmFileMd5,
-  dsmLogin,
   dsmRequestUrl,
   dsmResponseSchema,
   dsmCopyMove,
   dsmRenameFile,
-  dsmValidateSession,
   ensureShareLink,
-  listNasFiles,
-  loginWithSession
+  listNasFiles
 } from './nas'
 
-const publishArgsSchema = dsmConfigSchema.extend({
-  localDir: z.string(),
-  remoteDir: z.string(),
-  configDir: z.string().optional(),
-  md5Concurrency: z.number().optional(),
-  files: z.array(z.string()).optional(),
-  share: z.boolean().optional()
-})
-type PublishArgs = z.infer<typeof publishArgsSchema>
+type Jump = { localDir: string; remoteDir: string; files?: string[]; share?: boolean }
 
-const uploadProgressSchema = z.object({
-  filename: z.string(),
-  bytesUploaded: z.number(),
-  totalBytes: z.number(),
-  fileIndex: z.number().optional(),
-  totalFiles: z.number().optional(),
-  to: z.string().optional()
-})
-type UploadProgress = z.infer<typeof uploadProgressSchema>
+type UploadProgress = { filename: string; bytesUploaded: number; totalBytes: number }
 
 type CheckProgress = { checked: number; total: number; filename: string }
 
 type PlannedFile = { name: string; size: number; to: string }
-type PlanProgress = { send: PlannedFile[]; there: PlannedFile[]; taken: PlannedFile[] }
+
+type Hears = {
+  onCheck?: (progress: CheckProgress) => void
+  onPlan?: (plan: { send: PlannedFile[]; there: PlannedFile[]; taken: PlannedFile[] }) => void
+  onProgress?: (progress: UploadProgress & { to: string }) => void
+  onLanded?: (file: PlannedFile, how: 'sent' | 'there') => void
+}
 
 class UploadBlocked extends Error {
   override name = 'UploadBlocked'
 }
-
-type CopyOver = { local: string; from: string; to: string; md5: string }
-
-type Seen = { remotePath: string; size: number; md5?: string }
 
 type Origins = {
   index: OriginIndex
@@ -75,13 +59,25 @@ type UploadVerdict = {
 
 const MD5_CONCURRENCY = 4
 
-const UPLOAD_RETRY_DELAY_MS = 2000
+const TRIES = 3
 
-const remoteJoin = (...parts: string[]) => parts.join('/').replace(/\/+/g, '/')
+const TRY_AGAIN_AFTER_MS = 2000
 
-const PROGRESS_REPORT_INTERVAL = 1024 * 1024
+const UNTIL_ANSWERED = 0.95
 
-const PROGRESS_FLUSH_FRACTION = 0.95
+const tryAgain = async <T>(attempt: () => Promise<T>) => {
+  for (let left = TRIES - 1; ; left--)
+    try {
+      return await attempt()
+    } catch (e) {
+      if (left === 0 || isStopped()) throw e
+      await wait(TRY_AGAIN_AFTER_MS)
+    }
+}
+
+const nameThere = (localPath: string) => path.basename(localPath).replace(/"/g, '')
+
+const pathThere = ({ name, to }: PlannedFile) => `${to}/${name}`
 
 const uploadFile = async (
   host: string,
@@ -89,110 +85,66 @@ const uploadFile = async (
   remoteDir: string,
   localPath: string,
   onProgress?: (progress: UploadProgress) => void,
-  options?: { overwrite?: boolean }
+  { overwrite = false } = {}
 ) => {
   stopIfUploadCancelled()
-  const filename = path.basename(localPath).replace(/"/g, '')
-  const said = await stat(localPath)
-  const totalBytes = said.size
-  onProgress?.({ filename, bytesUploaded: 0, totalBytes })
+  const filename = nameThere(localPath)
+  const { size, mtimeMs } = await stat(localPath)
+  const tell = (bytesUploaded: number) =>
+    onProgress?.({ filename, bytesUploaded, totalBytes: size })
   const boundary = `----SkyDock${crypto.randomBytes(8).toString('hex')}`
   const field = (name: string, value: string) =>
     `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`
-  const preamble = Buffer.from(
-    `${field('path', remoteDir)}${field('create_parents', 'true')}${field('overwrite', options?.overwrite ? 'true' : 'false')}` +
-      field('mtime', String(Math.floor(said.mtimeMs))) +
-      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: application/octet-stream\r\n\r\n`,
-    'utf8'
+  const before = Buffer.from(
+    field('path', remoteDir) +
+      field('create_parents', 'true') +
+      field('overwrite', String(overwrite)) +
+      field('mtime', String(Math.floor(mtimeMs))) +
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: application/octet-stream\r\n\r\n`
   )
-  const epilogue = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8')
-  const contentLength = preamble.length + totalBytes + epilogue.length
+  const after = Buffer.from(`\r\n--${boundary}--\r\n`)
+  const url = dsmRequestUrl(host, {
+    api: 'SYNO.FileStation.Upload',
+    method: 'upload',
+    version: '2',
+    _sid: sid
+  })
+  const headers = {
+    'Content-Type': `multipart/form-data; boundary=${boundary}`,
+    'Content-Length': before.length + size + after.length
+  }
 
-  const sendOnce = () =>
-    new Promise<string>((resolve, reject) => {
-      let settled = false
-      const digest = crypto.createHash('md5')
-      const signal = stopSignal()
-      const cutOff = () => {
-        req.destroy()
-        nodeStream.destroy()
-        done(new UploadCancelled())
+  const sendOnce = async () => {
+    const digest = crypto.createHash('md5')
+    const body = async function* () {
+      yield before
+      let sent = 0
+      for await (const chunk of createReadStream(localPath, { highWaterMark: 1024 * 1024 })) {
+        digest.update(chunk)
+        yield chunk
+        sent += chunk.length
+        tell(Math.floor(sent * UNTIL_ANSWERED))
       }
-      const done = (err?: Error) => {
-        if (settled) return
-        settled = true
-        signal?.removeEventListener('abort', cutOff)
-        if (err) reject(err)
-        else resolve(digest.digest('hex'))
-      }
-
-      const cap = Math.floor(totalBytes * PROGRESS_FLUSH_FRACTION)
-      let fileFlushed = 0
-      let lastReported = 0
-      const report = (flushed: number) => {
-        const scaled = totalBytes === 0 ? 0 : Math.floor((flushed * cap) / totalBytes)
-        if (scaled >= cap || scaled - lastReported >= PROGRESS_REPORT_INTERVAL) {
-          lastReported = scaled
-          onProgress?.({ filename, bytesUploaded: scaled, totalBytes })
-        }
-      }
-
-      const endpoint = dsmRequestUrl(host, {
-        api: 'SYNO.FileStation.Upload',
-        method: 'upload',
-        version: '2',
-        _sid: sid
-      })
-      const headers = {
-        'Content-Type': `multipart/form-data; boundary=${boundary}`,
-        'Content-Length': String(contentLength)
-      }
-      const handleResponse = (res: http.IncomingMessage) => {
-        json(res).then((body) => {
-          const parsed = dsmResponseSchema.safeParse(body)
-          if (parsed.success && parsed.data.success) {
-            onProgress?.({ filename, bytesUploaded: totalBytes, totalBytes })
-            done()
-          } else {
-            const code = parsed.success ? parsed.data.error?.code : undefined
-            done(
-              new Error(
-                `Upload failed for ${filename}${code !== undefined ? ` (DSM error ${code})` : ''}: ${JSON.stringify(body).slice(0, 200)}`
-              )
-            )
-          }
-        }, done)
-      }
-      const req =
-        endpoint.protocol === 'https:'
-          ? https.request(endpoint, { method: 'POST', headers }, handleResponse)
-          : http.request(endpoint, { method: 'POST', headers }, handleResponse)
-      req.on('error', (err) => {
-        nodeStream.destroy()
-        done(err instanceof Error ? err : new Error(String(err)))
-      })
-
-      const nodeStream = createReadStream(localPath, { highWaterMark: 1024 * 1024 })
-      signal?.addEventListener('abort', cutOff, { once: true })
-      nodeStream.on('error', (err) => {
-        req.destroy()
-        done(err)
-      })
-      req.write(preamble)
-      nodeStream.on('data', (chunk: string | Buffer) => {
-        nodeStream.pause()
-        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
-        digest.update(buf)
-        req.write(buf, () => {
-          fileFlushed += buf.byteLength
-          report(fileFlushed)
-          nodeStream.resume()
-        })
-      })
-      nodeStream.on('end', () => req.end(epilogue))
+      yield after
+    }
+    const { request } = url.protocol === 'https:' ? https : http
+    const asking = request(url, { method: 'POST', headers, signal: stopSignal() })
+    const answered = new Promise<http.IncomingMessage>((resolve, reject) => {
+      asking.on('response', resolve).on('error', reject)
     })
+    const sending = pipeline(body, asking).then(() => answered)
+    const said = await json(await Promise.race([answered, sending]))
+    const { data } = dsmResponseSchema.safeParse(said)
+    if (!data?.success) {
+      const code = data?.error ? ` (DSM error ${data.error.code})` : ''
+      throw new Error(`Upload failed for ${filename}${code}: ${JSON.stringify(said).slice(0, 200)}`)
+    }
+    tell(size)
+    return digest.digest('hex')
+  }
 
-  return { md5: await withRetry(sendOnce, 3, UPLOAD_RETRY_DELAY_MS), size: totalBytes }
+  tell(0)
+  return { md5: await tryAgain(sendOnce), size }
 }
 
 const BIN = '.skydock-trash'
@@ -203,15 +155,8 @@ const binFor = (remotePath: string, at: Date) => {
   return `${above === '/' || above === '' ? folder : above}/${BIN}/${stampOf(at)}`
 }
 
-const remoteDirOf = (localDir: string, remoteDir: string, file: string) => {
-  const rel = path.relative(localDir, path.dirname(file))
-  return rel === '' || rel === '.'
-    ? remoteDir
-    : remoteJoin(remoteDir, rel.split(path.sep).join('/'))
-}
-
-const remoteOf = (localDir: string, remoteDir: string, file: string) =>
-  `${remoteDirOf(localDir, remoteDir, file)}/${path.basename(file)}`
+const remoteDirOf = (localDir: string, remoteDir: string, file: string) =>
+  path.posix.join(remoteDir, ...path.relative(localDir, path.dirname(file)).split(path.sep))
 
 const verdict = (
   localPath: string,
@@ -225,157 +170,87 @@ const planUpload = async ({
   sid,
   localDir,
   remoteDir,
-  concurrency = MD5_CONCURRENCY,
   onCheck,
-  files: only,
+  files,
   origins
-}: {
+}: Jump & {
   host: string
   sid: string
-  localDir: string
-  remoteDir: string
-  concurrency?: number
-  onCheck?: (progress: CheckProgress) => void
-  files?: string[]
+  onCheck?: Hears['onCheck']
   origins?: Origins
 }) => {
-  const files = only ?? (await walkFiles(localDir))
-  const sizes = new Map<string, number>()
-  await mapWithLimit(files, 16, async (file) => {
-    sizes.set(file, (await stat(file)).size)
-  })
-  const remoteDirs = [...new Set(files.map((f) => remoteDirOf(localDir, remoteDir, f)))]
-  const remoteByPath = new Map<string, number | null>()
-  for (const dir of remoteDirs) {
-    for (const entry of await listNasFiles(host, sid, dir)) {
-      remoteByPath.set(`${dir}/${entry.name}`, entry.size)
-    }
-  }
+  const going = await mapWithLimit(files ?? (await walkFiles(localDir)), 16, async (local) => ({
+    local,
+    name: nameThere(local),
+    size: (await stat(local)).size,
+    to: remoteDirOf(localDir, remoteDir, local)
+  }))
+  const dirs = [...new Set(going.map(({ to }) => to))]
+  const sizes = new Map<string, number | null>()
+  for (const dir of dirs)
+    for (const { name, size } of await listNasFiles(host, sid, dir))
+      sizes.set(`${dir}/${name}`, size)
 
-  const candidates: { local: string; remote: string }[] = []
-  const upload: string[] = []
-  for (const file of files) {
-    const remote = remoteOf(localDir, remoteDir, file)
-    const remoteSize = remoteByPath.get(remote)
-    if (remoteSize !== undefined && remoteSize === sizes.get(file)) {
-      candidates.push({ local: file, remote })
-    } else upload.push(file)
-  }
-
+  const found = new Map<string, { md5: string; from: string }>()
+  const sameName = going.filter((file) => sizes.get(pathThere(file)) === file.size)
   let checked = 0
-  const verdicts = await mapWithLimit(candidates, concurrency, async (candidate) => {
-    const [local, remote] = await Promise.all([
-      hashFile(candidate.local),
-      dsmFileMd5(host, sid, candidate.remote)
-    ])
-    checked += 1
-    onCheck?.({ checked, total: candidates.length, filename: path.basename(candidate.local) })
-    return remote !== null && remote.toLowerCase() === local.toLowerCase() ? local : null
-  })
-
-  const skip: UploadVerdict[] = []
-  candidates.forEach((candidate, index) => {
-    const md5 = verdicts[index]
-    if (md5 === null || md5 === undefined) upload.push(candidate.local)
-    else skip.push(verdict(candidate.local, candidate.remote, md5, sizes.get(candidate.local) ?? 0))
+  await mapWithLimit(sameName, MD5_CONCURRENCY, async (file) => {
+    const from = pathThere(file)
+    const [md5, there] = await Promise.all([hashFile(file.local), dsmFileMd5(host, sid, from)])
+    checked++
+    onCheck?.({ checked, total: sameName.length, filename: file.name })
+    if (md5 === there) found.set(file.local, { md5, from })
   })
 
   const learned = new Map<string, string>()
-  const worth = origins
-    ? upload.filter((file) =>
-        worthReading(origins.index, {
-          from: origins.of(file)?.from,
-          size: sizes.get(file) ?? 0
-        })
-      )
-    : []
-  const twins = await mapWithLimit(worth, concurrency, async (file) => {
-    if (!origins) return null
-    const md5 = await hashFile(file)
+  const md5There = async (remotePath: string) => {
+    const md5 = learned.get(remotePath) ?? (await dsmFileMd5(host, sid, remotePath))
+    if (md5) learned.set(remotePath, md5)
+    return md5
+  }
+  const twinOf = async (local: string, size: number) => {
+    if (!origins || !worthReading(origins.index, { from: origins.of(local)?.from, size }))
+      return null
+    const md5 = await hashFile(local)
     const known = alreadyUp(origins.index, md5)
-    if (known) return { file, md5, remotePath: known.remotePath }
-    for (const stranger of sameSizeUnknown(origins.index, sizes.get(file) ?? 0)) {
-      const theirs = learned.get(stranger) ?? (await dsmFileMd5(host, sid, stranger))
-      if (theirs === null || theirs === undefined) continue
-      learned.set(stranger, theirs)
-      if (theirs.toLowerCase() === md5.toLowerCase()) return { file, md5, remotePath: stranger }
-    }
+    if (known) return { md5, from: known.remotePath }
+    for (const from of sameSizeUnknown(origins.index, size))
+      if ((await md5There(from)) === md5) return { md5, from }
     return null
-  })
-  const already = new Set<string>()
-  const copyOver: CopyOver[] = []
-  for (const twin of twins) {
-    if (!twin) continue
-    const remote = remoteOf(localDir, remoteDir, twin.file)
-    const size = sizes.get(twin.file) ?? 0
-    if (parentOf(twin.remotePath) === parentOf(remote)) {
-      if (remoteByPath.get(twin.remotePath) !== size) continue
-      already.add(twin.file)
-      skip.push(verdict(twin.file, twin.remotePath, twin.md5, size))
-    } else {
-      already.add(twin.file)
-      copyOver.push({ local: twin.file, from: twin.remotePath, to: remote, md5: twin.md5 })
-    }
   }
+  await mapWithLimit(going, MD5_CONCURRENCY, async ({ local, size, to }) => {
+    const twin = found.has(local) ? null : await twinOf(local, size)
+    if (!twin) return
+    const isUsable =
+      parentOf(twin.from) === to
+        ? sizes.get(twin.from) === size
+        : !sizes.has(`${to}/${lastSegment(twin.from)}`)
+    if (isUsable) found.set(local, twin)
+  })
 
-  const seen = [...remoteByPath].flatMap(([remotePath, size]) =>
-    size === null
-      ? []
-      : [{ remotePath, size, ...(learned.has(remotePath) ? { md5: learned.get(remotePath) } : {}) }]
-  )
-
+  const known = going.flatMap((file) => {
+    const twin = found.get(file.local)
+    return twin ? [{ ...file, ...twin, isThere: parentOf(twin.from) === file.to }] : []
+  })
   return {
-    upload: upload.filter((file) => !already.has(file)).sort(),
-    skip,
-    copyOver,
-    seen,
-    held: [...remoteByPath.keys()],
-    listed: remoteDirs,
-    sizes
+    upload: going
+      .filter(({ local }) => !found.has(local))
+      .sort((a, b) => (a.local < b.local ? -1 : 1)),
+    skip: known.flatMap(({ isThere, local, from, md5, size }) =>
+      isThere ? [verdict(local, from, md5, size)] : []
+    ),
+    copyOver: known.filter(({ isThere }) => !isThere),
+    seen: [...sizes].flatMap(([remotePath, size]) => {
+      const md5 = learned.get(remotePath)
+      return size === null ? [] : [{ remotePath, size, ...(md5 ? { md5 } : {}) }]
+    }),
+    held: [...sizes.keys()],
+    dirs
   }
 }
 
-type JumpArgs = PublishArgs & { origins?: Origins }
-
-const checkJump = async (
-  args: JumpArgs,
-  handlers?: { onCheck?: (progress: CheckProgress) => void }
-) => {
-  const sid = await loginWithSession(
-    args,
-    { login: dsmLogin, validate: dsmValidateSession },
-    args.configDir
-  )
-  const planned = await planUpload({
-    host: args.host,
-    sid,
-    localDir: args.localDir,
-    remoteDir: args.remoteDir,
-    concurrency: args.md5Concurrency,
-    onCheck: handlers?.onCheck,
-    files: args.files,
-    origins: args.origins
-  })
-  const held = new Set(planned.held)
-  const taken: PlannedFile[] = [
-    ...planned.upload.map((file) => ({
-      name: path.basename(file),
-      size: planned.sizes.get(file) ?? 0,
-      to: remoteDirOf(args.localDir, args.remoteDir, file)
-    })),
-    ...(planned.copyOver ?? []).map((over) => ({
-      name: lastSegment(over.to),
-      size: planned.sizes.get(over.local) ?? 0,
-      to: parentOf(over.to)
-    }))
-  ].filter((file) => held.has(`${file.to}/${file.name}`))
-  return { sid, planned, taken }
-}
-type Checked = Awaited<ReturnType<typeof checkJump>>
-
-const refuseTaken = (taken: PlannedFile[], onPlan?: (plan: PlanProgress) => void) => {
+const refuseTaken = (taken: PlannedFile[]) => {
   if (taken.length === 0) return
-  onPlan?.({ send: [], there: [], taken })
   throw new UploadBlocked(
     taken.length === 1
       ? `${taken[0]?.name} is already on the storage, so nothing was sent. Rename or delete it there, then upload again.`
@@ -383,72 +258,75 @@ const refuseTaken = (taken: PlannedFile[], onPlan?: (plan: PlanProgress) => void
   )
 }
 
-const publishJump = async (
-  args: JumpArgs,
-  handlers?: {
-    onProgress?: (progress: UploadProgress) => void
-    onCheck?: (progress: CheckProgress) => void
-    onPlan?: (plan: PlanProgress) => void
-  },
-  ahead?: Checked
+const publishJumps = async (
+  { host, sid, jumps, origins }: { host: string; sid: string; jumps: Jump[]; origins?: Origins },
+  { onCheck, onPlan, onProgress, onLanded }: Hears = {}
 ) => {
-  const checked = ahead ?? (await checkJump(args, handlers))
-  if (!ahead) refuseTaken(checked.taken, handlers?.onPlan)
-  const { sid, planned } = checked
-
-  const copied: UploadVerdict[] = []
-  const couldNotCopy: string[] = []
-  for (const over of planned.copyOver ?? []) {
+  const plans = await mapWithLimit(jumps, 1, async (jump) => {
     stopIfUploadCancelled()
-    const ok =
-      (await dsmCopyMove(args.host, sid, over.from, parentOf(over.to), { keepSource: true })) &&
-      (lastSegment(over.from) === lastSegment(over.to) ||
-        (await dsmRenameFile(
-          args.host,
-          sid,
-          `${parentOf(over.to)}/${lastSegment(over.from)}`,
-          lastSegment(over.to)
-        )))
-    if (ok) copied.push(verdict(over.local, over.to, over.md5, planned.sizes.get(over.local) ?? 0))
-    else couldNotCopy.push(over.local)
+    return { ...jump, ...(await planUpload({ ...jump, host, sid, onCheck, origins })) }
+  })
+  const send = plans.flatMap(({ upload, copyOver }) => [...upload, ...copyOver])
+  const there = plans.flatMap(({ skip }) =>
+    skip.map(({ remotePath, size }) => ({
+      name: lastSegment(remotePath),
+      size,
+      to: parentOf(remotePath)
+    }))
+  )
+  const held = new Set(plans.flatMap((plan) => plan.held))
+  const taken = send.filter((file) => held.has(pathThere(file)))
+  onPlan?.(taken.length > 0 ? { send: [], there: [], taken } : { send, there, taken })
+  refuseTaken(taken)
+
+  type Known = (typeof plans)[number]['copyOver'][number]
+  const copyAcross = async ({ from, to, name }: Known) => {
+    stopIfUploadCancelled()
+    if (!(await dsmCopyMove(host, sid, from, to, { keepSource: true }))) return false
+    const called = lastSegment(from)
+    return called === name || (await dsmRenameFile(host, sid, `${to}/${called}`, name))
   }
-  planned.upload.push(...couldNotCopy)
-
-  const totalFiles = planned.upload.length
-  const already = (verdict: UploadVerdict) => ({
-    name: lastSegment(verdict.remotePath),
-    size: verdict.size,
-    to: parentOf(verdict.remotePath)
-  })
-  handlers?.onPlan?.({
-    send: planned.upload.map((file) => ({
-      name: path.basename(file),
-      size: planned.sizes.get(file) ?? 0,
-      to: remoteDirOf(args.localDir, args.remoteDir, file)
-    })),
-    there: [...planned.skip, ...copied].map(already),
-    taken: []
-  })
-  const sent: UploadVerdict[] = []
-  for (const [index, file] of planned.upload.entries()) {
-    stopIfUploadCancelled()
-    const remoteDir = remoteDirOf(args.localDir, args.remoteDir, file)
-    const { md5, size } = await uploadFile(args.host, sid, remoteDir, file, (progress) =>
-      handlers?.onProgress?.({ ...progress, fileIndex: index, totalFiles, to: remoteDir })
-    )
-    sent.push(verdict(file, remoteOf(args.localDir, args.remoteDir, file), md5, size))
+  const publishOne = async ({
+    upload,
+    copyOver,
+    skip,
+    share,
+    remoteDir
+  }: (typeof plans)[number]) => {
+    const left = [...upload]
+    const copied: UploadVerdict[] = []
+    for (const file of copyOver) {
+      if (await copyAcross(file)) {
+        copied.push(verdict(file.local, pathThere(file), file.md5, file.size))
+        onLanded?.(file, 'there')
+      } else left.push(file)
+    }
+    const sent: UploadVerdict[] = []
+    for (const file of left) {
+      const { local, to } = file
+      const { md5, size } = await uploadFile(host, sid, to, local, (progress) =>
+        onProgress?.({ ...progress, to })
+      )
+      sent.push(verdict(local, pathThere(file), md5, size))
+      onLanded?.(file, 'sent')
+    }
+    return {
+      shareUrl: share === false ? null : await ensureShareLink(host, sid, remoteDir),
+      uploaded: sent.length,
+      skipped: skip.length,
+      copied: copied.length,
+      files: [...sent, ...copied, ...skip]
+    }
   }
   return {
-    shareUrl: args.share === false ? null : await ensureShareLink(args.host, sid, args.remoteDir),
-    uploaded: planned.upload.length,
-    skipped: planned.skip.length,
-    copied: copied.length,
-    seen: planned.seen ?? [],
-    listed: planned.listed ?? [],
-    held: planned.held ?? [],
-    files: [...sent, ...copied, ...planned.skip]
+    published: await mapWithLimit(plans, 1, publishOne),
+    storage: {
+      seen: plans.flatMap(({ seen }) => seen),
+      dirs: plans.flatMap(({ dirs }) => dirs),
+      paths: [...held]
+    }
   }
 }
 
-export { binFor, checkJump, planUpload, publishJump, refuseTaken, uploadFile }
-export type { Checked, CheckProgress, PlanProgress, Seen, UploadProgress, UploadVerdict }
+export { binFor, planUpload, publishJumps, uploadFile }
+export type { Hears, UploadVerdict }

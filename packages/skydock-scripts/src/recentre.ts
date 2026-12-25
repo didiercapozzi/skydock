@@ -1,13 +1,11 @@
+import { clampPitch, wrapped } from './sphere'
+
 type Spot = { yaw: number; pitch: number }
 
 type Camera = Spot & { yawSpeed: number; pitchSpeed: number }
 
 const OMEGA = 12
 const SIGMA = 0.3
-
-const wrapped = (angle: number) => ((angle + 540) % 360) - 180
-
-const clampPitch = (pitch: number) => Math.max(-89, Math.min(89, pitch))
 
 const settled = (error: number, speed: number, dt: number) => {
   const fade = Math.exp(-OMEGA * dt)

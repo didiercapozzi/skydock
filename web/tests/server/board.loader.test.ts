@@ -32,10 +32,7 @@ describe('opening the board on a record that cannot be read', () => {
   })
 
   it('says so as well when the jumps cannot be read', async () => {
-    fs.writeFileSync(
-      path.join(dir, 'manifest.json'),
-      JSON.stringify({ version: 2, createdAt: '2026-09-05T10:00:00.000Z', files: [] })
-    )
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ version: 2, files: [] }))
     fs.writeFileSync(path.join(dir, 'groups.json'), '{ this is not json')
 
     const board = await loader({} as Parameters<typeof loader>[0])

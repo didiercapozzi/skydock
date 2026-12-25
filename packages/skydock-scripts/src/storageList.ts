@@ -4,6 +4,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import type { z } from 'zod'
 import { jsonText } from './lib/json'
+import { inTurns } from './lib/turns'
 import { dsmCopyMove, dsmRequestUrl, listNasFiles, normalizeNasPath } from './nas'
 import type { NasSession } from './nas'
 import { binFor, uploadFile } from './publish'
@@ -45,6 +46,22 @@ const findList = async <T>(session: NasSession, places: ListPlace[], schema: z.Z
   return null
 }
 
+const inTurn = inTurns()
+
+const changeList = <T>(
+  session: NasSession,
+  places: [ListPlace, ...ListPlace[]],
+  schema: z.ZodType<T>,
+  begin: () => T,
+  change: (list: T) => boolean | void
+) =>
+  inTurn(async () => {
+    const found = await findList(session, places, schema)
+    const list = found?.list ?? begin()
+    if (change(list) !== false) await writeList(session, places[0], list, schema, found?.from)
+    return list
+  })
+
 const writeList = async <T>(
   session: NasSession,
   home: ListPlace,
@@ -72,5 +89,5 @@ const writeList = async <T>(
   )
 }
 
-export { findList, writeList }
+export { changeList, findList }
 export type { ListPlace }

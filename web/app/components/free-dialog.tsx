@@ -1,10 +1,16 @@
-import { lastSegment } from '@skydock/scripts/client'
+import { lastSegment, uploadedFiles } from '@skydock/scripts/client'
 import { plural, t } from '@lingui/core/macro'
 import { Danger, Mini } from './buttons'
 import { Line, Modal, Section, Spacer } from './modal'
 import { formatFilmSize } from './utils'
-import type { ManifestGroup } from './types'
+import type { ManifestGroup } from '@skydock/scripts'
 import { Note } from './blurbs'
+
+const sizeOfAll = (files: { path: string; size: number }[]) =>
+  [...new Map(files.map(({ path, size }) => [path, size])).values()].reduce(
+    (n, size) => n + size,
+    0
+  )
 
 const FreeDialog = ({
   who,
@@ -17,22 +23,17 @@ const FreeDialog = ({
   onClose: () => void
   onConfirm: () => void
 }) => {
-  const record = group.uploaded
-  const sent = record
-    ? [record.film, record.photos, record.rushes, ...(record.originals ?? [])].filter(
-        (f) => f !== undefined
-      )
-    : []
-  const originals = group.files.reduce((n, f) => n + f.size, 0)
-  const copies = group.files.reduce((n, f) => n + (f.processed?.size ?? 0), 0)
-  const parcels = [record?.film, record?.photos, record?.rushes].reduce(
-    (n, f) => n + (f?.size ?? 0),
-    0
-  )
-  const about = formatFilmSize(originals + copies + parcels)
+  const { files, uploaded } = group
+  const sent = uploadedFiles(uploaded)
+  const here = [
+    ...sent.map(({ localPath, size }) => ({ path: localPath, size })),
+    ...files.flatMap(({ processed }) => processed ?? []),
+    ...files
+  ]
+  const about = formatFilmSize(sizeOfAll(here))
   const more = sent.length - 3
-  const count = group.files.length
-  const originalsSize = formatFilmSize(originals)
+  const count = files.length
+  const originalsSize = formatFilmSize(sizeOfAll(files))
 
   return (
     <Modal

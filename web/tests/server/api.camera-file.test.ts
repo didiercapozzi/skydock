@@ -4,7 +4,7 @@ import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 const onCamera = vi.hoisted(() => ({ ok: false }))
-vi.mock('../../../packages/skydock-scripts/src/cameraWatch', () => ({
+vi.mock('../../../packages/skydock-scripts/src/cameraMounts', () => ({
   isOnCamera: () => onCamera.ok
 }))
 

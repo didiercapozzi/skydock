@@ -22,7 +22,6 @@ const JumpSpan = ({
   to,
   withDate,
   big = false,
-  disabled,
   onShift,
   hint = t`every file in the jump moves with it`,
   tip = t`Wrong camera clock? Set when this jump really started — every file in it moves with it`
@@ -31,7 +30,6 @@ const JumpSpan = ({
   to: number
   withDate?: boolean
   big?: boolean
-  disabled: boolean
   onShift: (anchorEpoch: number) => void
   hint?: string
   tip?: string
@@ -49,10 +47,9 @@ const JumpSpan = ({
     return (
       <button
         type='button'
-        disabled={disabled}
         onClick={open}
         title={`${tip}\n${t`This jump runs from ${start} to ${end}`}`}
-        className='flex items-center gap-2.5 rounded-corner border border-line-2 bg-transparent px-2.5 py-1.5 text-left text-ink hover:border-line-strong hover:bg-well disabled:opacity-60'>
+        className='flex items-center gap-2.5 rounded-corner border border-line-2 bg-transparent px-2.5 py-1.5 text-left text-ink hover:border-line-strong hover:bg-well'>
         <b className='text-heading font-semibold tracking-title tabular-nums'>{hhmm(from)}</b>
         <span className='text-micro leading-normal text-ink-3'>
           {dateLabel(from)}
@@ -68,10 +65,9 @@ const JumpSpan = ({
         title={t`This jump runs from ${start} to ${end}`}>
         <button
           type='button'
-          disabled={disabled}
           onClick={open}
           title={tip}
-          className='cursor-text border-0 bg-transparent p-0 text-body font-medium text-ink underline decoration-dotted underline-offset-3 tabular-nums hover:text-accent disabled:opacity-60'>
+          className='cursor-text border-0 bg-transparent p-0 text-body font-medium text-ink underline decoration-dotted underline-offset-3 tabular-nums hover:text-accent'>
           {start}
         </button>
       </span>

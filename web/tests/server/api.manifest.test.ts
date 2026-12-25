@@ -4,15 +4,21 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import {
   getGroupProcessedDir,
+  job,
+  jobsUnderWay,
   loadManifestAsync,
   runUpload,
   saveManifest,
-  uploadingNow,
-  UPLOADED_LOCKED
+  subscribe,
+  uploadingNow
 } from '@skydock/scripts'
+import { statProxies } from '../../../packages/skydock-scripts/src/proxy'
 import { stopIfUploadCancelled } from '../../../packages/skydock-scripts/src/uploading'
+import { makeClip } from '../../../packages/skydock-scripts/tests/ffmpegFixtures'
 import type { Manifest, ManifestFile, ManifestGroup } from '@skydock/scripts'
+import { whyUploaded } from '../../app/helpers/closed'
 import { action } from '../../app/routes/api.manifest'
+import { reportedUpload } from '../../app/routes/manifest/progress'
 import { createTmpDir, routeArgs } from './fixtures'
 
 type Refusal = { success: false; status: number; globalErrors?: string[] }
@@ -70,7 +76,6 @@ describe('changes made on the board', () => {
   ) => {
     const manifest: Manifest = {
       version,
-      createdAt: new Date().toISOString(),
       files: files.length > 0 ? files : groups.flatMap((g) => g.files),
       groups,
       destinations: [{ name: 'Yverdon' }]
@@ -126,6 +131,22 @@ describe('changes made on the board', () => {
       const times = res.groups[0].files.map((f) => f.mtime).sort((x, y) => x - y)
       expect(times[0]).toBe(1_754_000_500)
       expect(times[1] - times[0]).toBe(100)
+    })
+
+    it('holds a clip they shared once, and leaves no copy of it loose in Fresh files', async () => {
+      const shared = file({ id: 'a' })
+      const copy = file({ id: 'a~1', path: shared.path, copyOf: 'a' })
+      await writeManifest([
+        group({ id: 'group_1', files: [shared] }),
+        group({ id: 'group_2', files: [copy, file({ id: 'c', mtime: 1_754_000_100 })] })
+      ])
+
+      const res = answer(
+        await send({ intent: 'merge-groups', leftId: 'group_1', rightId: 'group_2' })
+      )
+
+      expect(idsByGroup(res)).toEqual({ group_1: ['a', 'c'] })
+      expect(res.looseFiles).toEqual([])
     })
   })
 
@@ -189,7 +210,7 @@ describe('changes made on the board', () => {
         await send({ intent: 'move-files', fileIds: ['b'], destination: 'Yverdon' })
       )
 
-      expect(res.globalErrors?.[0]).toBe(UPLOADED_LOCKED)
+      expect(res.globalErrors?.[0]).toBe(whyUploaded())
       expect(
         (await loadManifestAsync(path.join(tmpDir, 'manifest.json')))?.groups[0]?.files
       ).toHaveLength(2)
@@ -203,7 +224,6 @@ describe('changes made on the board', () => {
           id: 'group_1',
           montageJump: true,
           passenger: { firstname: 'Luc', lastname: 'Favre' },
-          processed: true,
           files: [file({ id: 'a' })]
         })
       ])
@@ -217,7 +237,7 @@ describe('changes made on the board', () => {
 
   describe('an upload going', () => {
     const going = () =>
-      runUpload({ key: 'montage:group_1', label: 'Luc Favre' }, async () => {
+      runUpload({ label: 'Luc Favre', groupIds: ['group_1'] }, async () => {
         for (;;) {
           stopIfUploadCancelled()
           await sleep(5)
@@ -242,49 +262,44 @@ describe('changes made on the board', () => {
       expect(res.globalErrors?.[0]).toContain('Nothing is being uploaded')
     })
 
-    it('is waited for by a page that comes back to it', async () => {
+    it('tells the board once it has ended, for a page that came back to it meanwhile', async () => {
       await writeManifest([group({ id: 'group_1', files: [file({ id: 'a' })] })])
-      const upload = going()
-      upload.catch(() => undefined)
-      const waiting = send({ intent: 'upload-wait' })
-      let answered = false
-      void waiting.then(() => (answered = true))
-      await sleep(30)
-      expect(answered).toBe(false)
+      const heard: string[] = []
+      const stop = subscribe((event) => heard.push(event.kind === 'job' ? event.stage : event.kind))
 
-      await send({ intent: 'cancel-upload' })
+      await reportedUpload({ label: 'Luc Favre', outputDir: tmpDir }, async () => undefined)
+      stop()
 
-      expect(answer(await waiting).groups).toHaveLength(1)
+      expect(heard.slice(-2)).toEqual(['done', 'board'])
     })
   })
 
   describe('a film being rendered', () => {
+    const rendering = (id: string) =>
+      job({ type: 'render', label: id, scope: { groupIds: [id], destinations: [] } })
+
     it('is stopped by cancelling it', async () => {
       await writeManifest([group({ id: 'group_1', files: [file({ id: 'a' })] })])
-      const stop = new AbortController()
-      globalThis.skydockRendering = new Map([['group_1', stop]])
+      const film = rendering('group_1')
 
       const res = (await send({ intent: 'cancel-render' })) as { renderCancelled?: boolean }
 
       expect(res.renderCancelled).toBe(true)
-      expect(stop.signal.aborted).toBe(true)
-      globalThis.skydockRendering = undefined
+      expect(film.signal.aborted).toBe(true)
+      film.finish()
     })
 
     it('stops only the montage named, and another film goes on rendering', async () => {
       await writeManifest([group({ id: 'group_1', files: [file({ id: 'a' })] })])
-      const luc = new AbortController()
-      const marie = new AbortController()
-      globalThis.skydockRendering = new Map([
-        ['group_1', luc],
-        ['group_2', marie]
-      ])
+      const luc = rendering('group_1')
+      const marie = rendering('group_2')
 
       await send({ intent: 'cancel-render', groupId: 'group_2' })
 
       expect(marie.signal.aborted).toBe(true)
       expect(luc.signal.aborted).toBe(false)
-      globalThis.skydockRendering = undefined
+      luc.finish()
+      marie.finish()
     })
 
     describe('holds its own montage, and nothing else', () => {
@@ -293,29 +308,23 @@ describe('changes made on the board', () => {
           id: 'group_1',
           montageJump: true,
           passenger: { firstname: 'Luc', lastname: 'Favre' },
-          processed: true,
           files: [file({ id: 'a' })]
         })
       const other = () => group({ id: 'group_2', files: [file({ id: 'b' })] })
-      const rendering = 'Its film is being rendered — wait for the render to finish, or cancel it.'
+      const held = 'Its film is being rendered — wait for the render to finish, or cancel it.'
 
       beforeEach(async () => {
         await writeManifest([luc(), other()])
-        globalThis.skydockRendering = new Map([['group_1', new AbortController()]])
-      })
-
-      afterEach(() => {
-        globalThis.skydockRendering = undefined
+        const film = rendering('group_1')
+        return () => film.finish()
       })
 
       it('refuses resetting, deleting or putting its files in the bin while it renders', async () => {
         for (const intent of ['reset-montage', 'delete-montage'] as const)
-          expect(refusal(await send({ intent, groupId: 'group_1' })).globalErrors?.[0]).toBe(
-            rendering
-          )
+          expect(refusal(await send({ intent, groupId: 'group_1' })).globalErrors?.[0]).toBe(held)
         expect(
           refusal(await send({ intent: 'trash-unsorted', fileIds: ['a'] })).globalErrors?.[0]
-        ).toBe(rendering)
+        ).toBe(held)
       })
 
       it('refuses processing it again while it renders', async () => {
@@ -335,7 +344,7 @@ describe('changes made on the board', () => {
 
       it('lets Fresh files be reset while it renders', async () => {
         const res = await send({ intent: 'reset-fresh', resetWhat: 'times' })
-        expect(refusal(res).globalErrors?.[0] ?? '').not.toBe(rendering)
+        expect(refusal(res).globalErrors?.[0] ?? '').not.toBe(held)
       })
     })
 
@@ -355,7 +364,6 @@ describe('changes made on the board', () => {
           id: 'group_1',
           montageJump: true,
           passenger: { firstname: 'Luc', lastname: 'Favre' },
-          processed: true,
           files: []
         })
       ])
@@ -364,6 +372,7 @@ describe('changes made on the board', () => {
       fs.writeFileSync(path.join(folder, 'luc.edit.json'), '{}')
 
       const res = answer(await send({ intent: 'process', groupId: 'group_1' }))
+      await expect.poll(() => jobsUnderWay('process')).toEqual([])
 
       expect(res.groups).toHaveLength(1)
       expect(fs.readFileSync(path.join(folder, 'luc.edit.json'), 'utf-8')).toBe('{}')
@@ -377,7 +386,6 @@ describe('changes made on the board', () => {
           id: 'group_1',
           montageJump: true,
           passenger: { firstname: 'Luc', lastname: 'Favre' },
-          processed: true,
           uploaded: { at: 1 },
           files: [file({ id: 'a' })]
         })
@@ -448,6 +456,45 @@ describe('changes made on the board', () => {
       expect(res.globalErrors?.[0]).toContain('montages are kept')
     })
 
+    it('takes what the page decided about a jump, and leaves everything else as it is', async () => {
+      const known = group({ id: 'group_1', done: 5, files: [file({ id: 'a' })] })
+      const other = group({ id: 'group_2', name: 'Head-down', files: [file({ id: 'b' })] })
+      await writeManifest([known, other])
+
+      const res = answer(
+        await send({
+          intent: 'save-groups',
+          groups: [{ ...known, name: 'Sunset load', day: '02.02.2020', done: undefined, files: [] }]
+        })
+      )
+
+      expect(res.groups).toEqual([{ ...known, name: 'Sunset load' }, other])
+    })
+
+    it('adds a place and leaves the others, and forgets a link once its place has another folder', async () => {
+      const board = await writeManifest([])
+      const yverdon = { name: 'Yverdon', path: '/SkyDock/Yverdon', shareUrl: 'https://nas/y' }
+      await saveManifest(path.join(tmpDir, 'manifest.json'), {
+        ...board,
+        destinations: [yverdon, { name: 'Sion' }]
+      })
+      const placesAfter = async (destinations: object[]) => {
+        await send({ intent: 'save-groups', destinations })
+        return (await loadManifestAsync(path.join(tmpDir, 'manifest.json')))?.destinations
+      }
+
+      expect(await placesAfter([{ name: 'Colombier' }])).toEqual([
+        yverdon,
+        { name: 'Sion' },
+        { name: 'Colombier' }
+      ])
+      expect(await placesAfter([{ ...yverdon, path: '/Other' }])).toEqual([
+        { name: 'Yverdon', path: '/Other' },
+        { name: 'Sion' },
+        { name: 'Colombier' }
+      ])
+    })
+
     it('applies a crop to a lone file without touching the rest of it', async () => {
       const lone = file({ id: 'z', destination: 'Yverdon', size: 999 })
       await writeManifest([], [lone])
@@ -478,7 +525,7 @@ describe('changes made on the board', () => {
         await send({ intent: 'save-groups', groups: [], fileUpdates: [{ ...up, cropStart: 5 }] })
       )
 
-      expect(res.globalErrors?.[0]).toBe(UPLOADED_LOCKED)
+      expect(res.globalErrors?.[0]).toBe(whyUploaded())
       expect(
         (await loadManifestAsync(path.join(tmpDir, 'manifest.json')))?.files[0]?.cropStart
       ).toBe(2)
@@ -490,8 +537,7 @@ describe('changes made on the board', () => {
         group({
           id: 'group_1',
           files: [a],
-          uploaded: { at: 5, shareUrl: 'https://nas/sharing/x' },
-          publish: { shareUrl: 'https://nas/sharing/x' }
+          uploaded: { at: 5, shareUrl: 'https://nas/sharing/x' }
         })
       ])
 
@@ -500,8 +546,7 @@ describe('changes made on the board', () => {
       )
 
       expect(res.groups[0]).toMatchObject({
-        uploaded: { at: 5, shareUrl: 'https://nas/sharing/x' },
-        publish: { shareUrl: 'https://nas/sharing/x' }
+        uploaded: { at: 5, shareUrl: 'https://nas/sharing/x' }
       })
     })
 
@@ -526,7 +571,6 @@ describe('changes made on the board', () => {
         id: 'group_1',
         montageJump: true,
         passenger: { firstname: 'Luc', lastname: 'Favre' },
-        processed: true,
         files: [file({ id: 'a' }), file({ id: 'b', mtime: 1_754_000_060 })]
       })
     const other = () => group({ id: 'group_2', files: [file({ id: 'c', mtime: 1_754_003_000 })] })
@@ -583,7 +627,7 @@ describe('changes made on the board', () => {
       const res = answer(await send({ intent: 'reset-montage', groupId: 'group_1' }))
       expect(fs.existsSync(editFile())).toBe(false)
       const g = res.groups.find((x) => x.id === 'group_1')
-      expect(g?.processed).toBeUndefined()
+      expect(g?.files.some((f) => f.processed)).toBe(false)
       expect(g?.passenger).toEqual({ firstname: 'Luc', lastname: 'Favre' })
       expect(g?.files[0]?.cropStart).toBe(1)
     })
@@ -704,6 +748,80 @@ describe('changes made on the board', () => {
       expect(res.globalErrors?.[0]).toBe(
         'Luc Favre’s montage was freed from this machine — give this one another name, such as “Luc Favre 2”.'
       )
+    })
+
+    it('is not taken by renaming another montage to it either', async () => {
+      const ana = group({
+        id: 'group_2',
+        montageJump: true,
+        passenger: { firstname: 'Ana', lastname: 'Roth' },
+        files: [file({ id: 'a' })]
+      })
+      await writeManifest([
+        group({
+          id: 'group_1',
+          montageJump: true,
+          passenger: { firstname: 'Luc', lastname: 'Favre' },
+          freed: { at: 1, bytes: 1 },
+          files: []
+        }),
+        ana
+      ])
+
+      const res = refusal(
+        await send({
+          intent: 'save-groups',
+          groups: [{ ...ana, passenger: { firstname: 'Luc', lastname: 'Favre' } }]
+        })
+      )
+
+      expect(res.globalErrors?.[0]).toBe(
+        'Luc Favre’s montage was freed from this machine — give this one another name, such as “Luc Favre 2”.'
+      )
+    })
+  })
+
+  describe('a montage already uploaded, given another name', () => {
+    it('no longer counts as uploaded here, nor as emailed', async () => {
+      const luc = group({
+        id: 'group_1',
+        montageJump: true,
+        passenger: { firstname: 'Luc', lastname: 'Favre' },
+        uploaded: { at: 1, shareUrl: 'https://nas.local/sharing/luc' },
+        emailed: { at: 2 },
+        files: [
+          file({
+            id: 'a',
+            processed: {
+              path: '/out/a.mp4',
+              size: 10,
+              at: 1,
+              source: { size: 1, mtime: 1_754_000_000 }
+            },
+            uploaded: {
+              at: 1,
+              remotePath: '/SkyDock/luc-favre/a.mp4',
+              localPath: '/out/a.mp4',
+              md5: 'x',
+              size: 10
+            }
+          })
+        ]
+      })
+      await writeManifest([luc])
+
+      const res = answer(
+        await send({
+          intent: 'save-groups',
+          groups: [{ ...luc, passenger: { firstname: 'Luc', lastname: 'Fabre' } }]
+        })
+      )
+
+      expect(res.groups[0]?.passenger?.lastname).toBe('Fabre')
+      expect(res.groups[0]?.uploaded).toBeUndefined()
+      expect(res.groups[0]?.emailed).toBeUndefined()
+      expect(res.groups[0]?.files[0]?.uploaded).toBeUndefined()
+      expect(res.groups[0]?.files[0]?.processed).toBeUndefined()
     })
   })
 
@@ -866,7 +984,6 @@ describe('changes made on the board', () => {
       group({
         montageJump: true,
         passenger: { firstname: 'Luc', lastname: 'Favre' },
-        processed: true,
         files: [file({ id: `f-${over.id}` })],
         ...over
       })
@@ -898,7 +1015,7 @@ describe('changes made on the board', () => {
     })
 
     it('sets a montage as done with nothing processed, since nothing has to be', async () => {
-      await writeManifest([luc({ id: 'g1', processed: false })])
+      await writeManifest([luc({ id: 'g1' })])
 
       const res = answer(await send({ intent: 'mark-done', groupId: 'g1', done: true }))
 
@@ -951,10 +1068,9 @@ describe('changes made on the board', () => {
     })
 
     it('keeps the crop a file had in the jump', async () => {
-      await writeManifest(
-        [group({ id: 'g1', files: [file({ id: 'a', cropStart: 2, cropEnd: 5 })] })],
-        [file({ id: 'a' })]
-      )
+      await writeManifest([
+        group({ id: 'g1', files: [file({ id: 'a', cropStart: 2, cropEnd: 5 })] })
+      ])
 
       const res = answer(await send({ intent: 'delete-jump', groupId: 'g1' }))
 
@@ -1048,7 +1164,41 @@ describe('changes made on the board', () => {
       const bins = fs.readdirSync(path.join(tmpDir, '.trash'))
       expect(fs.existsSync(path.join(tmpDir, '.trash', bins[0]!, '2026-08-01', 'a.MP4'))).toBe(true)
     })
+
+    it('leaves an uploaded jump’s copy as a file given back, and takes a copy no jump holds', async () => {
+      const a = onDisk('a')
+      const held = { ...a, id: 'a~1', copyOf: 'a' }
+      const loose = { ...a, id: 'a~2', copyOf: 'a' }
+      await writeManifest(
+        [group({ id: 'g1', uploaded: { at: 1 }, files: [held] })],
+        [a, held, loose]
+      )
+
+      await send({ intent: 'trash-unsorted', fileIds: ['a'] })
+
+      const saved = await loadManifestAsync(path.join(tmpDir, 'manifest.json'))
+      expect(saved?.files).toMatchObject([{ id: 'a~1', freed: true }])
+      expect(saved?.groups[0]?.files).toMatchObject([{ id: 'a~1', freed: true }])
+    })
   })
+
+  describe('taking a file back out of the bin', () => {
+    it('gives the clip its small copy without the app being opened again', async () => {
+      const bin = path.join(tmpDir, '.trash', '2026-08-02T10-00-00-000Z')
+      fs.mkdirSync(bin, { recursive: true })
+      const clip = makeClip(bin, 'GX010001.mp4', 'blue', 1)
+      await writeManifest([])
+
+      await send({ intent: 'from-bin', paths: [clip.path] })
+
+      const small = async () => {
+        const board = await loadManifestAsync(path.join(tmpDir, 'manifest.json'))
+        return Object.values(board ? await statProxies(board, tmpDir) : {})
+      }
+      await expect.poll(small, { timeout: 20_000 }).toMatchObject([{ state: 'own' }])
+    })
+  })
+
   describe('a mark on a jump', () => {
     const marked = () =>
       writeManifest([
@@ -1073,6 +1223,22 @@ describe('changes made on the board', () => {
       expect(res.groups[0]?.files[0]?.moments?.canopy).toBe(97)
       const saved = await loadManifestAsync(path.join(tmpDir, 'manifest.json'))
       expect(saved?.files[0]?.moments?.opening).toBe(95.5)
+    })
+
+    it('stays where it was put when another clip’s is moved at the same moment', async () => {
+      const moments = { exit: 38, opening: 94 }
+      await writeManifest([
+        group({ id: 'g1', files: [file({ id: 'a', moments }), file({ id: 'b', moments })] })
+      ])
+
+      await Promise.all(
+        ['a', 'b'].map((id) =>
+          send({ intent: 'set-moment', fileIds: [id], moment: { which: 'exit', seconds: 40 } })
+        )
+      )
+
+      const saved = await loadManifestAsync(path.join(tmpDir, 'manifest.json'))
+      expect(saved?.files.map((f) => f.moments?.exit)).toEqual([40, 40])
     })
 
     it('is refused where it would put the jump out of order', async () => {
@@ -1184,6 +1350,21 @@ describe('changes made on the board', () => {
 
       expect(res.success).toBe(false)
       expect(res.globalErrors?.[0]).toContain('no longer on the board')
+    })
+  })
+
+  describe('a camera copied off', () => {
+    it('is told with the files the camera would not give', async () => {
+      await writeManifest([])
+      const cameraCopied = {
+        camera: 'GOPRO',
+        state: 'done',
+        copied: 3,
+        skipped: 1,
+        unreadable: ['GX010001.MP4']
+      }
+
+      expect(await send({ intent: 'camera-copied', cameraCopied })).toMatchObject({ cameraCopied })
     })
   })
 

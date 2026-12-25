@@ -12,7 +12,6 @@ const proxyFactSchema = z.object({
 
 const montageFactSchema = z.object({
   edit: z.boolean(),
-  projectFiles: z.array(z.string()).optional(),
   film: z
     .object({
       size: z.number(),
@@ -30,6 +29,24 @@ const remoteListingSchema = z.object({
   at: z.number()
 })
 
+const montagesThereSchema = z.object({
+  montages: z.array(montageEntrySchema),
+  lost: montageLostSchema
+})
+
+const storageLookSchema = z.object({
+  nas: z
+    .object({
+      connected: z.boolean(),
+      hostname: z.string().nullable().default(null),
+      username: z.string().nullable().default(null)
+    })
+    .optional(),
+  remote: remoteListingSchema.nullish(),
+  storage: montagesThereSchema.nullish(),
+  changed: z.boolean().optional()
+})
+
 const scanResultSchema = z.object({
   added: z.number(),
   removed: z.number(),
@@ -39,17 +56,17 @@ const scanResultSchema = z.object({
   groupCount: z.number()
 })
 
-const importOutcomeSchema = z.object({
-  added: z.array(z.string()),
-  moved: z.array(z.object({ name: z.string(), from: z.string() })),
-  there: z.number(),
-  kept: z.array(z.string()),
-  failed: z.array(z.string()),
-  cancelled: z.number().optional(),
-  where: z.string()
+const cameraCopiedSchema = z.object({
+  camera: z.string(),
+  state: z.enum(['done', 'gone', 'failed', 'copying', 'stopped']),
+  copied: z.number(),
+  skipped: z.number(),
+  reason: z.string().optional(),
+  unreadable: z.array(z.string()).optional()
 })
 
 const boardAnswerSchema = z.object({
+  at: z.number().optional(),
   groups: z.array(manifestGroupSchema),
   looseFiles: z.array(manifestFileSchema).optional(),
   destinations: z.array(destinationSchema).optional(),
@@ -62,44 +79,46 @@ const boardAnswerSchema = z.object({
   scan: scanResultSchema.optional(),
   freed: z.object({ bytes: z.number(), files: z.number(), groupId: z.string() }).optional(),
   processCancelled: z.boolean().optional(),
+  renderCancelled: z.boolean().optional(),
   uploadCancelled: z.boolean().optional(),
   freedPlace: z
     .object({ place: z.string(), bytes: z.number(), files: z.number(), kept: z.number() })
     .optional(),
-  storage: z
-    .object({ dir: z.string(), montages: z.array(montageEntrySchema), lost: montageLostSchema })
-    .optional(),
+  storage: montagesThereSchema.optional(),
   storageProblem: z.string().optional(),
-  imported: importOutcomeSchema.optional(),
-  cameraCopied: z
-    .object({
-      camera: z.string(),
-      state: z.enum(['done', 'gone', 'failed', 'copying', 'stopped']),
-      copied: z.number(),
-      skipped: z.number(),
-      reason: z.string().optional(),
-      unreadable: z.array(z.string()).optional()
-    })
-    .optional(),
+  cameraCopied: cameraCopiedSchema.optional(),
   reset: z
     .object({ files: z.number(), jumps: z.number(), what: z.enum(['times', 'everything']) })
     .optional(),
   copied: z.object({ files: z.number(), passedOver: z.number() }).optional(),
-  restored: z.array(z.object({ who: z.string(), files: z.number(), of: z.number() })).optional(),
   played: z.object({ filename: z.string() }).optional(),
   copiedBack: z.object({ copied: z.number(), skipped: z.number() }).optional(),
   fromBin: z.object({ back: z.number(), kept: z.array(z.string()) }).optional(),
-  broughtBack: z
-    .object({ filename: z.string(), original: z.boolean(), size: z.number() })
-    .optional()
+  broughtBack: z.object({ filename: z.string(), original: z.boolean() }).optional()
 })
 
 type BoardAnswer = z.infer<typeof boardAnswerSchema>
-type ImportOutcome = z.infer<typeof importOutcomeSchema>
+type CameraCopied = z.infer<typeof cameraCopiedSchema>
 type OutputFact = z.infer<typeof outputFactSchema>
 type ProxyFact = z.infer<typeof proxyFactSchema>
 type ScanResult = z.infer<typeof scanResultSchema>
 type MontageFact = z.infer<typeof montageFactSchema>
+type StorageLook = z.infer<typeof storageLookSchema>
 
-export { boardAnswerSchema, importOutcomeSchema, proxyFactSchema, montageFactSchema }
-export type { BoardAnswer, ImportOutcome, OutputFact, ProxyFact, ScanResult, MontageFact }
+export {
+  boardAnswerSchema,
+  cameraCopiedSchema,
+  proxyFactSchema,
+  montageFactSchema,
+  remoteListingSchema,
+  storageLookSchema
+}
+export type {
+  BoardAnswer,
+  CameraCopied,
+  MontageFact,
+  OutputFact,
+  ProxyFact,
+  ScanResult,
+  StorageLook
+}

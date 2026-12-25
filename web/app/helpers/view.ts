@@ -3,7 +3,7 @@ import { z } from 'zod'
 const boardViewSchema = z.object({
   kind: z.enum(['all', 'video', 'photo']).optional(),
   find: z.string().optional(),
-  by: z.enum(['jump', 'day', 'none']).optional(),
+  by: z.enum(['jump', 'day']).optional(),
   card: z.string().optional(),
   window: z.literal('preview').optional()
 })

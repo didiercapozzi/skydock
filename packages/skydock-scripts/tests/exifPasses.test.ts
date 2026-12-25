@@ -11,16 +11,10 @@ vi.mock('../src/utils', async (importOriginal) => ({
 import { readExifMap } from '../src/lib/exif'
 import { run } from '../src/tools'
 
-const TAGS = {
-  photoTags: ['-DateTimeOriginal'],
-  videoTags: ['-CreateDate', '-MediaCreateDate'],
-  parse: (raw: string) => raw
-}
-
-const answer = (json: unknown[], csv = '') => {
+const answer = (files: unknown[], inUtc: unknown[] = []) => {
   vi.mocked(run).mockImplementation(async (_program, args) => ({
     ok: true as const,
-    stdout: args.includes('-j') ? JSON.stringify(json) : csv
+    stdout: JSON.stringify(args.includes('QuickTimeUTC=1') ? inUtc : files)
   }))
 }
 
@@ -37,7 +31,7 @@ describe('reading when each file was shot', () => {
       { SourceFile: '/card/GX010002.MP4', MediaCreateDate: '2026:08:01 10:05:00' }
     ])
 
-    const times = await readExifMap(['/card/GX010001.MP4', '/card/GX010002.MP4'], TAGS)
+    const times = await readExifMap(['/card/GX010001.MP4', '/card/GX010002.MP4'])
 
     expect(calls()).toHaveLength(1)
     expect(Object.fromEntries(times)).toEqual({
@@ -52,22 +46,22 @@ describe('reading when each file was shot', () => {
         { SourceFile: '/card/GX010001.MP4', Make: 'GoPro', CreateDate: '2026:08:01 10:00:00' },
         { SourceFile: '/card/DJI_0001.MP4', Make: 'DJI', CreateDate: '2026:08:01 08:00:00' }
       ],
-      'SourceFile,CreateDate,MediaCreateDate\n/card/DJI_0001.MP4,2026:08:01 10:00:00,\n'
+      [{ SourceFile: '/card/DJI_0001.MP4', CreateDate: '2026:08:01 10:00:00+02:00' }]
     )
 
-    const times = await readExifMap(['/card/GX010001.MP4', '/card/DJI_0001.MP4'], TAGS)
+    const times = await readExifMap(['/card/GX010001.MP4', '/card/DJI_0001.MP4'])
 
     expect(calls()).toHaveLength(2)
     expect(calls()[1]).toEqual(expect.arrayContaining(['QuickTimeUTC=1', '/card/DJI_0001.MP4']))
     expect(calls()[1]).not.toContain('/card/GX010001.MP4')
-    expect(times.get('/card/DJI_0001.MP4')).toBe('2026:08:01 10:00:00')
+    expect(times.get('/card/DJI_0001.MP4')).toBe('2026:08:01 10:00:00+02:00')
     expect(times.get('/card/GX010001.MP4')).toBe('2026:08:01 10:00:00')
   })
 
   it('reads photos on their own, as before', async () => {
-    answer([], 'SourceFile,DateTimeOriginal\n/card/G0010001.JPG,2026:08:01 10:10:00\n')
+    answer([{ SourceFile: '/card/G0010001.JPG', DateTimeOriginal: '2026:08:01 10:10:00' }])
 
-    const times = await readExifMap(['/card/G0010001.JPG'], TAGS)
+    const times = await readExifMap(['/card/G0010001.JPG'])
 
     expect(calls()).toHaveLength(1)
     expect(times.get('/card/G0010001.JPG')).toBe('2026:08:01 10:10:00')

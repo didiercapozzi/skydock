@@ -5,11 +5,13 @@ import { harness } from './harness'
 import type { Page } from 'playwright'
 import {
   addDestination,
+  BY_JUMP,
   details,
   dialogNamed,
   eventually,
   folders,
   fresh,
+  openFresh,
   rowOf,
   showDetails,
   sionLink
@@ -48,7 +50,7 @@ describe('the panel on the right', () => {
   })
 
   test('is remembered beside the files, so a page opened again keeps it where it was left', async () => {
-    await fresh(j.page).click()
+    await openFresh(j.page)
     expect(await details(j.page).isVisible()).toBe(false)
     await j.page.getByRole('button', { name: 'Details', exact: true }).click()
     await details(j.page).waitFor()
@@ -70,7 +72,7 @@ describe('the panel on the right', () => {
     const visit = async () => {
       const tab = await j.context.newPage()
       await tab.setViewportSize({ width: 900, height: 800 })
-      await tab.goto(j.app.url)
+      await tab.goto(`${j.app.url}${BY_JUMP}`)
       await tab.getByText('Jump 2', { exact: true }).first().waitFor()
       return tab
     }
@@ -132,7 +134,7 @@ describe('Fresh files', () => {
   })
 
   test('shows its jumps as white cards over the loose files as one more card, and opening it from the menu chooses the loose files', async () => {
-    await fresh(j.page).click()
+    await openFresh(j.page)
     expect(await card(/^Loose files, /).getAttribute('aria-pressed')).toBe('true')
     expect(await cardsOf(j.page)).toEqual([
       'Loose files, 1 video · 0 photos',
@@ -221,7 +223,7 @@ describe('the panel on the right says nothing the page already says', () => {
   })
 
   test('offers a jump waiting in Fresh files each destination to file it to, then making a montage, its start, and deleting it at the foot', async () => {
-    await fresh(j.page).click()
+    await openFresh(j.page)
     await card(/^Jump 2, /).click()
     await details(j.page).getByRole('heading', { name: 'Jump 2' }).waitFor()
     const buttons = await details(j.page).getByRole('button').allInnerTexts()
@@ -286,7 +288,7 @@ describe('the panel on the right says nothing the page already says', () => {
 
 describe('the places', () => {
   test('are a menu pinned down the left of Fresh files, destinations, montages and, under Elsewhere, the bin, each with what is left there', async () => {
-    await fresh(j.page).click()
+    await openFresh(j.page)
     const headings = await folders(j.page)
       .getByRole('heading')
       .evaluateAll((all) => all.map((heading) => heading.textContent))
@@ -310,7 +312,7 @@ describe('the places', () => {
   })
 
   test('take a jump dropped on the Montages heading by asking its name first, and cancelled, the jump stays where it was', async () => {
-    await fresh(j.page).click()
+    await openFresh(j.page)
     await card(/^Jump 2, /).dragTo(folders(j.page).getByRole('heading', { name: 'Montages' }))
     const dialog = dialogNamed(j.page, 'Name the montage')
     await dialog.waitFor()
@@ -326,7 +328,7 @@ describe('the places', () => {
 
 describe('the jumps of Fresh files, as cards', () => {
   test('are a grid of equal cells, newest first, the loose files first as a dashed card with no day, each jump with its day, what it holds, how far it has got and its pictures', async () => {
-    await fresh(j.page).click()
+    await openFresh(j.page)
     const [loose, newer, older] = await Promise.all(
       [/^Loose files, /, /^Jump 2, /, /^Jump 1, /].map((label) => card(label).boundingBox())
     )
@@ -364,7 +366,7 @@ describe('the jumps of Fresh files, as cards', () => {
 
   test('opens one card at a time, lists its files under the cards, and choosing the loose files lets go of the jump', async () => {
     await card(/^Jump 1, /).click()
-    expect(await card(/^Jump 1, /).getAttribute('aria-pressed')).toBe('true')
+    await eventually(() => card(/^Jump 1, /).getAttribute('aria-pressed')).toBe('true')
     expect(await card(/^Jump 2, /).getAttribute('aria-pressed')).toBe('false')
     await j.page.getByRole('region', { name: 'Jump 1' }).waitFor()
     await eventually(() => namesListed(j.page)).toEqual([
@@ -532,7 +534,7 @@ describe('selecting', () => {
     await dialog.getByRole('heading', { name: 'Remove 1 file from Sion?' }).waitFor()
     await dialog.getByRole('button', { name: 'Cancel' }).click()
 
-    await fresh(j.page).click()
+    await openFresh(j.page)
     await rowOf(j.page, 'GX010001.MP4').getByRole('button', { name: 'Pick', exact: true }).click()
     await j.page.getByRole('button', { name: /Remove…/ }).click()
     await dialog.getByRole('button', { name: 'Put in the bin' }).waitFor()
@@ -559,7 +561,7 @@ describe('showing files', () => {
     await eventually(() => tiles().count()).toBe(3)
     await j.page.getByRole('slider', { name: 'Thumbnail size' }).waitFor()
 
-    await fresh(j.page).click()
+    await openFresh(j.page)
     await card(/^Jump 2, /).click()
     await eventually(() => tiles('section[aria-label="Jump 2"]').count()).toBe(3)
     await j.page.reload()
@@ -619,7 +621,7 @@ describe('showing files', () => {
 
 describe('arranging and finding', () => {
   test('runs every list newest first, the latest shot at the top, and a jump has its own files the same way', async () => {
-    await fresh(j.page).click()
+    await openFresh(j.page)
     await card(/^Jump 2, /).click()
     await eventually(() => namesListed(j.page)).toEqual([
       'DJI_20260906090300_0007_D.MP4',
@@ -636,7 +638,7 @@ describe('arranging and finding', () => {
   })
 
   test('narrows what is drawn by name, so a jump with nothing matching drops out of view, the jumps left keep their numbers, and the menu still counts everything', async () => {
-    await fresh(j.page).click()
+    await openFresh(j.page)
     await pane('Fresh files').getByRole('button', { name: 'Search' }).click()
     await pane('Fresh files').getByRole('textbox', { name: 'Find a file' }).fill('0006')
     await eventually(() => cardsOf(j.page)).toEqual([
@@ -658,7 +660,7 @@ describe('arranging and finding', () => {
   test('offers the choice of By jump and By day for Fresh files, which opens by day, and no button for one list', async () => {
     await fresh(j.page).click()
     const way = (name: string) => pane('Fresh files').getByRole('button', { name, exact: true })
-    expect(await way('By day').getAttribute('aria-pressed')).toBe('true')
+    await eventually(() => way('By day').getAttribute('aria-pressed')).toBe('true')
     expect(await way('By jump').count()).toBe(1)
     expect(await way('One list').count()).toBe(0)
     await way('By jump').click()
@@ -681,7 +683,7 @@ describe('taking files out of where they are', () => {
       'copied out of nowhere, moved from nowhere'
     ).toBe(true)
 
-    await fresh(j.page).click()
+    await openFresh(j.page)
     await eventually(() => cardsOf(j.page)).toContain('Loose files, 2 videos · 0 photos')
     expect(await namesListed(j.page)).toEqual(['GX010001.MP4', name].sort().reverse())
     await quiet()
@@ -706,7 +708,7 @@ describe('taking files out of where they are', () => {
     ).toBe(true)
 
     await sionLink(j.page).click()
-    await fresh(j.page).click()
+    await openFresh(j.page)
     await j.page.getByRole('heading', { name: '2 jumps are waiting for a home' }).waitFor()
     const states = await j.page
       .getByRole('button', { name: /^Jump \d+, / })

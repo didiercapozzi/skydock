@@ -336,6 +336,8 @@ const PATHS = {
     </>
   ),
   back: <path d='M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3' />,
+  rewind: <path d='M4.5 12a7.5 7.5 0 1 0 7.5-7.5H7.5M7.5 1.5l-3 3 3 3' />,
+  forward: <path d='M19.5 12a7.5 7.5 0 1 1-7.5-7.5h4.5M16.5 1.5l3 3-3 3' />,
   mail: (
     <>
       <rect

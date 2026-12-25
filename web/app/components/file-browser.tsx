@@ -1,56 +1,19 @@
 import { plural, t } from '@lingui/core/macro'
 import { useState } from 'react'
-import { isMontage, startOfFiles } from '@skydock/scripts/client'
-import type { FileStatus, ProxyFact, StatusContext, MontageProgress } from '@skydock/scripts'
+import { isMontage, offGap, startOfFiles } from '@skydock/scripts/client'
+import type { FileStatus, ManifestFile } from '@skydock/scripts'
 import { dayLabel } from '../helpers/jumps'
-import { cardsOf } from '../helpers/sections'
-import type { Section } from '../helpers/sections'
-import { FileList, kindOf } from './file-list'
-import type { FileShape, Kind, Modifiers } from './file-list'
+import type { Card, DayOfFiles } from '../helpers/sections'
+import { useBoard } from '../hooks/useBoardModel'
+import type { Folder } from '../hooks/useFolder'
+import type { Selection } from '../hooks/useSelection'
+import { FileList, kindOf, newestFirst } from './file-list'
 import { Icon } from './icons'
-import { StepMeter } from './montage-steps'
+import { StepMeter, todoOf } from './montage-steps'
+import { MontageAbove, MontageActions } from './montage-view'
 import { Slices } from './slices'
-import type { ManifestFile, ManifestGroup } from './types'
 import { kindsSaid } from './kinds'
 import { dateLabel, hhmm, shortDate, weekday } from './utils'
-
-type JumpControls = {
-  selected: string | null
-  frozen: Set<string>
-  overTarget: string | null
-  dropTarget: (groupId: string) => Record<string, unknown>
-  onSelect: (groupId: string, e?: Modifiers) => void
-  onDrag: (groupId: string, e?: React.DragEvent) => void
-  actions?: (group: ManifestGroup) => React.ReactNode
-  above?: (group: ManifestGroup) => React.ReactNode
-  progress?: (group: ManifestGroup) => MontageProgress | null
-}
-
-type Props = {
-  sections: Section[]
-  kind: Kind
-  shape: FileShape
-  picked: string[]
-  sortKey: (file: ManifestFile) => string | number
-  statusContext: (file: ManifestFile) => StatusContext
-  statusOf: (file: ManifestFile) => FileStatus
-  proxies: Record<string, ProxyFact>
-  deliveredName: (file: ManifestFile) => string | null
-  onFile: (file: ManifestFile, lane: ManifestFile[], e: Modifiers) => void
-  onPick: (file: ManifestFile) => void
-  onOpen: (file: ManifestFile) => void
-  previewed: string | null
-  offGap: Set<string>
-  onDragFile: (file: ManifestFile, e?: React.DragEvent) => void
-  jump: JumpControls
-  cards?: {
-    open: string | null
-    onOpen: (key: string) => void
-    hidden?: boolean
-    plain?: boolean
-  }
-  empty: string
-}
 
 const TAGS = {
   local: 'text-local',
@@ -69,77 +32,26 @@ const Tag = ({ tone, children }: { tone: keyof typeof TAGS; children: string }) 
 const progressTag = (files: ManifestFile[], statusOf: (file: ManifestFile) => FileStatus) => {
   const local = files.filter((f) => statusOf(f) === 'local').length
   const processed = files.filter((f) => statusOf(f) === 'processed').length
-  if (files.length === 0) return null
   if (local > 0) return <Tag tone='local'>{t`${local} to process`}</Tag>
   if (processed > 0) return <Tag tone='proc'>{t`${processed} to upload`}</Tag>
   return <Tag tone='up'>{t`uploaded`}</Tag>
 }
 
-const timeSpan = (files: ManifestFile[]) => {
-  const from = startOfFiles(files)
-  const to = files.reduce((latest, f) => Math.max(latest, f.mtime), from)
-  return `${hhmm(from)}${hhmm(to) === hhmm(from) ? '' : `–${hhmm(to)}`}`
-}
-
-const videosIn = (files: ManifestFile[]) => files.filter((f) => kindOf(f) === 'video').length
-
 const counts = (files: ManifestFile[]) => {
-  const videos = videosIn(files)
+  const videos = files.filter((file) => kindOf(file) === 'video').length
   const photos = files.length - videos
   return t`${plural(videos, { one: '# video', other: '# videos' })} · ${plural(photos, { one: '# photo', other: '# photos' })}`
 }
 
-const DayHeader = ({
-  day,
-  files,
-  loose,
-  statusOf,
-  fold
-}: {
-  day: string
-  files: ManifestFile[]
-  loose?: boolean
-  statusOf: (file: ManifestFile) => FileStatus
-  fold?: () => void
-}) => (
-  <div className='flex flex-wrap items-center gap-x-3 gap-y-1 pt-3.5 pb-2.5'>
-    <span className='text-lead font-bold text-ink'>
-      {loose ? t`Loose files` : dayLabel(day, true)}
-    </span>
-    <span className='text-body font-medium text-ink-3'>
-      {loose ? `${day ? `${dayLabel(day)} · ` : ''}${t`in no jump`} · ` : ''}
-      {plural(files.length, { one: '# file', other: '# files' })}
-    </span>
-    <span className='self-center'>{progressTag(files, statusOf)}</span>
-    {fold && (
-      <button
-        type='button'
-        aria-label={t`Fold this day`}
-        title={t`Fold this day`}
-        onClick={fold}
-        className='ml-auto grid size-7 place-items-center rounded-corner border-0 bg-transparent text-ink-3 hover:bg-well hover:text-ink'>
-        <Icon
-          name='next'
-          size={14}
-          className='-rotate-90'
-        />
-      </button>
-    )}
-  </div>
-)
-
 const DaySection = ({
-  day,
-  files,
-  statusOf,
+  day: { key: day, files },
   children
 }: {
-  day: string
-  files: ManifestFile[]
-  statusOf: (file: ManifestFile) => FileStatus
+  day: DayOfFiles
   children: React.ReactNode
 }) => {
-  const done = files.length > 0 && files.every((f) => f.freed || statusOf(f) === 'uploaded')
+  const { statusOf } = useBoard()
+  const done = files.every((file) => file.freed || statusOf(file) === 'uploaded')
   const [shown, setShown] = useState(!done)
   if (done && !shown)
     return (
@@ -169,295 +81,268 @@ const DaySection = ({
       </button>
     )
   return (
-    <>
-      <DayHeader
-        day={day}
-        files={files}
-        statusOf={statusOf}
-        fold={done ? () => setShown(false) : undefined}
-      />
+    <section>
+      <div className='flex flex-wrap items-center gap-x-3 gap-y-1 pt-3.5 pb-2.5'>
+        <span className='text-lead font-bold text-ink'>{dayLabel(day, true)}</span>
+        <span className='text-body font-medium text-ink-3'>
+          {plural(files.length, { one: '# file', other: '# files' })}
+        </span>
+        <span className='self-center'>{progressTag(files, statusOf)}</span>
+        {done && (
+          <button
+            type='button'
+            aria-label={t`Fold this day`}
+            title={t`Fold this day`}
+            onClick={() => setShown(false)}
+            className='ml-auto grid size-7 place-items-center rounded-corner border-0 bg-transparent text-ink-3 hover:bg-well hover:text-ink'>
+            <Icon
+              name='next'
+              size={14}
+              className='-rotate-90'
+            />
+          </button>
+        )}
+      </div>
       {children}
-    </>
+    </section>
   )
 }
 
 const JumpCard = ({
-  section,
+  card: { files, group, label },
   open,
-  statusOf,
-  jump,
-  proxies,
-  strays,
-  filing = false,
-  onOpen
+  onOpen,
+  onCompare
 }: {
-  section: Exclude<Section, { kind: 'day' } | { kind: 'all' }>
+  card: Extract<Card, { kind: 'jump' }>
   open: boolean
-  statusOf: (file: ManifestFile) => FileStatus
-  jump: JumpControls
-  proxies: Record<string, ProxyFact>
-  strays: number
-  filing?: boolean
   onOpen: () => void
+  onCompare?: () => void
 }) => {
-  const group = section.kind === 'jump' ? section.group : null
-  const frozen = group ? jump.frozen.has(group.id) : false
-  const over = group !== null && jump.overTarget === `group:${group.id}`
-  const from = startOfFiles(section.files)
-  const shown = group?.freed ? [] : section.files
-  const label = section.kind === 'jump' ? section.label : t`Loose files`
-  const progress = group ? (jump.progress?.(group) ?? null) : null
+  const { board, drag, progressOf } = useBoard()
+  const frozen = group.freed !== undefined
+  const strays = offGap(group.files).size
+  const over = drag.overTarget === `group:${group.id}`
+  const from = startOfFiles(group.files)
+  const progress = progressOf(group)
   return (
     <div
-      {...(group ? jump.dropTarget(group.id) : {})}
+      {...drag.groupDropTarget(group.id)}
       role='button'
       tabIndex={0}
       aria-pressed={open}
-      aria-label={`${label}${group ? `, ${dateLabel(from)} ${hhmm(from)}` : ''}, ${counts(section.files)}`}
-      draggable={group !== null && !frozen}
+      aria-label={`${label}, ${dateLabel(from)} ${hhmm(from)}, ${counts(files)}`}
+      draggable={!frozen}
       onDragStart={(e) => {
-        if (!group || e.target !== e.currentTarget) return
+        if (e.target !== e.currentTarget) return
         e.stopPropagation()
-        jump.onDrag(group.id, e)
+        drag.startJumpDrag(group.id, e)
       }}
-      onClick={(e) => {
-        if (group && (e.ctrlKey || e.metaKey) && jump.selected && jump.selected !== group.id) {
-          jump.onSelect(group.id, e)
-          return
-        }
-        onOpen()
-        if (group && jump.selected !== group.id) jump.onSelect(group.id)
-      }}
+      onClick={(e) => (onCompare && (e.ctrlKey || e.metaKey) ? onCompare() : onOpen())}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return
         e.preventDefault()
         onOpen()
       }}
       title={
-        group && !frozen
-          ? t`Click to list its files · ⌘/ctrl-click a second jump to compare the two · drop files here to move them into it, holding alt to copy them instead · drag onto a folder to file the whole jump`
-          : t`Click to list its files`
+        frozen
+          ? t`Click to list its files`
+          : t`Click to list its files · ⌘/ctrl-click a second jump to compare the two · drop files here to move them into it, holding alt to copy them instead · drag onto a folder to file the whole jump`
       }
-      className={`relative flex w-full flex-col overflow-hidden text-left ${
-        group
-          ? `rounded-corner bg-pane ${frozen ? 'cursor-pointer' : 'cursor-grab'}`
-          : 'h-37.5 cursor-pointer gap-3 rounded-corner border-2 border-dashed border-line-strong bg-transparent p-3 text-ink-3 hover:border-ink-3'
-      } ${over ? 'shadow-ring-pick' : open ? 'shadow-picked' : group ? 'shadow-soft' : ''}`}>
-      {group ? (
-        <>
-          <Slices
-            files={shown}
-            proxies={proxies}
-            width={320}
-            className='h-22'
-          />
-          <span className='pointer-events-none flex min-h-14.5 items-center justify-between gap-2 px-3.5 py-2'>
-            <span className='min-w-0'>
-              <b className='block truncate font-display text-subhead font-semibold tracking-title'>
-                {label}
-              </b>
-              <span className='block truncate text-body text-ink-3'>
-                {weekday(new Date(from * 1000), 'short')} {shortDate(from)} · {hhmm(from)} ·{' '}
-                {kindsSaid(section.files, ', ')}
-              </span>
-            </span>
-            <span className='flex flex-none flex-col items-end gap-1'>
-              {group.freed ? (
-                <Tag tone='lock'>{t`storage only`}</Tag>
-              ) : progress ? (
-                <Tag tone={progress.next ? 'local' : 'up'}>{progress.next?.todo ?? t`done`}</Tag>
-              ) : frozen ? (
-                <Tag tone='lock'>{t`🔒 edit`}</Tag>
-              ) : filing ? (
-                <Tag tone='local'>{t`to file`}</Tag>
-              ) : (
-                progressTag(section.files, statusOf)
-              )}
-              {strays > 0 && (
-                <span
-                  title={plural(strays, {
-                    one: '# file more than 15 minutes from the rest of this jump — the gap rule would not have put it here',
-                    other:
-                      '# files more than 15 minutes from the rest of this jump — the gap rule would not have put them here'
-                  })}
-                  className='pointer-events-auto inline-flex h-chip items-center rounded-full bg-changed-soft px-2.25 text-micro font-bold whitespace-nowrap text-changed'>
-                  ⧗ {t`${strays} off the gap`}
-                </span>
-              )}
-            </span>
+      className={`relative flex w-full flex-col overflow-hidden rounded-corner bg-pane text-left ${
+        frozen ? 'cursor-pointer' : 'cursor-grab'
+      } ${over ? 'shadow-ring-pick' : open ? 'shadow-picked' : 'shadow-soft'}`}>
+      <Slices
+        files={frozen ? [] : files}
+        proxies={board.proxies}
+        width={320}
+        className='h-22'
+      />
+      <span className='pointer-events-none flex min-h-14.5 items-center justify-between gap-2 px-3.5 py-2'>
+        <span className='min-w-0'>
+          <b className='block truncate font-display text-subhead font-semibold tracking-title'>
+            {label}
+          </b>
+          <span className='block truncate text-body text-ink-3'>
+            {weekday(new Date(from * 1000), 'short')} {shortDate(from)} · {hhmm(from)} ·{' '}
+            {kindsSaid(files, ', ')}
           </span>
-          {progress && (
-            <span className='px-3.5 pb-2.5'>
-              <StepMeter progress={progress} />
+        </span>
+        <span className='flex flex-none flex-col items-end gap-1'>
+          {frozen ? (
+            <Tag tone='lock'>{t`storage only`}</Tag>
+          ) : progress ? (
+            <Tag tone={progress.next ? 'local' : 'up'}>{todoOf(progress) ?? t`done`}</Tag>
+          ) : (
+            <Tag tone='local'>{t`to file`}</Tag>
+          )}
+          {strays > 0 && (
+            <span
+              title={plural(strays, {
+                one: '# file more than 15 minutes from the rest of this jump — the gap rule would not have put it here',
+                other:
+                  '# files more than 15 minutes from the rest of this jump — the gap rule would not have put them here'
+              })}
+              className='pointer-events-auto inline-flex h-chip items-center rounded-full bg-changed-soft px-2.25 text-micro font-bold whitespace-nowrap text-changed'>
+              ⧗ {t`${strays} off the gap`}
             </span>
           )}
-        </>
-      ) : (
-        <span className='pointer-events-none flex h-full flex-col justify-between'>
-          <span className='text-small font-semibold'>
-            {plural(section.files.length, { one: '# file', other: '# files' })}
-          </span>
-          <b className='font-display text-subhead font-bold tracking-title'>{t`Loose`}</b>
+        </span>
+      </span>
+      {progress && (
+        <span className='px-3.5 pb-2.5'>
+          <StepMeter progress={progress} />
         </span>
       )}
     </div>
   )
 }
 
-const FileBrowser = ({ sections, statusOf, jump, cards, empty, ...list }: Props) => {
-  if (sections.length === 0)
+const LooseCard = ({
+  files,
+  open,
+  onOpen
+}: {
+  files: ManifestFile[]
+  open: boolean
+  onOpen: () => void
+}) => (
+  <button
+    type='button'
+    aria-pressed={open}
+    aria-label={`${t`Loose files`}, ${counts(files)}`}
+    title={t`Click to list its files`}
+    onClick={onOpen}
+    className={`relative flex h-37.5 w-full cursor-pointer flex-col justify-between overflow-hidden rounded-corner border-2 border-dashed border-line-strong bg-transparent p-3 text-left text-ink-3 hover:border-ink-3 ${
+      open ? 'shadow-picked' : ''
+    }`}>
+    <span className='text-small font-semibold'>
+      {plural(files.length, { one: '# file', other: '# files' })}
+    </span>
+    <b className='font-display text-subhead font-bold tracking-title'>{t`Loose`}</b>
+  </button>
+)
+
+const FileBrowser = ({
+  folder,
+  selection,
+  alone,
+  tabbed,
+  empty,
+  onOpenFile,
+  onCompare
+}: {
+  folder: Folder
+  selection: Selection
+  alone: boolean
+  tabbed: boolean
+  empty: string
+  onOpenFile: (file: ManifestFile) => void
+  onCompare: (left: string, right: string) => void
+}) => {
+  const { board, deliveredName, drag, statusContext, view } = useBoard()
+  const { cards, days, groups, jump, kind, look, open } = folder
+  const strays = new Set(groups.flatMap(({ files }) => [...offGap(files)]))
+  const list = (files: ManifestFile[], prepared = false) => (
+    <FileList
+      files={files}
+      kind={kind}
+      shape={view}
+      prepared={prepared}
+      picked={selection.pickedFiles}
+      previewed={selection.previewed}
+      statusContext={statusContext}
+      proxies={board.proxies}
+      offGap={strays}
+      sortKey={newestFirst}
+      deliveredName={deliveredName}
+      onFile={selection.clickFile}
+      onPick={selection.pickFile}
+      onOpen={onOpenFile}
+      onDragFile={(file, e) => drag.startFileDrag(file, selection.pickedFiles, e)}
+    />
+  )
+  const show = ({ key }: Card) => {
+    look({ card: key })
+    selection.clear()
+  }
+
+  if (days.length > 0)
+    return (
+      <div className='@container'>
+        {days.map((day) => (
+          <DaySection
+            key={day.key}
+            day={day}>
+            {list(day.files)}
+          </DaySection>
+        ))}
+      </div>
+    )
+  if (cards.length === 0)
     return (
       <div className='mt-3 rounded-corner border-2 border-dashed border-line-strong px-4 py-7 text-center font-medium text-ink-3'>
         {empty}
       </div>
     )
-  const files = (
-    key: string,
-    shown: ManifestFile[],
-    title?: string,
-    about?: string,
-    bare?: boolean,
-    prepared?: boolean
-  ) => (
-    <div key={`files:${key}`}>
-      <FileList
-        {...list}
-        files={shown}
-        title={title}
-        about={about}
-        bare={bare}
-        prepared={prepared}
-      />
-    </div>
-  )
 
-  const cardSections = cardsOf(sections)
-  if (cards?.plain && cardSections.length > 0) {
-    const chosen = cardSections.find((s) => s.key === cards.open)
-    return (
-      <div className='@container flex flex-col gap-6'>
+  const montage = open?.kind === 'jump' && isMontage(open.group) ? open.group : undefined
+  const label = open?.kind === 'jump' ? open.label : t`Loose files`
+  return (
+    <div className='@container flex flex-col gap-6'>
+      {!alone && (
         <div className='grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-4'>
-          {cardSections.map((s) => (
-            <JumpCard
-              key={s.key}
-              section={s}
-              open={s.kind === 'jump' ? jump.selected === s.group.id : s.key === cards.open}
-              statusOf={statusOf}
-              jump={jump}
-              proxies={list.proxies}
-              strays={s.files.filter((f) => f.id && list.offGap.has(f.id)).length}
-              filing
-              onOpen={() => cards.onOpen(s.key)}
-            />
-          ))}
-        </div>
-        {chosen && !(chosen.kind === 'jump' && chosen.group.freed) && (
-          <section
-            aria-label={chosen.kind === 'jump' ? chosen.label : t`Loose files`}
-            className='flex flex-col gap-2'>
-            <div className='flex items-center gap-3 font-bold'>
-              {chosen.kind === 'jump' ? chosen.label : t`Loose files`}
-              <span className='inline-flex h-6.5 items-center rounded-full bg-well px-3 text-body text-ink-2'>
-                {chosen.kind === 'jump'
-                  ? counts(chosen.files)
-                  : t`in no jump · ${chosen.files.length}`}
-              </span>
-            </div>
-            {files(chosen.key, chosen.files, undefined, undefined, true)}
-          </section>
-        )}
-      </div>
-    )
-  }
-  if (cards && cardSections.length > 0) {
-    const open = cardSections.find((s) => s.key === cards.open) ?? cardSections[0]!
-    const openLabel = open.kind === 'jump' ? open.label : t`Loose files`
-    return (
-      <div className='@container'>
-        {!cards.hidden && (
-          <div className='grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3.5'>
-            {cardSections.map((s) => (
+          {cards.map((card) =>
+            card.kind === 'jump' ? (
               <JumpCard
-                key={s.key}
-                section={s}
-                open={s.key === open.key}
-                statusOf={statusOf}
-                jump={jump}
-                proxies={list.proxies}
-                strays={s.files.filter((f) => f.id && list.offGap.has(f.id)).length}
-                onOpen={() => cards.onOpen(s.key)}
+                key={card.key}
+                card={card}
+                open={card.key === open?.key}
+                onOpen={() => show(card)}
+                onCompare={
+                  jump && jump.id !== card.group.id
+                    ? () => onCompare(jump.id, card.group.id)
+                    : undefined
+                }
               />
-            ))}
-          </div>
-        )}
-        <section
-          aria-label={openLabel}
-          className='mt-4.5 flex flex-col gap-4.5'>
-          {open.kind === 'jump' && jump.actions?.(open.group) && (
-            <div className='flex flex-wrap items-center gap-2'>{jump.actions(open.group)}</div>
+            ) : (
+              <LooseCard
+                key={card.key}
+                files={card.files}
+                open={card.key === open?.key}
+                onOpen={() => show(card)}
+              />
+            )
           )}
-          {open.kind === 'jump' && jump.above?.(open.group)}
-          {open.kind === 'jump' && isMontage(open.group) && !open.group.freed ? (
+        </div>
+      )}
+      {open && (
+        <section
+          key={open.key}
+          aria-label={label}
+          className='flex flex-col gap-4.5'>
+          {montage && <MontageActions group={montage} />}
+          {montage && (
+            <MontageAbove
+              group={montage}
+              tabbed={tabbed}
+            />
+          )}
+          {!montage?.freed && (
             <>
-              <div className='flex items-center gap-3'>
-                <h3 className='m-0 font-display text-title font-semibold tracking-title'>
-                  {t`Its files`}
-                </h3>
-                <span className='inline-flex h-6 items-center rounded-full bg-well px-2.5 text-small font-bold text-ink-2'>
-                  {open.files.length}
+              <div className='flex items-center gap-3 font-display text-title font-semibold tracking-title'>
+                {montage ? <h3 className='m-0 text-title font-semibold'>{t`Its files`}</h3> : label}
+                <span className='inline-flex h-6 items-center rounded-full bg-well px-2.5 font-sans text-small font-bold tracking-normal text-ink-2'>
+                  {open.kind === 'loose'
+                    ? t`in no jump · ${open.files.length}`
+                    : counts(open.files)}
                 </span>
               </div>
-              {files(open.key, open.files, undefined, undefined, true, true)}
+              {list(open.files, montage !== undefined)}
             </>
-          ) : (
-            !(open.kind === 'jump' && open.group.freed) &&
-            files(
-              open.key,
-              open.files,
-              openLabel,
-              open.kind === 'jump' ? timeSpan(open.files) : undefined
-            )
           )}
         </section>
-      </div>
-    )
-  }
-
-  return (
-    <div className='@container'>
-      {sections.map((section) => (
-        <section
-          key={section.key}
-          aria-label={section.kind === 'jump' ? section.label : undefined}>
-          {section.kind === 'loose' && (
-            <DayHeader
-              day={section.day}
-              files={section.files}
-              loose
-              statusOf={statusOf}
-            />
-          )}
-          {section.kind === 'all' && <div className='h-3' />}
-          {section.kind === 'jump' && jump.above?.(section.group)}
-          {section.kind === 'day' ? (
-            <DaySection
-              day={section.day}
-              files={section.files}
-              statusOf={statusOf}>
-              {files(section.key, section.files, undefined, undefined, true)}
-            </DaySection>
-          ) : (
-            !(section.kind === 'jump' && section.group.freed) &&
-            files(
-              section.key,
-              section.files,
-              section.kind === 'jump' ? section.label : undefined,
-              undefined,
-              section.kind === 'loose'
-            )
-          )}
-        </section>
-      ))}
+      )}
     </div>
   )
 }

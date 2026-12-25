@@ -1,47 +1,50 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import type { ZodType } from 'zod'
-import { routingEngine } from '../helpers/routing'
 
-type LoaderUrl = Parameters<typeof routingEngine.loader>[0]['url']
-
-const useLoaded = <T>(
-  url: LoaderUrl,
-  schema: ZodType<T>,
-  options: {
-    failed: string
-    deps?: unknown[]
-    skip?: boolean
-    onData?: (data: T) => void
-  }
-) => {
-  const { failed, deps = [], skip = false, onData } = options
-  const [data, setData] = useState<T | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
+const useLoaded = <T>({
+  of = '',
+  load,
+  schema,
+  failed,
+  stamp,
+  paused = false
+}: {
+  of?: string | null
+  load: (signal: AbortSignal) => Promise<unknown>
+  schema: ZodType<T>
+  failed: string
+  stamp?: unknown
+  paused?: boolean
+}) => {
+  const [read, setRead] = useState<{ of: string; data: T | null; problem: string | null }>()
+  const [times, setTimes] = useState(0)
+  const ask = useEffectEvent((signal: AbortSignal) => load(signal).catch(() => undefined))
+  const hear = useEffectEvent((of: string, answer: unknown) => {
+    const parsed = schema.safeParse(answer)
+    setRead((last) =>
+      parsed.success
+        ? { of, data: parsed.data, problem: null }
+        : { of, data: last?.of === of ? last.data : null, problem: failed }
+    )
+  })
 
   useEffect(() => {
-    if (skip) return
-    let cancelled = false
-    routingEngine
-      .loader({ url })
-      .then((raw) => {
-        if (cancelled) return
-        const parsed = schema.safeParse(raw)
-        if (parsed.success) {
-          setData(parsed.data)
-          setProblem(null)
-          onData?.(parsed.data)
-        } else setProblem(failed)
-      })
-      .catch(() => {
-        if (!cancelled) setProblem(failed)
-      })
-    return () => {
-      cancelled = true
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, skip, ...deps])
+    if (of === null || paused) return
+    const asked = new AbortController()
+    void ask(asked.signal).then((answer) => {
+      if (!asked.signal.aborted) hear(of, answer)
+    })
+    return () => asked.abort()
+  }, [of, stamp, times, paused])
 
-  return { data, problem, setData, setProblem }
+  const now = read?.of === of ? read : undefined
+  return {
+    data: now?.data ?? null,
+    problem: now?.problem ?? null,
+    again: () => setTimes((n) => n + 1),
+    change: (change: (data: T) => T) =>
+      setRead((last) => (last?.data ? { ...last, data: change(last.data), problem: null } : last))
+  }
 }
 
 export { useLoaded }

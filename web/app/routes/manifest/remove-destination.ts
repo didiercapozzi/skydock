@@ -1,9 +1,11 @@
-import { saveManifest } from '@skydock/scripts'
+import { t } from '@lingui/core/macro'
+import { idsOf } from '@skydock/scripts'
+import { filesOfPlace } from '../../../../packages/skydock-scripts/src/boardFiles'
 import {
   hasDestination,
   removeDestination
 } from '../../../../packages/skydock-scripts/src/destinations'
-import { boardAnswer } from '../../helpers/manifest'
+import { refuse, refuseBusy } from './change'
 import type { Intent } from './change'
 
 /* A place taken off the board: what was filed there is back in Fresh files, keeping its jumps and
@@ -14,31 +16,14 @@ import type { Intent } from './change'
    an uploaded jump would leave the board saying it belongs nowhere while the storage says otherwise.
    Not while that place, or a jump filed there, is being processed, uploaded or rendered, because what
    is being written is being written into that place's folder. */
-const removeDestinationIntent: Intent = async ({
-  data,
-  manifest,
-  manifestPath,
-  refuse,
-  refuseBusy
-}) => {
-  const name = data.destination?.trim()
-  if (!name) return refuse('Removing a place needs to know which one.')
-  if (!hasDestination(manifest, name)) return refuse('That place is no longer on the board.')
-  const filed = manifest.groups.filter((group) => group.destination === name)
-  const busy = refuseBusy({ destination: name, groupIds: filed.map((group) => group.id) })
-  if (busy) return busy
-  if (filed.some((group) => group.uploaded || group.freed))
-    return refuse('Something there is on the storage — uploaded is the end of editing.')
-  if (
-    [...manifest.files, ...filed.flatMap((group) => group.files)].some(
-      (file) => file.destination === name && (file.uploaded || file.freed)
-    )
-  )
-    return refuse('Something there is on the storage — uploaded is the end of editing.')
-
+const removeDestinationIntent: Intent = ({ data, manifest }) => {
+  const name = data.destination?.trim() ?? ''
+  if (!hasDestination(manifest, name)) refuse(t`That destination is no longer on the board.`)
+  const jumps = manifest.groups.filter((group) => group.destination === name)
+  refuseBusy({ destination: name, groupIds: idsOf(jumps) })
+  if ([...jumps, ...filesOfPlace(manifest, name)].some((held) => held.uploaded || held.freed))
+    refuse(t`Something there is on the storage — uploaded is the end of editing.`)
   removeDestination(manifest, name)
-  await saveManifest(manifestPath, manifest)
-  return boardAnswer(manifest)
 }
 
 export { removeDestinationIntent }

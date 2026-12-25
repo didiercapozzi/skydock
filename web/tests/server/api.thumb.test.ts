@@ -6,7 +6,7 @@ import { createTmpDir } from './fixtures'
 
 const OUTPUT = createTmpDir('skydock-thumb-')
 
-const runs = vi.hoisted(() => ({ ffmpeg: 0 }))
+const runs = vi.hoisted(() => ({ ffmpeg: 0, meanwhile: () => {} }))
 
 vi.mock('node:child_process', async (importOriginal) => {
   const actual = (await importOriginal()) as typeof import('node:child_process')
@@ -14,6 +14,7 @@ vi.mock('node:child_process', async (importOriginal) => {
     ...actual,
     spawn: (...args: Parameters<typeof actual.spawn>) => {
       runs.ffmpeg += 1
+      runs.meanwhile()
       return actual.spawn(...args)
     }
   }
@@ -69,6 +70,17 @@ describe('a thumbnail', () => {
   test('of a file that is not there says so', async () => {
     const res = await thumbnail('original_files/nope.mp4', 0.5)
     expect(res.status).toBe(404)
+  })
+
+  test('of a file that leaves before it is cut is nothing, and not a mistake', async () => {
+    const leaving = path.join(OUTPUT, 'original_files/leaving.mp4')
+    fs.copyFileSync(path.join(OUTPUT, SHORT), leaving)
+    runs.meanwhile = () => fs.rmSync(leaving, { force: true })
+
+    const res = await thumbnail('original_files/leaving.mp4', 0.5)
+    runs.meanwhile = () => {}
+
+    expect(res.status).toBe(204)
   })
 })
 

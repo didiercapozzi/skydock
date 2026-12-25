@@ -4,9 +4,9 @@ import { describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import { JumpPanel } from '../../app/components/inspector'
 import { PassengerName } from '../../app/components/montage-card'
-import type { ManifestGroup } from '../../app/components/types'
+import type { ManifestGroup } from '@skydock/scripts'
+import { boardOf, boardRoute } from './board-route'
 
 
 const group = (passenger?: { firstname: string; lastname: string }): ManifestGroup => ({
@@ -103,77 +103,137 @@ describe('naming a montage', () => {
 })
 
 describe('the panel a montage is named on', () => {
-  const withFiles = (passenger?: { firstname: string; lastname: string }): ManifestGroup => ({
+  const montage = (more: Partial<ManifestGroup> = {}): ManifestGroup => ({
     id: 'g1',
     label: 'jump',
     day: '08.08.2026',
     montageJump: true,
-    passenger,
     files: [
       { path: '/o/GX01.MP4', size: 1, mtime: 1, filename: 'GX01.MP4', id: 'v1' },
       { path: '/o/GX02.MP4', size: 1, mtime: 2, filename: 'GX02.MP4', id: 'v2' }
-    ]
+    ],
+    ...more
+  })
+  const luc = { firstname: 'Luc', lastname: 'Favre' }
+  const processed = (group: ManifestGroup): ManifestGroup => ({
+    ...group,
+    files: group.files.map((file) => ({
+      ...file,
+      processed: { path: `/p/${file.id}.mp4`, size: 1, at: 1, source: { id: file.id, size: 1, mtime: file.mtime } }
+    }))
   })
 
-  const renderPanel = async (group: ManifestGroup) => {
-    const onName = vi.fn()
+  const panel = () => page.getByRole('complementary', { name: 'Details' })
+  const menu = () => page.getByRole('navigation', { name: 'Folders' })
+  const title = (name: string) => page.getByRole('heading', { name, level: 1 })
+
+  const openPanel = async (group: ManifestGroup, answered: () => unknown = () => null) => {
+    const saved: unknown[] = []
+    const board = boardOf({
+      groups: [group],
+      outputs: Object.fromEntries(
+        group.files.flatMap((file) =>
+          file.processed ? [[file.id, { exists: true, size: 1, stale: false }]] : []
+        )
+      )
+    })
     const Stub = createRoutesStub([
+      boardRoute(() => board),
       {
-        path: '/',
-        Component: () =>
-          createElement(JumpPanel, {
-            group,
-            label: 'jump',
-            locked: null,
-            statusOf: () => 'local' as const,
-            passengers: [],
-            onNameMontage: () => {},
-            onName,
-            onSelectFiles: () => {}
-          })
+        path: '/api/manifest',
+        action: async ({ request }) => {
+          const asked = await request.json()
+          saved.push(asked)
+          return answered() ?? { ...board, groups: asked.groups.map((g: object) => ({ ...group, ...g, files: group.files })) }
+        }
       }
     ])
     await render(createElement(Stub, { initialEntries: ['/'] }))
-    return { onName }
+    await userEvent.click(menu().getByRole('link', { name: group.passenger ? /Luc Favre/ : /No name yet/ }))
+    return saved
   }
 
   test('shows a strip of pictures of the clips, so there is something to name it from', async () => {
-    await renderPanel(withFiles())
+    await openPanel(montage())
 
     await expect
-      .poll(() => document.querySelectorAll('[data-picture] img').length)
+      .poll(() => panel().element().querySelectorAll('[data-picture] img').length)
       .toBeGreaterThan(0)
   })
 
-  test('asks for the name while there is not one', async () => {
-    await renderPanel(withFiles())
+  test('leaves the pictures out once it is named, since its name says what it is', async () => {
+    await openPanel(montage({ passenger: luc }))
 
-    await expect.element(page.getByLabelText('Name')).toHaveValue('')
+    await expect.element(panel().getByRole('heading', { name: 'Luc Favre' })).toBeInTheDocument()
+    expect(panel().element().querySelectorAll('[data-picture] img')).toHaveLength(0)
   })
 
-  test('keeps the name there to be changed, and saves the new one', async () => {
-    const { onName } = await renderPanel(withFiles({ firstname: 'Luc', lastname: 'Favre' }))
+  test('asks for the name while there is not one', async () => {
+    await openPanel(montage())
 
-    await expect.element(page.getByLabelText('Name')).toHaveValue('Luc Favre')
-    await userEvent.fill(page.getByLabelText('Name'), 'Luc Favrod')
+    await expect.element(panel().getByLabelText('Name')).toHaveValue('')
+  })
+
+  test('keeps the name there to be changed, saves the new one and opens its page', async () => {
+    const saved = await openPanel(montage({ passenger: luc }))
+
+    await userEvent.click(panel().getByRole('button', { name: 'Change the name' }))
+    await expect.element(panel().getByLabelText('Name')).toHaveValue('Luc Favre')
+    await userEvent.fill(panel().getByLabelText('Name'), 'Luc Favrod')
     await userEvent.keyboard('{Enter}')
 
-    expect(onName).toHaveBeenCalledWith('Luc', 'Favrod')
+    await expect.element(title('Luc Favrod')).toBeVisible()
+    await expect.element(menu().getByRole('link', { name: /Luc Favrod/ })).toBeVisible()
+    expect(saved).toMatchObject([
+      { intent: 'save-groups', groups: [{ id: 'g1', passenger: { firstname: 'Luc', lastname: 'Favrod' } }] }
+    ])
+  })
+
+  test('can have only its capitals corrected', async () => {
+    const saved = await openPanel(montage({ passenger: luc }))
+
+    await userEvent.click(panel().getByRole('button', { name: 'Change the name' }))
+    await userEvent.fill(panel().getByLabelText('Name'), 'Luc FAVRE')
+    await expect.element(panel().getByText(/^Joins/)).not.toBeInTheDocument()
+    await userEvent.keyboard('{Enter}')
+
+    await expect
+      .poll(() => saved)
+      .toMatchObject([{ groups: [{ id: 'g1', passenger: { firstname: 'Luc', lastname: 'FAVRE' } }] }])
+  })
+
+  test('is back under the name it had when the new one is refused, saying why', async () => {
+    const why = 'There is already a montage folder called Luc Favrod — choose another name.'
+    await openPanel(montage({ passenger: luc }), () => ({
+      success: false,
+      status: 422,
+      globalErrors: [why]
+    }))
+
+    await userEvent.click(panel().getByRole('button', { name: 'Change the name' }))
+    await userEvent.fill(panel().getByLabelText('Name'), 'Luc Favrod')
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(page.getByText(why)).toBeVisible()
+    await expect.element(title('Luc Favre')).toBeVisible()
+    await expect.element(page.getByText('GX01.MP4').first()).toBeVisible()
   })
 
   test('says what changing a processed name costs', async () => {
-    await renderPanel({ ...withFiles({ firstname: 'Luc', lastname: 'Favre' }), processed: true })
+    await openPanel(processed(montage({ passenger: luc })))
 
-    await expect.element(page.getByText(/processing it again/i)).toBeVisible()
+    await userEvent.click(panel().getByRole('button', { name: 'Change the name' }))
+
+    await expect.element(panel().getByText(/processing it again/i)).toBeVisible()
   })
 
   test('says more when it has already been uploaded', async () => {
-    await renderPanel({
-      ...withFiles({ firstname: 'Luc', lastname: 'Favre' }),
-      processed: true,
-      uploaded: { at: 1 }
-    })
+    await openPanel(montage({ passenger: luc, uploaded: { at: 1 } }))
 
-    await expect.element(page.getByText(/stays on the storage under the old name/i)).toBeVisible()
+    await userEvent.click(panel().getByRole('button', { name: 'Change the name' }))
+
+    await expect
+      .element(panel().getByText(/stays on the storage under the old name/i))
+      .toBeVisible()
   })
 })

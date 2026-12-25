@@ -1,10 +1,9 @@
 import { execFileSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import * as url from 'node:url'
 import { nextVersion, tagOf, versionIn, withVersion } from '../packages/skydock-scripts/src/release'
 
-const repo = path.join(path.dirname(url.fileURLToPath(import.meta.url)), '..')
+const repo = path.join(import.meta.dirname, '..')
 
 const git = (...args: string[]) =>
   execFileSync('git', args, { cwd: repo, encoding: 'utf-8' }).trim()

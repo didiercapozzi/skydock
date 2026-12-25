@@ -1,23 +1,16 @@
 import { t } from '@lingui/core/macro'
-import {
-  UPLOADED_LOCKED,
-  hasCompletePassenger,
-  passengerName,
-  passengerOf,
-  slugOf,
-  startOfFiles
-} from '@skydock/scripts/client'
+import { hasCompletePassenger, passengerName, slugOf, startOfFiles } from '@skydock/scripts/client'
 import { useState } from 'react'
 import { parcelsOfGroup } from '../helpers/parcels'
 import { useBoard } from '../hooks/useBoardModel'
-import { Danger, Mini } from './buttons'
-import { Part, Who } from './inspector'
-import { JumpSpan } from './jump-time'
+import { Mini } from './buttons'
+import { Hint, Lock, Part, Starts, Strip, Who } from './inspector'
 import { kindsSaid } from './kinds'
 import { PassengerName } from './montage-card'
-import type { Passenger } from './montage-card'
-import type { ManifestGroup } from './types'
-import { dateLabel, dayShort, hhmm, shortDate } from './utils'
+import { WaysBack } from './montage-view'
+import { LinkButtons } from './share-link'
+import type { ManifestGroup } from '@skydock/scripts'
+import { dayShort, shortDate } from './utils'
 
 const Line = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div className='flex min-w-0 items-baseline justify-between gap-3 border-t border-line-2 py-2.5 text-lead first:border-t-0'>
@@ -26,278 +19,161 @@ const Line = ({ label, children }: { label: string; children: React.ReactNode })
   </div>
 )
 
-const Heading = ({ children }: { children: string }) => <h3 className='m-0 eyebrow'>{children}</h3>
-
-const MontagePanel = ({
-  group,
-  locked,
-  passengers,
-  onName,
-  onShift
-}: {
-  group: ManifestGroup
-  locked: string | null
-  passengers: Passenger[]
-  onName: (firstname: string, lastname: string) => void
-  onShift?: (anchorEpoch: number) => void
-}) => {
+const Delivery = ({ group }: { group: ManifestGroup }) => {
   const model = useBoard()
-  const { board } = model
-  const [renaming, setRenaming] = useState(false)
-  const named = hasCompletePassenger(group.passenger)
-  const who = passengerName(group.passenger)
-  const from = startOfFiles(group.files)
-  const to = group.files.reduce((n, f) => Math.max(n, f.mtime), 0)
-  const emailed = model.emailedOn(group)
-  const parcels = group.uploaded ? parcelsOfGroup(group, board.places) : []
+  const emailed = group.freed ? model.emailedOn(group) : null
+  const parcels = parcelsOfGroup(group, model.board.destinations)
   const handed = parcels.find((p) => p.handed) ?? parcels[0]
   const originals = parcels.find((p) =>
     p.items.some((item) => item.what.includes(t`the originals`))
   )
-  const shareUrl = group.uploaded?.shareUrl ?? group.publish?.shareUrl
-  const link = (make: boolean) =>
-    handed &&
-    board.send(`link:${handed.dir}`, {
-      intent: 'montage-link',
-      link: { folder: handed.dir, make }
-    })
-  const busy = board.busy !== null
+  const shareUrl = group.uploaded?.shareUrl
+  const link = handed && (
+    <Part heading={t`Link`}>
+      {shareUrl && !group.freed && (
+        <div className='truncate border-t border-line-2 pt-2.5 font-mono text-small'>
+          {shareUrl.replace(/^https?:\/\/[^/]+/, '…')}
+        </div>
+      )}
+      <span className='flex items-center gap-3'>
+        {!shareUrl && <span className='text-body text-ink-3'>{t`No link`}</span>}
+        <LinkButtons
+          shareUrl={shareUrl}
+          busy={model.board.doing !== null}
+          onLink={(make) =>
+            void model.board.send({ intent: 'montage-link', link: { folder: handed.dir, make } })
+          }
+        />
+      </span>
+    </Part>
+  )
+  return (
+    <>
+      {!group.freed && link}
+      <Part heading={t`Delivery`}>
+        <div>
+          {emailed && <Line label={t`Emailed`}>{dayShort(emailed.at)}</Line>}
+          {emailed?.to && <Line label={t`To`}>{emailed.to}</Line>}
+          {handed && <Line label={group.freed ? t`Film in` : t`Film`}>{handed.title}</Line>}
+          {originals && (
+            <Line label={group.freed ? t`Originals in` : t`Originals`}>{originals.title}</Line>
+          )}
+        </div>
+      </Part>
+      {group.freed && link}
+    </>
+  )
+}
+
+const WhoItIsFor = ({ group }: { group: ManifestGroup }) => {
+  const { edited, montagesOf, passengers, renameMontage, statusOf } = useBoard()
+  const [renaming, setRenaming] = useState(false)
+  const who = passengerName(group.passenger)
+  const alone = montagesOf(who).length === 1
+  if (who && !renaming)
+    return (
+      <Part heading={t`Who it is for`}>
+        <div>
+          <Line label={t`Name`}>{who}</Line>
+          <Line label={t`Folder`}>
+            <span className='font-mono text-small font-medium'>{slugOf(who)}</span>
+          </Line>
+          <div className='pt-1'>
+            <Mini onClick={() => setRenaming(true)}>{t`Change the name`}</Mini>
+          </div>
+        </div>
+      </Part>
+    )
+  const cost = !who
+    ? null
+    : edited.has(group.id)
+      ? t`Its folder, its copies, its edit and its film take the new name — nothing is processed again.`
+      : group.files.some((file) => statusOf(file) !== 'local')
+        ? t`Already processed — a new name means processing it again, into the new folder.`
+        : null
+  return (
+    <Part heading={t`Who it is for`}>
+      <PassengerName
+        group={group}
+        passengers={passengers.filter((other) => !alone || passengerName(other) !== who)}
+        onSave={(firstname, lastname) => {
+          setRenaming(false)
+          void renameMontage(group.id, { firstname, lastname })
+        }}
+      />
+      {!who && (
+        <Hint>{t`Give it a name — a person, an event. It becomes the montage’s folder.`}</Hint>
+      )}
+      {cost && <Hint>{cost}</Hint>}
+      {who && group.uploaded && (
+        <p className='m-0 text-micro text-changed'>
+          {t`Already uploaded — it must be uploaded again, and the old folder stays on the storage under the old name.`}
+        </p>
+      )}
+    </Part>
+  )
+}
+
+const MontagePanel = ({ group }: { group: ManifestGroup }) => {
+  const model = useBoard()
+  const { board, emailedOn, frozen, heldOf } = model
+  const busy = board.doing !== null
+  const named = hasCompletePassenger(group.passenger)
+  const pictured = !named && !group.freed && group.files.length > 0
+  const emailed = emailedOn(group)
   const sub = group.freed
     ? t`Freed from this machine`
     : group.uploaded
       ? emailed
         ? t`Uploaded · emailed ${shortDate(emailed.at)}`
         : t`Uploaded · not emailed yet`
-      : `${shortDate(from)} · ${kindsSaid(group.files)}`
-
+      : `${shortDate(startOfFiles(group.files))} · ${kindsSaid(group.files)}`
   return (
     <>
+      {pictured && <Strip files={group.files} />}
       <Who
         eyebrow={t`Montage`}
-        lower
-        title={who || t`No name yet`}
+        lower={!pictured}
+        title={passengerName(group.passenger) || t`No name yet`}
         sub={sub}
       />
+      {group.uploaded ? (
+        <Delivery group={group} />
+      ) : (
+        <Starts
+          files={group.files}
+          onShift={
+            frozen.has(group.id) || busy
+              ? undefined
+              : (anchorEpoch) =>
+                  void board.send({ intent: 'shift-group-time', groupId: group.id, anchorEpoch })
+          }
+        />
+      )}
+      {!group.freed && <WhoItIsFor group={group} />}
+      {group.freed && !group.uploaded && (
+        <Part>
+          <Lock>{t`Freed from this machine — it is on the storage only now.`}</Lock>
+        </Part>
+      )}
       {group.uploaded && (
-        <>
+        <div className='mt-auto px-6 pt-4 pb-6'>
           {group.freed ? (
-            <>
-              <Part>
-                <Heading>{t`Delivery`}</Heading>
-                <div>
-                  {group.freed && emailed && (
-                    <>
-                      <Line label={t`Emailed`}>{dayShort(emailed.at)}</Line>
-                      {emailed.to && <Line label={t`To`}>{emailed.to}</Line>}
-                    </>
-                  )}
-                  {handed && <Line label={group.freed ? t`Film in` : t`Film`}>{handed.title}</Line>}
-                  {originals && (
-                    <Line label={group.freed ? t`Originals in` : t`Originals`}>
-                      {originals.title}
-                    </Line>
-                  )}
-                </div>
-              </Part>
-              <Part>
-                <Heading>{t`Link`}</Heading>
-                {shareUrl ? (
-                  <>
-                    {!group.freed && (
-                      <div className='truncate border-t border-line-2 pt-2.5 font-mono text-small'>
-                        {shareUrl.replace(/^https?:\/\/[^/]+/, '…')}
-                      </div>
-                    )}
-                    <span className='flex gap-2'>
-                      <Mini
-                        title={t`Copy the link`}
-                        onClick={() =>
-                          void navigator.clipboard?.writeText(shareUrl).catch(() => undefined)
-                        }>
-                        {t`Copy link`}
-                      </Mini>
-                      <Mini
-                        disabled={busy}
-                        title={t`Take the link away — the folder stays where it is`}
-                        onClick={() => link(false)}>
-                        {t`Remove link`}
-                      </Mini>
-                    </span>
-                  </>
-                ) : (
-                  <span className='flex items-center gap-3'>
-                    <span className='text-body text-ink-3'>{t`No link`}</span>
-                    <Mini
-                      disabled={busy}
-                      title={t`Make a link to its folder, to send`}
-                      onClick={() => link(true)}>
-                      {t`Create link`}
-                    </Mini>
-                  </span>
-                )}
-              </Part>
-            </>
+            <p className='m-0 text-small text-ink-3'>
+              {t`Bring back fetches one file onto this machine again. Nothing is deleted from the storage.`}
+            </p>
           ) : (
-            <>
-              <Part>
-                <Heading>{t`Link`}</Heading>
-                {shareUrl ? (
-                  <>
-                    {!group.freed && (
-                      <div className='truncate border-t border-line-2 pt-2.5 font-mono text-small'>
-                        {shareUrl.replace(/^https?:\/\/[^/]+/, '…')}
-                      </div>
-                    )}
-                    <span className='flex gap-2'>
-                      <Mini
-                        title={t`Copy the link`}
-                        onClick={() =>
-                          void navigator.clipboard?.writeText(shareUrl).catch(() => undefined)
-                        }>
-                        {t`Copy link`}
-                      </Mini>
-                      <Mini
-                        disabled={busy}
-                        title={t`Take the link away — the folder stays where it is`}
-                        onClick={() => link(false)}>
-                        {t`Remove link`}
-                      </Mini>
-                    </span>
-                  </>
-                ) : (
-                  <span className='flex items-center gap-3'>
-                    <span className='text-body text-ink-3'>{t`No link`}</span>
-                    <Mini
-                      disabled={busy}
-                      title={t`Make a link to its folder, to send`}
-                      onClick={() => link(true)}>
-                      {t`Create link`}
-                    </Mini>
-                  </span>
-                )}
-              </Part>
-              <Part>
-                <Heading>{t`Delivery`}</Heading>
-                <div>
-                  {group.freed && emailed && (
-                    <>
-                      <Line label={t`Emailed`}>{dayShort(emailed.at)}</Line>
-                      {emailed.to && <Line label={t`To`}>{emailed.to}</Line>}
-                    </>
-                  )}
-                  {handed && <Line label={group.freed ? t`Film in` : t`Film`}>{handed.title}</Line>}
-                  {originals && (
-                    <Line label={group.freed ? t`Originals in` : t`Originals`}>
-                      {originals.title}
-                    </Line>
-                  )}
-                </div>
-              </Part>
-            </>
+            <Mini
+              disabled={busy || heldOf(group) !== null}
+              title={t`Zip the photos and the rushes, then send the film and the photos to the montage’s folder`}
+              onClick={() => model.askUpload(group)}>
+              {t`Upload again…`}
+            </Mini>
           )}
-          <div className='mt-auto px-6 pt-4 pb-6'>
-            {group.freed ? (
-              <p className='m-0 text-small text-ink-3'>
-                {t`Bring back fetches one file onto this machine again. Nothing is deleted from the storage.`}
-              </p>
-            ) : (
-              <Mini
-                disabled={busy || model.heldOf(group) !== null}
-                title={t`Zip the photos and the rushes, then send the film and the photos to the montage’s folder`}
-                onClick={() => model.takeStep(group, 'Uploaded')}>
-                {t`Upload again…`}
-              </Mini>
-            )}
-          </div>
-        </>
+        </div>
       )}
-      {!group.uploaded && (
-        <>
-          <Part>
-            <Heading>{t`Starts`}</Heading>
-            {onShift && group.files.length > 0 ? (
-              <JumpSpan
-                from={from}
-                to={to}
-                withDate
-                big
-                disabled={false}
-                onShift={onShift}
-              />
-            ) : (
-              <span className='text-body tabular-nums'>{`${dateLabel(from)} ${hhmm(from)}`}</span>
-            )}
-          </Part>
-          {locked && locked !== UPLOADED_LOCKED && (
-            <Part>
-              <p className='m-0 flex gap-2.5 rounded-corner bg-well px-3 py-2.5 text-small text-ink-2'>
-                {locked}
-              </p>
-            </Part>
-          )}
-          <Part>
-            <Heading>{t`Who it is for`}</Heading>
-            {!named || (renaming && !locked) ? (
-              <PassengerName
-                key={group.id}
-                group={group}
-                passengers={passengers}
-                note={
-                  named && model.edited.has(group.id)
-                    ? t`Its folder, its copies, its edit and its film take the new name — nothing is processed again.`
-                    : undefined
-                }
-                onSave={(first, last) => {
-                  setRenaming(false)
-                  onName(first, last)
-                }}
-              />
-            ) : (
-              <div>
-                <Line label={t`Name`}>{who}</Line>
-                <Line label={t`Folder`}>
-                  <span className='font-mono text-small font-medium'>{slugOf(who)}</span>
-                </Line>
-                {!locked && (
-                  <div className='pt-1'>
-                    <Mini onClick={() => setRenaming(true)}>{t`Change the name`}</Mini>
-                  </div>
-                )}
-              </div>
-            )}
-          </Part>
-        </>
-      )}
-      {!group.freed && !group.uploaded && <WaysBack who={who} />}
+      {named && !group.uploaded && <WaysBack who={passengerName(group.passenger)} />}
     </>
-  )
-}
-
-const WaysBack = ({ who }: { who: string }) => {
-  const { board, setDialog } = useBoard()
-  const held = board.busyWith({
-    groupIds: board.groups.filter((g) => passengerOf(g) === who).map((g) => g.id)
-  })
-  const busy = board.busy !== null || held !== null
-  return (
-    <div className='mt-auto flex flex-col gap-2 px-6 pt-4 pb-6'>
-      <Heading>{t`Ways back`}</Heading>
-      <span className='flex flex-wrap items-center gap-2'>
-        <Mini
-          disabled={busy}
-          title={t`Back to just named — keeps the name, the trims, the frames and the times`}
-          onClick={() => setDialog({ kind: 'take-back', mode: 'reset', who })}>
-          {t`Reset…`}
-        </Mini>
-        <Danger
-          size='mini'
-          disabled={busy}
-          title={t`Undo the montage, at any step — its files go back to Fresh files, loose, without their name or trims`}
-          onClick={() => setDialog({ kind: 'take-back', mode: 'delete', who })}>
-          {t`Delete montage…`}
-        </Danger>
-      </span>
-    </div>
   )
 }
 

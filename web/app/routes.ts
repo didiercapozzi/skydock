@@ -27,6 +27,7 @@ const routes = [
   route('api/transfers', 'routes/api.transfers.ts'),
   route('api/events', 'routes/api.events.ts'),
   route('api/remote-files', 'routes/api.remote-files.ts'),
+  route('api/storage-look', 'routes/api.storage-look.ts'),
   route('api/storage-folder', 'routes/api.storage-folder.ts'),
   route('api/share-link', 'routes/api.share-link.ts'),
   route('api/storage-file/*', 'routes/api.storage-file.$.ts'),

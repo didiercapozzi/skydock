@@ -1,5 +1,6 @@
 import { statfs } from 'node:fs/promises'
-import { publish } from './live'
+import { whileWatched } from './lib/watching'
+import { lastSaid, publish } from './live'
 
 const GB = 1024 ** 3
 const LOW_BYTES = 5 * GB
@@ -20,38 +21,15 @@ const diskSpace = async (dir: string) => {
   }
 }
 
-type Watch = {
-  timer: ReturnType<typeof setInterval> | null
-  said: { level: string; free: number } | null
-  looking: boolean
-}
-
-declare global {
-  var skydockDiskWatch: Watch | undefined
-}
-
-const watch = () => (globalThis.skydockDiskWatch ??= { timer: null, said: null, looking: false })
-
 const lookAtDisk = async (dir: string) => {
-  const state = watch()
-  if (state.looking) return
-  state.looking = true
-  const now = await diskSpace(dir).finally(() => {
-    state.looking = false
-  })
+  const now = await diskSpace(dir)
+  const said = lastSaid('disk')
   if (!now) return
-  const said = state.said
-  if (said && said.level === now.level && Math.abs(said.free - now.free) < CHANGE_BYTES) return
-  state.said = { level: now.level, free: now.free }
+  if (said?.kind === 'disk' && said.level === now.level && said.total === now.total)
+    if (Math.abs(said.free - now.free) < CHANGE_BYTES) return
   publish({ kind: 'disk', ...now })
 }
 
-const watchDisk = (dir: string) => {
-  const state = watch()
-  if (state.timer) clearInterval(state.timer)
-  state.said = null
-  void lookAtDisk(dir)
-  state.timer = setInterval(() => void lookAtDisk(dir), EVERY_MS)
-}
+const watchDisk = whileWatched(EVERY_MS, lookAtDisk)
 
 export { diskSpace, levelOf, lookAtDisk, watchDisk }

@@ -5,10 +5,10 @@ import { Link } from 'react-router'
 import { parcelsOfGroup } from '../helpers/parcels'
 import { placeHref } from '../helpers/places'
 import { useBoard } from '../hooks/useBoardModel'
-import { Mini } from './buttons'
+import { Mini, MINI } from './buttons'
 import { ParcelCards } from './montage-card'
 import { kindsSaid } from './kinds'
-import type { ManifestGroup } from './types'
+import type { ManifestGroup } from '@skydock/scripts'
 import { dayShort, formatSize } from './utils'
 
 const AVATARS = [
@@ -45,14 +45,12 @@ const DeliveredList = ({ groups, query = '' }: { groups: ManifestGroup[]; query?
         <ul className='m-0 flex list-none flex-col overflow-hidden rounded-corner bg-pane p-0 shadow-hairline'>
           {rows.map(([name, jumps]) => {
             const files = jumps.flatMap((g) => g.files)
-            const emailed = jumps
-              .map((g) => model.emailedOn(g)?.at ?? 0)
-              .reduce((a, b) => Math.max(a, b), 0)
-            const parcels = jumps.flatMap((g) => parcelsOfGroup(g, model.board.places))
+            const emailed = Math.max(0, ...jumps.map((g) => model.emailedOn(g)?.at ?? 0))
+            const parcels = jumps.flatMap((g) => parcelsOfGroup(g, model.board.destinations))
             const size = parcels
               .flatMap((p) => p.items)
               .reduce((n, item) => n + (item.size ?? 0), 0)
-            const linked = jumps.some((g) => g.uploaded?.shareUrl ?? g.publish?.shareUrl)
+            const linked = jumps.some((g) => g.uploaded?.shareUrl)
             const first = jumps[0]
             const kept = jumps.every((g) => !g.freed)
             return (
@@ -92,7 +90,9 @@ const DeliveredList = ({ groups, query = '' }: { groups: ManifestGroup[]; query?
                   {kept && first && (
                     <Mini
                       title={t`Show the folder of its copies, to use them on their own`}
-                      onClick={() => model.openFolderOf(first)}>
+                      onClick={() =>
+                        void model.board.send({ intent: 'open-folder', groupId: first.id })
+                      }>
                       {t`Folder`}
                     </Mini>
                   )}
@@ -112,8 +112,8 @@ const DeliveredList = ({ groups, query = '' }: { groups: ManifestGroup[]; query?
                   )}
                   <Link
                     to={placeHref({ kind: 'pax', name })}
-                    className='no-underline [&>button]:h-control [&>button]:px-4'>
-                    <Mini>{t`Open`}</Mini>
+                    className={`${MINI} h-control! px-4! no-underline`}>
+                    {t`Open`}
                   </Link>
                 </span>
                 {shown.has(name) && (

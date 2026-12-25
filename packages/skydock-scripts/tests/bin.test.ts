@@ -28,7 +28,7 @@ const putAside = (folder: string, within: string, bytes = within) => {
   return at
 }
 
-const empty = (): Manifest => ({ version: 2, createdAt: '2026-09-12', files: [], groups: [] })
+const empty = (): Manifest => ({ version: 2, files: [], groups: [] })
 
 describe('what the bin holds', () => {
   it('is each time something was put aside, the latest first, saying from where — Fresh files, a montage or a camera', async () => {

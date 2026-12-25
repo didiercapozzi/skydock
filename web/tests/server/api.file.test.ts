@@ -30,6 +30,19 @@ describe('playing a file', () => {
     expect(res.status).toBe(404)
   })
 
+  test('says a file outside the work folder is not there', async () => {
+    const outside = path.join(getOutputDir(), '..', 'skydock-outside.mp4')
+    fs.writeFileSync(outside, 'secret')
+
+    const res = await loader({
+      params: makeParams('../skydock-outside.mp4'),
+      request: makeRequest()
+    })
+
+    fs.rmSync(outside)
+    expect(res.status).toBe(404)
+  })
+
   test('plays a file whole', async () => {
     const res = await loader({
       params: makeParams('test-stream/test-video.mp4'),

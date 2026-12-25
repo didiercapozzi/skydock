@@ -7,7 +7,7 @@ one name is one folder, and each asks first, saying what goes and what stays, na
 its own when there is one.
 
 Both delete the same things here — the copies, the working copies, the edit, the film, the archives,
-and the record of what was uploaded. They differ in what they leave behind.
+and the record of what was uploaded, emailed and set as done. They differ in what they leave behind.
 
 |                                 | The montage's name | Crops, turns, corrected times | Its jumps                                     |
 | ------------------------------- | ------------------ | ----------------------------- | --------------------------------------------- |
@@ -40,7 +40,8 @@ edit and the montage at its top. A part can be taken out of a zip, a zip left em
 can be removed. Making no zip at all is fine.
 
 A zip is named `<name>_<date>_<time>.<ending>.zip`: the ending is chosen for each zip, made of
-lowercase letters, digits and dashes, and no two zips end the same way. One zip can be given no ending
+lowercase letters, digits and dashes, and no two zips end the same way: an ending another zip has is
+said to be taken, and the zip keeps the one it had. Changing it leaves the zip where it goes. One zip can be given no ending
 at all, and is then `<name>_<date>_<time>.zip`. A new zip ends with the part
 it was started with. The date and the time are when the montage's first jump started. The edit
 calls the clips by the names their copies have or would have (A montage's film is edited in SkyDock), so from a backup it is of use with the same clips on the board.
@@ -50,7 +51,7 @@ short. Beside them are the destinations something is already in; any other is ad
 destination**, and one can be left out of the upload again, taking out whatever was in it. As they
 are, the videos go as the files of a `videos/` folder, the photos of a `photos/` folder, the montage as
 `<name>_<date>_<time>.mp4` and the edit as `<name>_<date>_<time>.edit.json`. Each is dragged onto one
-destination or more — several at once when they are ticked. **The
+destination or more. **The
 same item can go to several**; it is built once and sent to each. Each destination shows exactly what
 will land in it, as a tree from its folder on the storage, and anything can be taken out again before
 sending.
@@ -178,9 +179,9 @@ here. What freeing proved then still stands, so it can be freed again without be
 second time: what is proved is that the storage still holds each thing that went up, exactly as it was
 sent, and that each file that is here is, by what it contains, a file the upload held. The prepared copies
 and archives that freeing deleted are not asked for. Anything else — a file that is not the one that was
-uploaded, a storage that no longer holds what was sent — refuses it, and nothing is deleted. A montage freed
-before the board remembered this is recognised by having none of its prepared copies and none of what it
-uploaded left on this machine.
+uploaded, a storage that no longer holds what was sent — refuses it, and nothing is deleted. A montage that
+was freed is recognised by having none of its prepared copies and none of what it uploaded left on this
+machine.
 
 A freed montage lives on the storage only. The board says so once, with how much room came back. It
 reads as uploaded, shows what the storage holds instead of its files, and cannot be processed, edited,

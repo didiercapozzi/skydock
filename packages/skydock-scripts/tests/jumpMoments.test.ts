@@ -99,6 +99,10 @@ describe('where the jump is in a clip', () => {
     expect(found?.canopy).toBeDefined()
   })
 
+  it('says nothing of a clip felt less than once a second', () => {
+    expect(readFelt(second(1), 700)).toBeNull()
+  })
+
   it('is not a clip that was only shaken about', () => {
     const shaken = [
       ...Array.from({ length: 30 }, () => second(1)).flat(),

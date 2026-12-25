@@ -120,6 +120,21 @@ describe('what makes a measure be made again', () => {
     expect(estimateKey('g1', { ...base, output: { ...base.output, format: 'h265' } })).not.toBe(key)
     expect(estimateKey('g1', film([clip('1', 'a.mp4', 0, 11)], base.output))).not.toBe(key)
   })
+
+  it('is the camera of a 360 clip, and what it follows, too', () => {
+    const seen = (yaw: number, followed: number) =>
+      estimateKey('g1', {
+        ...base,
+        clips: base.clips.map((c) => ({
+          ...c,
+          reframe: { keys: [{ at: 0, yaw, pitch: 0, roll: 0, fov: 90 }] },
+          follow: { start: 0, end: 10, keys: [{ at: 0, yaw: followed, pitch: 0 }] }
+        }))
+      })
+
+    expect(seen(90, 0)).not.toBe(seen(0, 0))
+    expect(seen(0, 90)).not.toBe(seen(0, 0))
+  })
 })
 
 describe('measuring a film', () => {

@@ -9,7 +9,7 @@ import {
   whenUploaded
 } from '../src/uploading'
 
-const going = { key: 'montage:g1', label: 'Luc Favre' }
+const going = { label: 'Luc Favre' }
 
 const held = () => {
   let letGo = () => {}
@@ -35,7 +35,7 @@ describe('one upload at a time', () => {
     const upload = held()
     const done = runUpload(going, upload.work)
 
-    expect(uploadingNow()).toEqual({ ...going, groupIds: [] })
+    expect(uploadingNow()).toMatchObject({ ...going, groupIds: [] })
     upload.letGo()
     await expect(done).resolves.toBe('sent')
     expect(uploadingNow()).toBeNull()
@@ -45,9 +45,9 @@ describe('one upload at a time', () => {
     const upload = held()
     const first = runUpload(going, upload.work)
 
-    await expect(
-      runUpload({ key: 'dest:Yverdon', label: 'Yverdon' }, async () => 'sent')
-    ).rejects.toThrow(/Already uploading Luc Favre/)
+    await expect(runUpload({ label: 'Yverdon' }, async () => 'sent')).rejects.toThrow(
+      /Already uploading Luc Favre/
+    )
     upload.letGo()
     await first
   })

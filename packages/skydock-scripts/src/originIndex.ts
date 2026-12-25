@@ -1,9 +1,11 @@
+import { isDeepStrictEqual } from 'node:util'
+import { nowSeconds } from './lib/clock'
 import { loadNasSession, normalizeNasPath, saveNasSession } from './nas'
 import type { NasSession } from './nas'
 import { originIndexSchema as indexSchema } from './originEntry'
 import type { OriginEntry, OriginIndex } from './originEntry'
 import { parentOf } from './paths'
-import { findList, writeList } from './storageList'
+import { changeList, findList } from './storageList'
 import type { ListPlace } from './storageList'
 import type { Manifest } from './types'
 
@@ -45,7 +47,7 @@ const settleListsDir = async (manifest: Manifest, configDir?: string) => {
   return settled
 }
 
-const placesOf = (session: NasSession, folders: string[]): ListPlace[] => [
+const placesOf = (session: NasSession, folders: string[]): [ListPlace, ...ListPlace[]] => [
   { dir: listsDirOf(session, folders), name: INDEX_NAME },
   { dir: originsDirOf(folders), name: INDEX_NAME }
 ]
@@ -63,28 +65,28 @@ const recordOrigins = async (
 ) => {
   const listed = new Set((seen?.dirs ?? []).map(normalizeNasPath))
   if (files.length === 0 && listed.size === 0) return 0
-  const places = placesOf(session, folders)
-  const found = await findList(session, places, indexSchema)
-  const index = found?.list ?? empty()
   let changed = 0
-  for (const { remotePath, ...entry } of files) {
-    const where = normalizeNasPath(remotePath)
-    const before = index.files[where]
-    const after = { ...before, ...entry }
-    if (JSON.stringify(before) === JSON.stringify(after)) continue
-    index.files[where] = after
-    changed++
-  }
-  const there = new Set([
-    ...(seen?.paths ?? []).map(normalizeNasPath),
-    ...files.map((file) => normalizeNasPath(file.remotePath))
-  ])
-  for (const where of Object.keys(index.files))
-    if (listed.has(parentOf(where)) && !there.has(where)) {
-      delete index.files[where]
+  await changeList(session, placesOf(session, folders), indexSchema, empty, (index) => {
+    for (const { remotePath, ...entry } of files) {
+      const where = normalizeNasPath(remotePath)
+      const before = index.files[where]
+      const same = before?.size === entry.size ? before : undefined
+      const after = { ...same, ...entry }
+      if (same && isDeepStrictEqual({ ...after, at: same.at }, same)) continue
+      index.files[where] = after
       changed++
     }
-  if (changed > 0) await writeList(session, places[0]!, index, indexSchema, found?.from)
+    const there = new Set([
+      ...(seen?.paths ?? []).map(normalizeNasPath),
+      ...files.map((file) => normalizeNasPath(file.remotePath))
+    ])
+    for (const where of Object.keys(index.files))
+      if (listed.has(parentOf(where)) && !there.has(where)) {
+        delete index.files[where]
+        changed++
+      }
+    return changed > 0
+  })
   return changed
 }
 
@@ -93,7 +95,7 @@ const learnStorage = async (
   session: NasSession,
   remote: { dirs: string[]; sizes: Record<string, number | null> }
 ) => {
-  const at = Math.floor(Date.now() / 1000)
+  const at = nowSeconds()
   return await recordOrigins(
     session,
     placeFolders(manifest),
@@ -104,4 +106,12 @@ const learnStorage = async (
   )
 }
 
-export { learnStorage, originsDirOf, placeFolders, readOriginIndex, recordOrigins, settleListsDir }
+export {
+  INDEX_NAME,
+  learnStorage,
+  originsDirOf,
+  placeFolders,
+  readOriginIndex,
+  recordOrigins,
+  settleListsDir
+}
