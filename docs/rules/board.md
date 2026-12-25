@@ -172,7 +172,10 @@ not changes. What this machine's own server wrote itself is not told again:
 whoever asked was answered with it. A look only reads — it writes nothing — and it comes after whatever the page is saving, so an edit just made is never
 shown reverted. Nor does an answer to a request sent before such an edit take the jumps, the loose files or the
 places back to what they were. A look that finds the board as it is changes nothing on screen. A record that cannot be
-read whole is never shown as an older one.
+read whole is never shown as an older one. A record written by an earlier SkyDock is read as it is, and put in
+today's shape the first time something changes; what it was stays beside it, as `manifest.v2.json` and
+`groups.v2.json` for the second shape, so that the earlier SkyDock can be gone back to by giving these two
+files their names back.
 
 **Arranging and finding.** Each kind of place is arranged its own way: a dropzone by day, a montage
 by jump. Only Fresh files has the choice, beside its search: _By jump_ or _By day_ — the jumps as cards,

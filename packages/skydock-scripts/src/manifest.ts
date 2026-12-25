@@ -1,4 +1,4 @@
-import { mkdir, readFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import { z } from 'zod'
 import { editsOf } from './boardChange'
@@ -161,12 +161,21 @@ const readBoard = async (manifestPath: string, begin?: () => Manifest) => {
   return board
 }
 
+const keepFormer = (manifestPath: string, version: number) =>
+  Promise.all(
+    [manifestPath, getGroupsPath(manifestPath)].map((file) =>
+      copyFile(file, file.replace(/json$/, `v${version}.json`)).catch(() => {})
+    )
+  )
+
 type BoardChange<T> = (board: Manifest) => T | Promise<T>
 
 const changeInTurn = <T>(manifestPath: string, change: BoardChange<T>, begin?: () => Manifest) =>
   inTurn(manifestPath, async () => {
     const board = await readBoard(manifestPath, begin)
+    const { version } = board
     const answer = await change(board)
+    if (version < MANIFEST_VERSION) await keepFormer(manifestPath, version)
     await writeManifest(manifestPath, board)
     return { board, answer }
   })

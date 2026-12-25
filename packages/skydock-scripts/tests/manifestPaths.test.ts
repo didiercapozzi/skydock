@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { loadManifestAsync, saveManifest } from '../src/manifest'
+import { changeBoard, loadManifestAsync, saveManifest } from '../src/manifest'
 import { createTmpDir } from './fixtures'
 
 let outputDir: string
@@ -75,5 +75,37 @@ describe('a record of an earlier version', () => {
       ['big', false],
       ['waiting', false]
     ])
+  })
+
+  it('stays beside the one that takes its place, as it was', async () => {
+    const inFolder = (name: string) => path.join(outputDir, name)
+    const clip = { path: '/o/a.MP4', size: 1, mtime: 1, id: 'a', filename: 'a.MP4' }
+    const files = JSON.stringify({ version: 2, createdAt: '2026-10-03T10:00:00Z', files: [clip] })
+    const jump = { id: 'j', label: 'First', day: '2026-10-03', files: [{ id: 'a', cropStart: 3 }] }
+    const jumps = JSON.stringify({ groups: [jump] })
+    fs.writeFileSync(inFolder('manifest.json'), files)
+    fs.writeFileSync(inFolder('groups.json'), jumps)
+
+    for (const name of ['Luc', 'Ana'])
+      await changeBoard(inFolder('manifest.json'), (board) => {
+        board.groups[0]!.name = name
+      })
+
+    expect(fs.readFileSync(inFolder('manifest.v2.json'), 'utf-8')).toBe(files)
+    expect(fs.readFileSync(inFolder('groups.v2.json'), 'utf-8')).toBe(jumps)
+    expect((await loadManifestAsync(inFolder('manifest.json')))!.groups).toMatchObject([
+      { label: 'First', name: 'Ana', files: [{ id: 'a', cropStart: 3 }] }
+    ])
+  })
+
+  it('leaves nothing beside a record that is of today', async () => {
+    const manifestPath = path.join(outputDir, 'manifest.json')
+    await saveManifest(manifestPath, { version: 3, files: [], groups: [] })
+
+    await changeBoard(manifestPath, (board) => {
+      board.destinations = [{ name: 'Yverdon' }]
+    })
+
+    expect(fs.readdirSync(outputDir).sort()).toEqual(['groups.json', 'manifest.json'])
   })
 })
