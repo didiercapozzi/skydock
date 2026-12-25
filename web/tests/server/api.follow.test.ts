@@ -48,7 +48,6 @@ beforeEach(async () => {
   ])
   await saveManifest(path.join(folder, 'manifest.json'), {
     version: 1,
-    createdAt: '2026-08-01',
     files: [{ path: film, size: 1, mtime: 1, filename: 'box.mp4', id: 'v1' }],
     groups: [],
     destinations: []

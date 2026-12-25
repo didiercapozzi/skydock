@@ -36,7 +36,6 @@ const board = () => {
   const gone = file('gone', 1200, { freed: true })
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-01',
     files: [here, near, far, jumped, hers, dropped, gone],
     groups: [
       group('luc', [here], { montageJump: true, passenger: luc }),

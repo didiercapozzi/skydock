@@ -110,7 +110,6 @@ const scanFiles = async (originalDir: string) => {
 
 const emptyBoard = (): Manifest => ({
   version: MANIFEST_VERSION,
-  createdAt: new Date().toISOString(),
   files: [],
   groups: []
 })

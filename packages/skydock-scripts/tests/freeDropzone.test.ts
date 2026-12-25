@@ -60,7 +60,6 @@ const setup = () => {
   const lone = file('e', 5, { loose: true })
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-01',
     files: [...upJump, ...halfJump, lone],
     groups: [
       { id: 'up', label: 'up', day: '01.08.2026', destination: DZ, files: upJump },

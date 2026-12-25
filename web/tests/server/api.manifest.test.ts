@@ -76,7 +76,6 @@ describe('changes made on the board', () => {
   ) => {
     const manifest: Manifest = {
       version,
-      createdAt: new Date().toISOString(),
       files: files.length > 0 ? files : groups.flatMap((g) => g.files),
       groups,
       destinations: [{ name: 'Yverdon' }]

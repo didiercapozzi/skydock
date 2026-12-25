@@ -30,7 +30,6 @@ const luc: ManifestGroup = {
 
 const manifest = (groups: ManifestGroup[] = [luc]): Manifest => ({
   version: 1,
-  createdAt: 'x',
   files: [],
   groups,
   destinations: [

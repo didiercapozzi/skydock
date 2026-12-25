@@ -72,7 +72,6 @@ const dropzone = (files: ManifestFile[]): ManifestGroup => ({
 
 const board = (groups: ManifestGroup[]): Manifest => ({
   version: 1,
-  createdAt: 'x',
   files: groups.flatMap((g) => g.files),
   groups
 })

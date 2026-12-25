@@ -151,7 +151,6 @@ const destinationsSchema = z.array(destinationSchema)
 
 const manifestSchema = z.object({
   version: z.number(),
-  createdAt: z.string(),
   files: z.array(manifestFileSchema),
   groups: z.array(manifestGroupSchema),
   destinations: destinationsSchema.optional()

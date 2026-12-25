@@ -73,7 +73,6 @@ describe('when each file was shot', () => {
     const file = manifestFile('a', epoch(EARLY) + 90_000, { path: clip('CAM_jump.MP4') })
     const manifest = {
       version: 1,
-      createdAt: 'x',
       files: [file],
       groups: [{ id: 'g1', label: 'g1', day: '02.09.2026', files: [file] }]
     }

@@ -65,7 +65,6 @@ const setup = () => {
   ]
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-01',
     files: [a, b, c],
     groups,
     destinations: [{ name: 'Passengers' }]

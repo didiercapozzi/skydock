@@ -18,7 +18,6 @@ vi.mock('node:child_process', async (importOriginal) => {
 
 const manifestOf = (files: ManifestFile[]): Manifest => ({
   version: 1,
-  createdAt: new Date().toISOString(),
   files,
   groups: []
 })

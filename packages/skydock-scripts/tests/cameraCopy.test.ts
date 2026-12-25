@@ -368,7 +368,6 @@ describe('copying a camera again while it stays plugged in', () => {
   it('puts the files on the board as they land, and gathers them into jumps at the end', async () => {
     await saveManifest(getManifestPath(outputDir), {
       version: 2,
-      createdAt: 'x',
       files: [],
       groups: []
     })

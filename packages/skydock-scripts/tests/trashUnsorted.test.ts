@@ -27,7 +27,6 @@ const original = (id: string, extra: Partial<ManifestFile> = {}): ManifestFile =
 
 const board = (files: ManifestFile[], groups: Manifest['groups'] = []): Manifest => ({
   version: 1,
-  createdAt: 'x',
   files,
   groups
 })

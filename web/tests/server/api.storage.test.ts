@@ -20,7 +20,6 @@ let links: { id: string; url: string; path: string; status: string }[]
 
 const manifest: Manifest = {
   version: 1,
-  createdAt: 'x',
   files: [],
   groups: [
     {

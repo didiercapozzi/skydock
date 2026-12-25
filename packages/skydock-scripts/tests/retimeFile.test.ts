@@ -8,7 +8,6 @@ const T = 1_789_300_000
 
 const jump = (files: ManifestFile[]): Manifest => ({
   version: 1,
-  createdAt: 'x',
   files: [...files],
   groups: [{ id: 'g1', label: 'jump', day: '13.09.2026', files }]
 })
@@ -41,7 +40,7 @@ describe('re-timing one file', () => {
   })
 
   it('says so when the file is not on the board', () => {
-    const manifest: Manifest = { version: 1, createdAt: 'x', files: [], groups: [] }
+    const manifest: Manifest = { version: 1, files: [], groups: [] }
 
     expect(retimeFile(manifest, 'nope', T)).toBe(false)
   })

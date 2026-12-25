@@ -53,7 +53,6 @@ describe('a folder on the storage, listed', () => {
 describe('what the storage holds, as the board reads it', () => {
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-09-25',
     files: [],
     groups: [],
     destinations: [

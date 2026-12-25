@@ -39,7 +39,7 @@ const loader = async (_args: Route.LoaderArgs) => {
     unreadable: true
   }))
   return {
-    ...(await boardAnswer(manifest ?? { version: 1, createdAt: '', files: [], groups: [] }, at)),
+    ...(await boardAnswer(manifest ?? { version: 1, files: [], groups: [] }, at)),
     disk: await diskSpace(outputDir),
     outputDir,
     hasManifest: manifest !== null || unreadable,

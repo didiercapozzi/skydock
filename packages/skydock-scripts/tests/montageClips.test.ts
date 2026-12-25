@@ -49,7 +49,6 @@ const montage = (files: ManifestFile[]): ManifestGroup => ({
 
 const board = (group: ManifestGroup): Manifest => ({
   version: 1,
-  createdAt: '2026-08-08',
   files: group.files,
   groups: [group],
   destinations: []

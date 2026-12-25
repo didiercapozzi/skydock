@@ -45,7 +45,6 @@ const useWorkFolder = (prefix: string) => {
     process.env.SKYDOCK_CONFIG_DIR = folder.path
     await saveManifest(path.join(folder.path, 'manifest.json'), {
       version: 1,
-      createdAt: '2026-08-01',
       files: [],
       groups: [],
       destinations: [{ name: 'Yverdon' }]
@@ -399,7 +398,6 @@ describe('a file added from the computer to a montage that is prepared', () => {
     const manifestPath = path.join(work.path, 'manifest.json')
     await saveManifest(manifestPath, {
       version: 1,
-      createdAt: '2026-08-01',
       files: [],
       groups: [
         {

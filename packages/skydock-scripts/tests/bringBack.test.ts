@@ -34,7 +34,6 @@ const entryOf = (id: string, over: Partial<ManifestFile> = {}): ManifestFile => 
 
 const manifestOf = (file: ManifestFile): Manifest => ({
   version: 1,
-  createdAt: '2026-09-20',
   files: [file],
   groups: [
     {

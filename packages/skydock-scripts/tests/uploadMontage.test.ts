@@ -170,7 +170,6 @@ const scene = (options: SceneOptions = {}) => {
   }
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-02',
     files,
     groups: [group],
     destinations: [

@@ -37,7 +37,6 @@ const board = ({ files: given, ...over }: Partial<ManifestGroup> = {}) => {
   ]
   return saveManifest(path.join(dir, 'manifest.json'), {
     version: 1,
-    createdAt: '2026-09-06',
     files,
     groups: [
       {

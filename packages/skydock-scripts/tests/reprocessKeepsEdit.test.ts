@@ -42,7 +42,6 @@ const prepare = async (files: ManifestFile[], group?: Partial<ManifestGroup>) =>
   }
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-08',
     files,
     groups: [full],
     destinations: [{ name: 'Passengers' }, { name: 'Yverdon' }]

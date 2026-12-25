@@ -13,7 +13,6 @@ const board = (): Manifest => {
   ]
   return {
     version: 1,
-    createdAt: 'x',
     files: [a, b, c],
     groups: [
       { id: 'one', label: 'one', day: '01.08.2026', files: [a, b] },

@@ -20,7 +20,6 @@ const file = (id: string, mtime: number): ManifestFile => ({
 
 const unsorted = (): Manifest => ({
   version: 1,
-  createdAt: 'x',
   files: [file('a', AT), file('b', AT + 60), file('c', AT + 120)],
   groups: []
 })

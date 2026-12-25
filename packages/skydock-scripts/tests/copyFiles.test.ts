@@ -32,7 +32,6 @@ const board = (): Manifest => {
   const ana2 = manifestFile('ana2', AT + 7260)
   return {
     version: 1,
-    createdAt: 'x',
     files: [plane, luc, ana, ana2],
     groups: [jump('lucs', [plane, luc]), jump('anas', [ana, ana2])]
   }

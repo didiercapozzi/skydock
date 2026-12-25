@@ -45,7 +45,6 @@ const group = (over: Partial<ManifestGroup>): ManifestGroup => ({
 
 const manifestOf = (groups: ManifestGroup[], over: Partial<Manifest> = {}): Manifest => ({
   version: 1,
-  createdAt: '',
   files: [],
   groups,
   destinations: [
@@ -170,7 +169,6 @@ describe('where an upload goes', () => {
     })
     const manifest: Manifest = {
       version: 1,
-      createdAt: 'x',
       destinations: [{ name: 'sion', path: '/nas/Sion' }],
       groups: [],
       files: [lone('sent.mp4', 4, true), lone('new.mp4', 4, false)]

@@ -58,7 +58,6 @@ describe('where the list of origins lives', () => {
   it('counts every destination as a folder delivered into, a backup on another share included', () => {
     const manifest = {
       version: 2,
-      createdAt: '2026-09-20',
       files: [],
       groups: [],
       destinations: [
@@ -229,7 +228,6 @@ describe('what an upload leaves behind', () => {
 describe('what is learnt each time the storage is looked at', () => {
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-09-25',
     files: [],
     groups: [],
     destinations: [{ name: 'Yverdon', path: YVERDON }]
@@ -276,7 +274,6 @@ describe('what is learnt each time the storage is looked at', () => {
 describe('where the lists stay', () => {
   const manifestWith = (paths: string[]): Manifest => ({
     version: 1,
-    createdAt: '2026-09-25',
     files: [],
     groups: [],
     destinations: paths.map((p, i) => ({ name: `Place ${i}`, path: p }))

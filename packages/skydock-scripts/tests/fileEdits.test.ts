@@ -41,7 +41,6 @@ const jump = (files: ManifestFile[], over: Partial<ManifestGroup> = {}): Manifes
 
 const board = (files: ManifestFile[], groups: ManifestGroup[] = []): Manifest => ({
   version: 1,
-  createdAt: 'x',
   files,
   groups,
   destinations: [{ name: 'Yverdon' }]

@@ -30,7 +30,6 @@ describe('the camera snapshots of a 360 file', () => {
     }
     await saveManifest(getManifestPath(outputDir), {
       version: 2,
-      createdAt: 'x',
       files: [file, { ...file, path: '/o/GS2.mp4', filename: 'GS2.mp4', id: 'bbbb2222' }],
       groups: [
         {
@@ -68,7 +67,6 @@ describe('the camera snapshots of a 360 file', () => {
     }
     await saveManifest(getManifestPath(outputDir), {
       version: 2,
-      createdAt: 'x',
       files: [file],
       groups: [{ id: 'g1', label: 'g1', day: '01.08.2026', files: [file] }]
     } as never)
@@ -83,7 +81,6 @@ describe('the camera snapshots of a 360 file', () => {
     const file = { path: '/o/GS1.mp4', size: 10, mtime: 1, filename: 'GS1.mp4', id: 'aaaa1111' }
     await saveManifest(getManifestPath(outputDir), {
       version: 2,
-      createdAt: 'x',
       files: [file],
       groups: [{ id: 'g1', label: 'g1', day: '01.08.2026', files: [{ ...file, reframe: null }] }]
     } as never)

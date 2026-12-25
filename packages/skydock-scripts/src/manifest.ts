@@ -27,7 +27,6 @@ const storedFileSchema = manifestFileSchema
 const storedManifestSchema = jsonText.pipe(
   manifestSchema.omit({ groups: true }).extend({
     version: manifestSchema.shape.version.default(1),
-    createdAt: manifestSchema.shape.createdAt.default(() => new Date().toISOString()),
     files: z.array(storedFileSchema).default([])
   })
 )
@@ -36,9 +35,13 @@ const storedGroupsSchema = jsonText.pipe(
   z.object({
     groups: z.array(
       groupsFileSchema.shape.groups.element
-        .extend({ publish: z.object({ shareUrl: z.string() }).optional() })
-        .transform(({ publish, uploaded, ...group }) => ({
+        .extend({
+          label: z.string().optional(),
+          publish: z.object({ shareUrl: z.string() }).optional()
+        })
+        .transform(({ label, publish, uploaded, ...group }) => ({
           ...group,
+          label: label ?? group.id,
           ...(uploaded ? { uploaded: { ...publish, ...uploaded } } : {})
         }))
     )
@@ -124,7 +127,11 @@ const writeManifest = async (manifestPath: string, manifest: Manifest) => {
   const { groups, files, ...rest } = manifestSchema.parse(manifest)
   await mkdir(path.dirname(manifestPath), { recursive: true })
   await writeJsonIfChanged(getGroupsPath(manifestPath), {
-    groups: groups.map((group) => ({ ...group, files: group.files.map(({ id }) => ({ id })) }))
+    groups: groups.map(({ label, ...group }) => ({
+      ...group,
+      ...(label === group.id ? {} : { label }),
+      files: group.files.map(({ id }) => ({ id }))
+    }))
   })
   await writeJsonIfChanged(manifestPath, {
     ...rest,

@@ -24,7 +24,6 @@ const filed = (extra: Partial<ManifestFile> = {}): Manifest => {
   const list = files().map((f, i) => (i === 0 ? { ...f, ...extra } : f))
   return {
     version: 1,
-    createdAt: '2026-09-17',
     files: list,
     groups: [
       {

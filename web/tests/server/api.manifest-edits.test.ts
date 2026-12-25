@@ -68,7 +68,6 @@ const manifestPath = () => path.join(dir, 'manifest.json')
 const write = async (files: ManifestFile[], groups: ManifestGroup[] = []) => {
   const manifest: Manifest = {
     version: 1,
-    createdAt: 'x',
     files,
     groups,
     destinations: [{ name: 'Yverdon' }, { name: 'Sion' }]

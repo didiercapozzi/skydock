@@ -40,7 +40,6 @@ const write = async (group: Partial<ManifestGroup> & { files: ManifestFile[] }) 
   const full: ManifestGroup = { id: 'g1', label: 'jump', day: DAY, ...group }
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-08',
     files: full.files,
     groups: [full],
     destinations: [{ name: 'Passengers' }, { name: 'Yverdon' }]
@@ -770,7 +769,6 @@ describe('processing a clip that two jumps hold', () => {
     const ana = clip('GX010009.MP4', 7200)
     const manifest: Manifest = {
       version: 1,
-      createdAt: '2026-08-08',
       files: [plane, ana],
       groups: [
         {
@@ -816,7 +814,6 @@ describe('processing a loose clip of a dropzone that a montage holds too', () =>
     const plane = clip('GX010001.MP4', 0)
     const manifest: Manifest = {
       version: 1,
-      createdAt: '2026-08-08',
       files: [{ ...plane, destination: 'Yverdon' }],
       groups: [],
       destinations: [{ name: 'Yverdon' }]

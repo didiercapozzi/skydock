@@ -41,7 +41,6 @@ const yverdon = (): Manifest => {
   ]
   return {
     version: 1,
-    createdAt: 'x',
     files: [...jumped, file('loose', AT + 9000)],
     groups: [jump('yv', jumped, { destination: 'Yverdon' })],
     destinations: [

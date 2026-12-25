@@ -22,7 +22,6 @@ const group = (over: Partial<ManifestGroup> = {}): ManifestGroup => ({
 
 const manifestOf = (over: Partial<Manifest> = {}): Manifest => ({
   version: 1,
-  createdAt: '2026-08-01T10:00:00.000Z',
   files: [],
   groups: [],
   destinations: [{ name: 'Yverdon', path: '/home/Yverdon', shareUrl: 'https://nas/share/1' }],

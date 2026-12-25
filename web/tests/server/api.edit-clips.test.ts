@@ -44,7 +44,6 @@ const montage = (over: Record<string, unknown> = {}) => ({
 const board = (group = montage()) =>
   saveManifest(path.join(dir, 'manifest.json'), {
     version: 1,
-    createdAt: '2026-09-06',
     files: [file('held'), file('loose'), file('gone', { freed: true })],
     groups: [group],
     destinations: []

@@ -137,7 +137,6 @@ describe('what is being written right now', () => {
 describe('what a change touches', () => {
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-08',
     files: [
       { id: 'a', path: '/o/a.mp4', filename: 'a.mp4', size: 1, mtime: 1 },
       { id: 'b', path: '/o/b.mp4', filename: 'b.mp4', size: 1, mtime: 2, destination: 'Yverdon' },

@@ -19,7 +19,6 @@ const manifestPath = () => path.join(outputDir, 'manifest.json')
 const setup = async (extra: Partial<Manifest> = {}) => {
   const manifest: Manifest = {
     version: 1,
-    createdAt: '2026-08-01',
     files: [],
     groups: [
       {

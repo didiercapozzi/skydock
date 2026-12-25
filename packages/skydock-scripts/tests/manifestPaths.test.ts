@@ -25,7 +25,6 @@ describe('a work folder reached by another name', () => {
     const manifestPath = path.join(outputDir, 'manifest.json')
     await saveManifest(manifestPath, {
       version: 1,
-      createdAt: 'x',
       files: [
         {
           path: written,
@@ -50,7 +49,6 @@ describe('a work folder reached by another name', () => {
     const written = '/elsewhere/output/original_files/2026-10-03/DJI_0002.MP4'
     await saveManifest(manifestPath, {
       version: 1,
-      createdAt: 'x',
       files: [{ path: written, size: 1, mtime: 1, filename: 'DJI_0002.MP4', id: 'b' }],
       groups: []
     })
@@ -68,7 +66,7 @@ describe('a record of an earlier version', () => {
       { ...clip('big'), proxy: '/o/proxies/big.mp4' },
       clip('waiting')
     ]
-    fs.writeFileSync(manifestPath, JSON.stringify({ version: 2, createdAt: 'x', files }))
+    fs.writeFileSync(manifestPath, JSON.stringify({ version: 2, files }))
 
     const read = (await loadManifestAsync(manifestPath))!
 

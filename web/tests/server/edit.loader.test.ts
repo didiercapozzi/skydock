@@ -18,7 +18,6 @@ describe('opening the film editor on its own page', () => {
     process.env.SKYDOCK_CONFIG_DIR = dir
     await saveManifest(path.join(dir, 'manifest.json'), {
       version: 1,
-      createdAt: new Date().toISOString(),
       files: [],
       groups: [
         {

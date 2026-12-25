@@ -37,7 +37,6 @@ describe('the gap between jumps', () => {
 describe('regrouping loose files', () => {
   const board = (files: ManifestFile[]): Manifest => ({
     version: 1,
-    createdAt: 'x',
     files,
     groups: []
   })

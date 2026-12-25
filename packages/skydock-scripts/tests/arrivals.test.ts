@@ -14,7 +14,6 @@ beforeEach(async () => {
   outputDir = createTmpDir('skydock-arrivals-')
   await saveManifest(getManifestPath(outputDir), {
     version: 2,
-    createdAt: 'x',
     files: [],
     groups: []
   })

@@ -17,7 +17,6 @@ describe('moving files', () => {
     const files = [file('a', { cropStart: 2, cropEnd: 5, rotation: 90 }), file('b')]
     const manifest: Manifest = {
       version: 1,
-      createdAt: 'x',
       files: [...files],
       groups: [{ id: 'g1', label: 'jump', day: '01.08.2026', files }]
     }
@@ -33,7 +32,6 @@ describe('moving files', () => {
   it('puts a loose file into the jump it is dragged onto', async () => {
     const manifest: Manifest = {
       version: 1,
-      createdAt: 'x',
       files: [file('a'), file('loose')],
       groups: [{ id: 'g1', label: 'jump', day: '01.08.2026', files: [file('a')] }]
     }
@@ -46,7 +44,6 @@ describe('moving files', () => {
     const b = file('b')
     const manifest: Manifest = {
       version: 1,
-      createdAt: 'x',
       files: [a, b],
       groups: [
         { id: 'g1', label: 'jump', day: '01.08.2026', files: [a] },
@@ -67,7 +64,6 @@ describe('moving files', () => {
     const [a, b] = [file('a'), file('b')]
     const manifest: Manifest = {
       version: 1,
-      createdAt: 'x',
       files: [a, b],
       groups: [
         { id: 'g1', label: 'jump', day: '01.08.2026', files: [a] },
@@ -86,7 +82,7 @@ describe('moving files', () => {
   })
 
   it('refuses a jump that is not there', async () => {
-    const manifest: Manifest = { version: 1, createdAt: 'x', files: [file('a')], groups: [] }
+    const manifest: Manifest = { version: 1, files: [file('a')], groups: [] }
     await expect(moveFiles(manifest, new Set(['a']), { targetGroupId: 'nope' })).rejects.toThrow(
       /not found/
     )
