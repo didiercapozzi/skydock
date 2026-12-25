@@ -221,4 +221,9 @@ describe('where the connection is kept', () => {
     expect(fs.existsSync(path.join(config, 'nas.json'))).toBe(true)
     expect(fs.existsSync(legacy)).toBe(false)
   })
+
+  it.skipIf(process.platform === 'win32')('only its owner can read the connection', async () => {
+    await saveNasSession({ hostname: 'https://nas.local', username: 'u', sessionId: 'sid' })
+    expect(fs.statSync(path.join(config, 'nas.json')).mode & 0o777).toBe(0o600)
+  })
 })

@@ -46,6 +46,7 @@ const listRemoteFiles = async (manifest: Manifest, session: NasSession) => {
       ...placeFolders(manifest)
     ])
   ]
+  const at = nowSeconds()
   const sizes: Record<string, number | null> = {}
   const dirs: string[] = []
   await mapWithLimit(wanted, LIST_CONCURRENCY, async (dir) => {
@@ -55,7 +56,7 @@ const listRemoteFiles = async (manifest: Manifest, session: NasSession) => {
       for (const entry of entries) sizes[`${dir}/${entry.name}`] = entry.size
     } catch {}
   })
-  return { dirs, sizes, at: nowSeconds() }
+  return { dirs, sizes, at }
 }
 
 const groupsInScope = ({ groups }: Manifest, { groupIds = [], destination }: UploadScope) =>

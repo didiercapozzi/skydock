@@ -18,6 +18,7 @@ const en = {
   unreachable: 'SkyDock cannot open its work folder',
   unreachableWhy:
     'If it is on a disk that is not plugged in, plug it in and try again. Nothing in it was touched.',
+  stopped: 'SkyDock stopped by itself',
   tryAgain: 'Try again',
   anotherFolder: 'Choose another folder…',
   quit: 'Quit',
@@ -54,6 +55,7 @@ const fr: typeof en = {
   unreachable: 'SkyDock ne peut pas ouvrir son dossier de travail',
   unreachableWhy:
     'S’il est sur un disque qui n’est pas branché, branchez-le et réessayez. Rien n’y a été touché.',
+  stopped: 'SkyDock s’est arrêté tout seul',
   tryAgain: 'Réessayer',
   anotherFolder: 'Choisir un autre dossier…',
   quit: 'Quitter',
@@ -90,6 +92,7 @@ const de: typeof en = {
   unreachable: 'SkyDock kann seinen Arbeitsordner nicht öffnen',
   unreachableWhy:
     'Wenn er auf einer Festplatte liegt, die nicht angeschlossen ist, schließen Sie sie an und versuchen Sie es erneut. Darin wurde nichts angerührt.',
+  stopped: 'SkyDock wurde von selbst beendet',
   tryAgain: 'Erneut versuchen',
   anotherFolder: 'Anderen Ordner wählen…',
   quit: 'Beenden',

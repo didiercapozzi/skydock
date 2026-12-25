@@ -142,10 +142,10 @@ const openToHost = async (dir: string, like: string) => {
   await walk(dir)
 }
 
-const writeTextAtomic = async (target: string, text: string) => {
+const writeTextAtomic = async (target: string, text: string, mode?: number) => {
   const tmp = `${target}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`
   try {
-    const handle = await open(tmp, 'w')
+    const handle = await open(tmp, 'w', mode)
     try {
       await handle.writeFile(text)
       await handle.sync()
@@ -161,7 +161,8 @@ const writeTextAtomic = async (target: string, text: string) => {
 
 const asJson = (value: unknown) => JSON.stringify(value, null, 2)
 
-const writeJsonAtomic = (target: string, value: unknown) => writeTextAtomic(target, asJson(value))
+const writeJsonAtomic = (target: string, value: unknown, mode?: number) =>
+  writeTextAtomic(target, asJson(value), mode)
 
 const writeJsonIfChanged = async (target: string, value: unknown) => {
   const text = asJson(value)

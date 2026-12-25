@@ -124,7 +124,10 @@ const manifestGroupSchema = z.object({
 
 const groupsFileSchema = z.object({
   groups: z.array(
-    manifestGroupSchema.extend({ files: z.array(fileEditsSchema.extend({ id: z.string() })) })
+    manifestGroupSchema.extend({
+      label: z.string().optional(),
+      files: z.array(fileEditsSchema.extend({ id: z.string() }))
+    })
   )
 })
 
@@ -167,7 +170,6 @@ type ManifestFile = z.infer<typeof manifestFileSchema>
 type ManifestGroup = z.infer<typeof manifestGroupSchema>
 type ManifestPassenger = z.infer<typeof passengerSchema>
 type Manifest = z.infer<typeof manifestSchema>
-type GroupsFile = z.infer<typeof groupsFileSchema>
 type Destination = z.infer<typeof destinationSchema>
 
 export type {
@@ -176,7 +178,6 @@ export type {
   FrameCrop,
   JumpMoments,
   JumpTrack,
-  GroupsFile,
   Manifest,
   ManifestFile,
   ManifestGroup,

@@ -1,6 +1,6 @@
 import type { StorageLook } from './boardAnswer'
 import { keepBackupAsPlace } from './destinations'
-import { forgetLostFiles } from './forgetLost'
+import { forgetLostFiles, unmarkTakenAway } from './forgetLost'
 import { messageOf } from './lib/words'
 import { changeBoard, loadManifestAsync } from './manifest'
 import { lostOnStorage, readMontageIndex } from './montageIndex'
@@ -34,9 +34,11 @@ const lookWith = async (session: NasSession, outputDir: string) => {
   )
   const settled = (await settleListsDir(before)) ?? session
   const remote = await listRemoteFiles(before, settled)
-  const { board, answer: forgotten } = await changeBoard(manifestPath, (saved) =>
-    forgetLostFiles(saved, remote)
-  )
+  const { board, answer } = await changeBoard(manifestPath, async (saved) => ({
+    forgotten: await forgetLostFiles(saved, remote),
+    unmarked: unmarkTakenAway(saved, remote)
+  }))
+  const { forgotten, unmarked } = answer
   if (forgotten.length > 0)
     console.log(`[Board] Forgot ${forgotten.length} file(s) nowhere: ${forgotten.join(', ')}`)
   await learnStorage(board, settled, remote).catch((e: unknown) => {
@@ -45,7 +47,7 @@ const lookWith = async (session: NasSession, outputDir: string) => {
   return {
     remote,
     storage: await montagesThere(settled, board),
-    changed: placed || forgotten.length > 0
+    changed: placed || unmarked || forgotten.length > 0
   }
 }
 

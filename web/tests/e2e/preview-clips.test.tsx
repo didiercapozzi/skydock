@@ -145,6 +145,23 @@ describe('stepping to another clip in the preview', () => {
 })
 
 describe('the ends of a trim', () => {
+  test('cannot be set until the length of the clip is known', async () => {
+    await open([clip('a')])
+    const bar = dialog().querySelector('[data-crop-bar]')!
+    const reached = () => {
+      const { left, width, top, height } = bar.getBoundingClientRect()
+      return bar.contains(document.elementFromPoint(left + width / 2, top + height / 2))
+    }
+    const start = page.getByRole('button', { name: 'Start here' })
+    await expect.element(start).toBeDisabled()
+    expect(reached()).toBe(false)
+
+    loaded()
+
+    await expect.element(start).toBeEnabled()
+    expect(reached()).toBe(true)
+  })
+
   test('a start set after the end takes that end off', async () => {
     await open([clip('a', { cropStart: 5, cropEnd: 20 })])
     loaded()

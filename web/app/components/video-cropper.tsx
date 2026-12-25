@@ -133,6 +133,7 @@ const VideoCropper = ({
   return (
     <div
       data-video-cropper='true'
+      inert={!known}
       className='w-full select-none'>
       <div className='mb-1.5 flex items-center gap-2.5 font-mono text-micro text-ink-3 tabular-nums'>
         <span data-zoom-display='true'>{shownZoom.toFixed(shownZoom < 2 ? 2 : 1)}x</span>
@@ -282,8 +283,12 @@ const VideoCropper = ({
       </div>
       {!readOnly && !compact && (
         <div className='mt-2.5 flex flex-wrap gap-1.5'>
-          <Mini onClick={() => onCropChange(startingAt(currentTime, crop))}>{t`Start here`}</Mini>
-          <Mini onClick={() => onCropChange(endingAt(currentTime, crop))}>{t`End here`}</Mini>
+          <Mini
+            onClick={() =>
+              onCropChange(startingAt(currentTime, crop, duration))
+            }>{t`Start here`}</Mini>
+          <Mini
+            onClick={() => onCropChange(endingAt(currentTime, crop, duration))}>{t`End here`}</Mini>
           <Go onClick={() => onApply?.(crop)}>{t`Apply`}</Go>
           {(startAt !== null || endAt !== null) && (
             <Mini

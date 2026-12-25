@@ -21,18 +21,21 @@ const STEP = 10
 const StepButton = ({
   name,
   icon,
+  disabled,
   onClick
 }: {
   name: string
   icon: IconName
+  disabled: boolean
   onClick: () => void
 }) => (
   <button
     type='button'
     aria-label={name}
     title={name}
+    disabled={disabled}
     onClick={onClick}
-    className='grid h-control-sm w-control-sm flex-none place-items-center rounded-corner bg-well text-ink hover:bg-line'>
+    className='grid h-control-sm w-control-sm flex-none place-items-center rounded-corner bg-well text-ink hover:bg-line disabled:opacity-40'>
     <Icon
       name={icon}
       size={14}
@@ -80,6 +83,7 @@ const PreviewTimeline = ({
   const slide = (offset: number) => setSlid({ offset, at: currentTime })
   const { moments } = file
   const joined = track.track !== null
+  const known = duration > 0
 
   const measured = (change?: (which: Moment, seconds: number) => void) =>
     change && !locked && moments
@@ -96,11 +100,13 @@ const PreviewTimeline = ({
         <StepButton
           name={t`Back ten seconds`}
           icon='rewind'
+          disabled={!known}
           onClick={() => onSeek(Math.max(0, currentTime - STEP))}
         />
         <StepButton
           name={t`Forward ten seconds`}
           icon='forward'
+          disabled={!known}
           onClick={() => onSeek(Math.min(duration, currentTime + STEP))}
         />
         {!locked && (
@@ -108,12 +114,14 @@ const PreviewTimeline = ({
             <span className='mx-1 h-mark w-px bg-line' />
             <Mini
               title={t`Start the clip at the playhead`}
-              onClick={() => onCropChange(startingAt(currentTime, crop))}>
+              disabled={!known}
+              onClick={() => onCropChange(startingAt(currentTime, crop, duration))}>
               {t`Start here`}
             </Mini>
             <Mini
               title={t`End the clip at the playhead`}
-              onClick={() => onCropChange(endingAt(currentTime, crop))}>
+              disabled={!known}
+              onClick={() => onCropChange(endingAt(currentTime, crop, duration))}>
               {t`End here`}
             </Mini>
             {moments && (

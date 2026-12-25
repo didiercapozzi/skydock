@@ -9,6 +9,7 @@ const PICKER = 'Where should SkyDock work from now on?'
 const FIRST_PICKER = 'Where should SkyDock keep its work?'
 const QUESTION = 'SkyDock is working'
 const UNREACHABLE = 'SkyDock cannot open its work folder'
+const STOPPED = 'SkyDock stopped by itself'
 
 const listing = (folder: string) =>
   fs
@@ -138,5 +139,26 @@ windowDescribe('a work folder that is out of reach', () => {
     await board.getByText('Nothing left to sort').first().waitFor({ timeout: 60_000 })
     await waitFor('the folder remembered', () => desk.settings().outputDir === other)
     desk.silent()
+  })
+})
+
+windowDescribe('what works behind the window stopping by itself', () => {
+  const desk = useDesk('stopped')
+
+  test('is said, and the board opens again with everything on it when asked', async () => {
+    await desk.launch({ state: 'sorted' })
+    const page = await desk.board()
+    await place(page, /Sion/).waitFor({ timeout: 60_000 })
+    const before = page.url()
+
+    desk.killServer()
+    await desk.dialog(STOPPED)
+    desk.shot('stopped')
+    await desk.answer(STOPPED, 'first')
+
+    await waitFor('the board at its new address', () => page.url() !== before)
+    await desk.click(page, place(page, /Sion/))
+    await sees(page.locator('body'), /3 files/)
+    desk.shot('open-again')
   })
 })

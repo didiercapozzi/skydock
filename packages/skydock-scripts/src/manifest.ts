@@ -7,7 +7,7 @@ import { jsonText } from './lib/json'
 import { inTurns } from './lib/turns'
 import { messageOf } from './lib/words'
 import { groupsFileSchema, manifestFileSchema, manifestSchema } from './types'
-import type { GroupsFile, Manifest, ManifestFile } from './types'
+import type { Manifest, ManifestFile } from './types'
 import { mapWithLimit } from './utils'
 
 const MANIFEST_VERSION = 3
@@ -35,10 +35,7 @@ const storedGroupsSchema = jsonText.pipe(
   z.object({
     groups: z.array(
       groupsFileSchema.shape.groups.element
-        .extend({
-          label: z.string().optional(),
-          publish: z.object({ shareUrl: z.string() }).optional()
-        })
+        .extend({ publish: z.object({ shareUrl: z.string() }).optional() })
         .transform(({ label, publish, uploaded, ...group }) => ({
           ...group,
           label: label ?? group.id,
@@ -60,7 +57,9 @@ const readGroups = async (groupsPath: string) => {
   )
 }
 
-const withFiles = (groups: GroupsFile['groups'], files: ManifestFile[], version: number) => {
+type StoredGroups = z.infer<typeof storedGroupsSchema>['groups']
+
+const withFiles = (groups: StoredGroups, files: ManifestFile[], version: number) => {
   const byId = new Map(files.map((file) => [file.id, file]))
   return groups.map((group) => ({
     ...group,

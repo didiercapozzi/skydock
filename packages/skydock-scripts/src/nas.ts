@@ -1,5 +1,5 @@
 import * as crypto from 'node:crypto'
-import { chmod, copyFile, mkdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import * as path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { z } from 'zod'
@@ -431,30 +431,29 @@ const decryptPassword = async (host: string, user: string, stored: string) => {
 
 const nasPath = (configDir = getConfigDir()) => path.join(configDir, 'nas.json')
 
+const readSession = async (file: string) =>
+  jsonText.pipe(nasSessionSchema).parse(await readFile(file, 'utf-8'))
+
+const saveNasSession = async (session: NasSession, configDir?: string) => {
+  const target = nasPath(configDir)
+  await mkdir(path.dirname(target), { recursive: true })
+  await writeJsonAtomic(target, session, OWNER_ONLY)
+}
+
 const adoptLegacySession = async () => {
   const legacy = path.join(getStatusDir(), 'nas.json')
-  const target = nasPath()
-  if ((await pathExists(target)) || !(await pathExists(legacy))) return
-  await mkdir(path.dirname(target), { recursive: true })
-  await copyFile(legacy, target)
-  await chmod(target, OWNER_ONLY)
+  if ((await pathExists(nasPath())) || !(await pathExists(legacy))) return
+  await saveNasSession(await readSession(legacy))
   await rm(legacy)
 }
 
 const loadNasSession = async (configDir?: string) => {
   try {
     if (!configDir) await adoptLegacySession()
-    return jsonText.pipe(nasSessionSchema).parse(await readFile(nasPath(configDir), 'utf-8'))
+    return await readSession(nasPath(configDir))
   } catch {
     return null
   }
-}
-
-const saveNasSession = async (session: NasSession, configDir?: string) => {
-  const target = nasPath(configDir)
-  await mkdir(path.dirname(target), { recursive: true })
-  await writeJsonAtomic(target, session)
-  await chmod(target, OWNER_ONLY)
 }
 
 const clearNasSession = (configDir?: string) => rm(nasPath(configDir), { force: true })

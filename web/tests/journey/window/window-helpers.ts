@@ -485,6 +485,9 @@ const useDesk = (name: string) => {
     }
   }
 
+  const killServer = () =>
+    execFileSync('pkill', ['-KILL', '-P', String(app?.pid), '-f', 'skydock-server'])
+
   const stop = async () => {
     film?.kill('SIGINT')
     await sleep(1500)
@@ -526,6 +529,7 @@ const useDesk = (name: string) => {
     answer,
     silent,
     settings,
+    killServer,
     get world() {
       return world
     },

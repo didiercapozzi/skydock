@@ -1,14 +1,22 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { fileStatus, getGroupProcessedDir, loadManifestAsync, saveManifest } from '@skydock/scripts'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  changeBoard,
+  fileStatus,
+  getGroupProcessedDir,
+  loadManifestAsync,
+  saveManifest
+} from '@skydock/scripts'
 import type { Manifest, ManifestFile, ManifestGroup } from '@skydock/scripts'
 import { editPathOf, firstEdit, saveEdit } from '../../../packages/skydock-scripts/src/filmEdit'
 import { montageClips } from '../../../packages/skydock-scripts/src/montageClips'
+import { saveNasSession } from '../../../packages/skydock-scripts/src/nas'
 import { action } from '../../app/routes/api.manifest'
+import { loader as look } from '../../app/routes/api.storage-look'
 import { whyUploaded } from '../../app/helpers/closed'
 import { fileFacts } from '../../app/helpers/status'
-import { createTmpDir, routeArgs } from './fixtures'
+import { createTmpDir, jsonResponse, routeArgs, stubFetch } from './fixtures'
 
 const AT = Math.floor(new Date(2026, 7, 1, 10, 0, 0).getTime() / 1000)
 
@@ -109,6 +117,80 @@ describe('a follow on a loose file', () => {
     })
 
     expect(said.globalErrors).toEqual([whyUploaded()])
+  })
+})
+
+describe('a file that was uploaded', () => {
+  const FOLDER = '/SkyDock/Yverdon'
+  const REMOTE = `${FOLDER}/a_made.mp4`
+
+  const uploaded = (at = 1) => {
+    const one = processed(file('a', { destination: 'Yverdon' }))
+    const { path: localPath, size } = one.processed!
+    return { ...one, uploaded: { remotePath: REMOTE, md5: 'x', size, localPath, at } }
+  }
+  const lookWhile = async (held: { name: string; size: number }[], meanwhile = async () => {}) => {
+    stubFetch(async (url) => {
+      const { folder_path: folder, filetype } = Object.fromEntries(new URL(url).searchParams)
+      const files = folder === FOLDER && filetype === 'file' ? held : []
+      if (folder === FOLDER) await meanwhile()
+      return jsonResponse({
+        success: true,
+        data: {
+          files: files.map(({ name, size }) => ({
+            name,
+            path: `${FOLDER}/${name}`,
+            isdir: false,
+            additional: { size }
+          }))
+        }
+      })
+    })
+    return (await look()).json()
+  }
+  const trim = (one: ManifestFile) =>
+    send({ intent: 'save-groups', groups: [], fileUpdates: [{ ...one, cropStart: 2 }] })
+  const kept = async () => (await loadManifestAsync(manifestPath()))!.files[0]!
+
+  beforeEach(async () => {
+    await saveNasSession({ hostname: 'https://nas.local', username: 'u', sessionId: 's' }, dir)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('can be edited again once it was removed from the storage, over there', async () => {
+    const one = uploaded()
+    await write([one])
+
+    expect(await lookWhile([])).toMatchObject({ changed: true })
+    const said = await trim(one)
+
+    expect(said.globalErrors).toBeUndefined()
+    expect((await kept()).cropStart).toBe(2)
+  })
+
+  it('stays closed while the storage holds it', async () => {
+    const one = uploaded()
+    await write([one])
+
+    await lookWhile([{ name: 'a_made.mp4', size: one.uploaded.size }])
+
+    expect((await trim(one)).globalErrors).toEqual([whyUploaded()])
+  })
+
+  it('stays uploaded when it went up while the storage was being looked at', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    await write([uploaded()])
+
+    await lookWhile([], async () => {
+      await changeBoard(manifestPath(), (board) => {
+        board.files[0]!.uploaded = uploaded(now + 1).uploaded
+      })
+    })
+
+    expect((await kept()).uploaded?.remotePath).toBe(REMOTE)
   })
 })
 

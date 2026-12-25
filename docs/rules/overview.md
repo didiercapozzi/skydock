@@ -62,7 +62,9 @@ something is under way it asks first, as closing does (above), saying what would
 
 **A work folder that cannot be reached** — on a disk that is not plugged in, most of the time — is said
 as soon as SkyDock opens, with its path: try again, choose another folder, or quit. Nothing in it is
-touched, and it is still the folder SkyDock opens next time unless another one is chosen.
+touched, and it is still the folder SkyDock opens next time unless another one is chosen. When what works
+behind the window stops by itself, that is said the same way, with the same three choices: trying again
+opens the board again, with what was finished still there.
 
 A camera is anything with a `DCIM` folder at its top, wherever this machine puts such things: a
 drive letter of its own on Windows, a volume on a Mac, a mount under the usual places on Linux — and,

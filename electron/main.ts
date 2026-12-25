@@ -27,7 +27,7 @@ let leaving = false
 const show = (address: string, into?: BrowserWindow) => {
   if (into && !into.isDestroyed()) {
     void into.loadURL(address)
-    return
+    return into
   }
   const window = openWindow(address)
   keepAwakeWhileWorking(window)
@@ -40,25 +40,32 @@ const show = (address: string, into?: BrowserWindow) => {
       window.close()
     })
   })
+  return window
 }
 
 const openBoard = async (folder: string, into?: BrowserWindow): Promise<void> => {
+  let opened: BrowserWindow | undefined
   try {
-    show(await startServer(folder), into)
+    const { address, stopped } = await startServer(folder)
+    opened = show(address, into)
+    await stopped
   } catch (e) {
     console.error(`[SkyDock] ${e}`)
+    for (const window of BrowserWindow.getAllWindows())
+      if (opened && window !== opened) window.destroy()
     const said = await words()
     const { response } = await dialog.showMessageBox({
       type: 'error',
-      title: said.unreachable,
-      message: `${said.unreachable}: ${folder}`,
-      detail: said.unreachableWhy,
+      title: opened ? said.stopped : said.unreachable,
+      message: opened ? `${said.stopped}.` : `${said.unreachable}: ${folder}`,
+      detail: opened ? said.whatIsLost : said.unreachableWhy,
       buttons: [said.tryAgain, said.anotherFolder, said.quit],
       defaultId: 0,
       cancelId: 2
     })
-    if (response === 0) return openBoard(folder, into)
-    if (response === 1) show(WELCOME, into)
+    const window = opened ?? into
+    if (response === 0) return openBoard(folder, window)
+    if (response === 1) show(WELCOME, window)
     else app.quit()
   }
 }

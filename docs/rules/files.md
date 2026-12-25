@@ -66,7 +66,8 @@ Reset brings it back to whole, shown only while it is zoomed; the playhead never
 from the clip's beginning, a start with no end runs to the clip's end. Trimming moves no
 pixels: the clip is copied with its ends cut off, losing nothing. A trim always keeps half a
 second at least: an end dragged stops that far from the other, and a start set at the playhead after the end
-takes that end off, as an end set before the start takes that start off.
+takes that end off, as an end set before the start takes that start off. The timeline waits until the length of
+the clip is known.
 
 **Trimming to the jump.** A clip whose exit was found (Where the jump is in a clip) is trimmed to its
 jump in one press: from the exit, with the second before it a cut is made from, to eight seconds after
